@@ -2,6 +2,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Shield, FileText, Cookie } from "lucide-react";
+import { useSEO } from "../hooks/useSEO";
 
 const Layout = ({ icon: Icon, title, subtitle, children, testid }) => (
   <div className="min-h-screen bg-[#0a0a0b] text-stone-200 grain" data-testid={testid}>
@@ -24,7 +25,12 @@ const Layout = ({ icon: Icon, title, subtitle, children, testid }) => (
   </div>
 );
 
-export const PrivacyPage = () => (
+export const PrivacyPage = () => {
+  useSEO({
+    title: "Politică de confidențialitate · PropManage",
+    description: "Cum colectează, folosește și protejează PropManage datele tale personale, conform GDPR (Regulamentul UE 2016/679) și legislației române.",
+  });
+  return (
   <Layout icon={Shield} title="Politică de confidențialitate" subtitle="Ultima actualizare: februarie 2026" testid="privacy-page">
     <p><strong>VINTAGE FURNITURE S.R.L.</strong> — operatorul platformei <strong>PropManage</strong> (&quot;noi&quot;, &quot;platforma&quot;) — respectă confidențialitatea utilizatorilor și se conformează regulamentului GDPR (Regulamentul UE 2016/679) și legislației române privind protecția datelor personale.</p>
     <p className="text-sm">Operator de date: VINTAGE FURNITURE S.R.L. · CUI 35250247 · Nr. Reg. Com. J12/3534/2015 · Sediu: Aleea Negoiu nr. 8D, Ap. 25, Cluj-Napoca, jud. Cluj, 400676, România.</p>
@@ -89,9 +95,15 @@ export const PrivacyPage = () => (
     <h2>8. Modificări</h2>
     <p>Vom anunța modificările materiale prin email cu cel puțin 14 zile înainte de intrarea în vigoare.</p>
   </Layout>
-);
+  );
+};
 
-export const TermsPage = () => (
+export const TermsPage = () => {
+  useSEO({
+    title: "Termeni și condiții · PropManage",
+    description: "Termenii și condițiile de utilizare a platformei PropManage: drepturi, obligații, plăți escrow și responsabilități.",
+  });
+  return (
   <Layout icon={FileText} title="Termeni și condiții" subtitle="Ultima actualizare: februarie 2026" testid="terms-page">
     <p>Prin utilizarea platformei <strong>PropManage</strong> (&quot;Platforma&quot;), accepți acești Termeni. Dacă nu ești de acord, te rugăm să nu folosești serviciile.</p>
 
@@ -152,7 +164,8 @@ export const TermsPage = () => (
     <h2>12. Modificări</h2>
     <p>Vom notifica modificările materiale prin email cu cel puțin 14 zile înainte.</p>
   </Layout>
-);
+  );
+};
 
 
 export const CookiePolicyPage = () => (

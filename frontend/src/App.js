@@ -16,6 +16,7 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import { DesignTokensProvider } from "./contexts/DesignTokensProvider";
 import { useABTest } from "./ab";
 import { LoginPage, RegisterPage } from "./pages/Auth";
+import { NotFoundPage } from "./pages/NotFoundPage";
 import { EmailVerifyPage } from "./pages/EmailVerifyPage";
 const ClientRequestOffersPage = lazy(() => import("./pages/ClientRequestOffersPage").then(m => ({ default: m.ClientRequestOffersPage })));
 const PremiumProfileEditorPage = lazy(() => import("./pages/PremiumProfileEditorPage").then(m => ({ default: m.PremiumProfileEditorPage })));
@@ -1899,7 +1900,7 @@ function App() {
               <Route path="/operator" element={<OperatorDashboard />} />
               <Route path="/projects/:id" element={<ProjectWorkspace />} />
               <Route path="/payment-success" element={<PaymentSuccess />} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
               </Suspense>
             <TutorialOverlay />

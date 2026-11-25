@@ -347,3 +347,22 @@ Prerender la edge ACTIV (crawler_enabled=true) dar pe infra platformei, nu în p
 Fix suplimentar (server.py:_demo_activity_middleware): prindem `RuntimeError: "No response returned."` + request.is_disconnected() → răspuns 204 în loc de eroare ASGI (reduce rata de erori la deconectări sub încărcare).
 
 ACȚIUNI RĂMASE: (a) REDEPLOY ca fix-urile (cache hartă + index city + Cache-Control + rate-limit + middleware) să ajungă în producție → taie CPU-ul la vârf; (b) după deploy, dacă memoria rămâne ~100% la baseline (fără leak), urcă la tier_1 (plafonul 512Mi e constrângerea care cauzează OOM); (c) Platformă: Cloudflare să onoreze Cache-Control public → DYNAMIC va deveni HIT după deploy.
+
+## 2026-06 — SEO / indexare Google propmanage.ro (fără schimbare de design)
+Problemă: după prerender, multe rute publice păstrau head-ul homepage-ului (title/description/canonical/og:url); /login,/register indexabile; soft-404 (rute inexistente → redirect la home, HTTP 200); profiluri /specialists fantomă în sitemap; sitemap-uri goale în index.
+
+Fix-uri cod (controlabile din aplicație):
+- `hooks/useSEO.js`: helper `canonicalFor()` (absolut propmanage.ro, fără slash final exceptând homepage); canonical + og:url setate MEREU la URL-ul curent; robots=index,follow explicit când nu e noindex (curăță noindex rezidual).
+- `lib/useDynamicSEO.js`: acceptă acum și obiect de config (nu doar pageKey string) — a reparat `/devino-francizat` care cădea pe titlul homepage; setează mereu canonical+og:url self.
+- Adăugat `useSEO` (title/description unice) pe paginile fără SEO: DigitalTwin, Privacy, PrivacyNotices, Terms, Status, BlocuriExplorer, BlocuriCluster (title din date reale + noindex pe 404), Login+Register (noindex,nofollow). EstateBrowse/Franchise reparate automat prin fix-ul useDynamicSEO.
+- `public/index.html`: eliminat `<meta name="googlebot" content="index,follow">` (sursa conflictului noindex vs googlebot pe profiluri).
+- `App.js`: catch-all `path="*"` → `NotFoundPage` (noindex, canonical self, UI 404) în loc de redirect la homepage (elimină soft-404 client-side). Nou: `pages/NotFoundPage.jsx`.
+- Backend `routes/public.py`: scos /login,/register din `_STATIC_PAGES`; `build_sitemap_index_xml` async — exclude din index ORICE sitemap copil gol (marketplace/estate/specialists); `_specialist_entries` acum aplică `PUBLIC_SPECIALIST_EXCLUDE` în query + proiectează name/email/markeri demo (BUG: înainte proiecția nu avea name/email → conturile demo scăpau în sitemap deși profilul lor dă 404). `admin_seo.py` + callers actualizați pentru await.
+
+Verificat (headless, client-side head): /privacy, /terms, /digital-twin, /devino-francizat, /imobile-verificate, /blocuri/cluj/cluj-napoca au title+description+canonical+og:url proprii & index; /login noindex,nofollow + canonical self; rută inexistentă → NotFound noindex (nu homepage); /specialists inexistent → 404; sitemap fără login/register, fără copii goi, fără specialiști demo. Paginile deja corecte (/cartea-casei, /preturi, homepage) rămân intacte.
+
+RĂMASE la nivel EDGE/CDN/platformă (nu controlabile din cod):
+- HTTP 404 STATUS real pentru rute inexistente (acum e 200 cu pagină noindex — SPA servit de Cloudflare).
+- 301 pentru slash final (/cartea-casei/ → /cartea-casei).
+- Prerender: nu salva snapshot cât pagina e pe „Se încarcă…" (crește timeout / honor network-idle / prerenderReady). Head-ul e acum corect; rămâne doar timing-ul prerender-ului platformei.
+Acestea necesită reguli la edge Cloudflare / config prerender.

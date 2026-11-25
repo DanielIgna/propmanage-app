@@ -6,6 +6,7 @@ import { Building2, ArrowRight, Sparkles, Languages } from "lucide-react";
 import { useAuth, formatApiError } from "../auth";
 import { useI18n } from "../i18n";
 import { sendPassportConversion } from "../lib/passportTracker";
+import { useSEO } from "../hooks/useSEO";
 
 const Backdrop = () => (
   <div className="fixed inset-0 -z-10">
@@ -34,6 +35,7 @@ const TopBar = () => {
 };
 
 export const LoginPage = () => {
+  useSEO({ title: "Autentificare · PropManage", description: "Intră în contul tău PropManage.", noindex: true });
   const { user, login } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();
@@ -192,6 +194,7 @@ export const LoginPage = () => {
 };
 
 export const RegisterPage = () => {
+  useSEO({ title: "Creează cont · PropManage", description: "Creează-ți contul PropManage și pornește Cartea Digitală a Casei.", noindex: true });
   const { user, register } = useAuth();
   const { t } = useI18n();
   const navigate = useNavigate();

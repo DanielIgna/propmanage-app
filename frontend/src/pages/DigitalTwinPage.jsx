@@ -1,6 +1,7 @@
 // Digital Twin page — Phase C MVP project list + viewer launcher.
 import React, { useEffect, useState, useRef } from "react";
 import { Link } from "react-router-dom";
+import { useSEO } from "../hooks/useSEO";
 import axios from "axios";
 import { Box, Plus, Lock, Eye, Trash2, ArrowLeft, Sparkles, ExternalLink, Upload, FileBox, X, Layers, BellRing, Wand2, Loader2 } from "lucide-react";
 import { API } from "./DashShared";
@@ -488,6 +489,10 @@ const Feat = ({ children }) => (
 );
 
 export default function DigitalTwinPage() {
+  useSEO({
+    title: "Digital Twin — geamănul digital al casei tale · PropManage",
+    description: "Creează geamănul digital al proprietății: documente, istoric, intervenții și date tehnice într-un singur loc, mereu la zi.",
+  });
   const [sub, setSub] = useState(null);
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);

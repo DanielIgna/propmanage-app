@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import axios from "axios";
+import { canonicalFor } from "../hooks/useSEO";
 
 const API = process.env.REACT_APP_BACKEND_URL;
 
@@ -63,29 +64,46 @@ function applyMeta(title, description, ogImage, ogTitle, ogDescription) {
  *
  * `pageKey` is the shared key used across Page Registry + legacy app_settings.
  */
-export function useDynamicSEO(pageKey, fallback = {}) {
+function ensureCanonical(href) {
+  if (!href) return;
+  let el = document.head.querySelector('link[rel="canonical"]');
+  if (!el) { el = document.createElement("link"); el.setAttribute("rel", "canonical"); document.head.appendChild(el); }
+  el.setAttribute("href", href);
+  let og = document.head.querySelector('meta[property="og:url"]');
+  if (!og) { og = document.createElement("meta"); og.setAttribute("property", "og:url"); document.head.appendChild(og); }
+  og.setAttribute("content", href);
+}
+
+export function useDynamicSEO(pageKeyOrConfig, fallback = {}) {
+  // Backward-compat + misuse-safe: callers sometimes pass a config object
+  // ({title, description, canonical}) instead of a string pageKey.
+  const isConfig = pageKeyOrConfig && typeof pageKeyOrConfig === "object";
+  const pageKey = isConfig ? null : pageKeyOrConfig;
+  const cfg = isConfig ? pageKeyOrConfig : fallback;
   useEffect(() => {
     let cancelled = false;
+    // Canonical + og:url ALWAYS resolve to the current public URL.
+    ensureCanonical(canonicalFor(cfg.canonical));
     Promise.all([fetchPageConfig(pageKey), fetchSettings()]).then(([pg, s]) => {
       if (cancelled) return;
       const seo = s?.seo || {};
       const title =
         (pg?.seo_title) ||
-        seo[`${pageKey}_title`] ||
-        fallback.title ||
+        (pageKey && seo[`${pageKey}_title`]) ||
+        cfg.title ||
         document.title;
       const description =
         (pg?.seo_description) ||
-        seo[`${pageKey}_description`] ||
-        fallback.description ||
+        (pageKey && seo[`${pageKey}_description`]) ||
+        cfg.description ||
         "";
       const ogTitle = (pg?.og_title) || title;
       const ogDescription = (pg?.og_description) || description;
-      const ogImage = seo.og_image || fallback.ogImage || "";
+      const ogImage = seo.og_image || cfg.ogImage || "";
       applyMeta(title, description, ogImage, ogTitle, ogDescription);
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [pageKey, fallback.title, fallback.description, fallback.ogImage]);
+  }, [pageKey, cfg.title, cfg.description, cfg.canonical, cfg.ogImage]);
 }
 
 /** Clear all SEO-related caches — call after admin saves SEO to force fresh fetch. */
