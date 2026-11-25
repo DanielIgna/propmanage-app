@@ -156,8 +156,16 @@ app.middleware("http")(rate_limit_middleware)
 async def _demo_activity_middleware(request, call_next):
     """Log every API call made by demo sub-admins (fire-and-forget)."""
     import time as _t
+    from starlette.responses import Response as _Response
     start = _t.time()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except RuntimeError as exc:
+        # Client disconnected mid-response (slow response under load): Starlette raises
+        # "No response returned." — swallow it instead of surfacing a 500/ASGI error.
+        if str(exc) == "No response returned." and await request.is_disconnected():
+            return _Response(status_code=204)
+        raise
     try:
         # Only act on /api/* paths
         if request.url.path.startswith("/api/"):

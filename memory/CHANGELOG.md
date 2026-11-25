@@ -336,3 +336,14 @@ Before/after (măsurabil în preview):
 Producție (asincron): dispatch deployer-debug pentru faptele vizibile doar în producție — memorie per-proces în pod, corelare CPU↔rute/User-Agent în ferestrele de vârf, existența unui prerender la edge, și dacă CDN-ul cache-uiește static + /api/public/*. Recomandarea de resurse mai mari se dă DOAR dacă, fără leak, consumul normal depășește 75% (necesită utilizarea steady-state din producție).
 
 Privacy (retest din iterația 234): FIX verificat — `/api/specialists/{id}/trust-score` acum anonimizează ("Lucian F..") + 404 pe profilele demo.
+
+### Confirmare RCA din producție (deployer-debug) + fix suplimentar
+Diagnosticul de producție a CONFIRMAT: fără memory leak. Cauze confirmate:
+1. CPU: /api/public/blocuri/map = scan complet necachat + per-doc transform pe limită 0.25 vCPU (tier_0); Cloudflare NU cache-uiește (cf-cache-status: DYNAMIC, origin fără Cache-Control). Fix-urile mele NU sunt încă în producție (imaginea prod e veche, fără index city).
+2. Memorie: un singur worker uvicorn (litellm + ~20 joburi APScheduler) lângă plafonul 512Mi → pod OOMKilled (exit 137) la 2026-11-25T01:30Z. Fără node/mongod/headless în pod. HPA dezactivat (fără autoscale).
+3. Erori: 503 la probe + reporniri OOM + `RuntimeError: No response returned` în _demo_activity_middleware la deconectarea clientului.
+Prerender la edge ACTIV (crawler_enabled=true) dar pe infra platformei, nu în pod. Corelarea UA↔rută necesită logurile edge Cloudflare (indisponibile agentului).
+
+Fix suplimentar (server.py:_demo_activity_middleware): prindem `RuntimeError: "No response returned."` + request.is_disconnected() → răspuns 204 în loc de eroare ASGI (reduce rata de erori la deconectări sub încărcare).
+
+ACȚIUNI RĂMASE: (a) REDEPLOY ca fix-urile (cache hartă + index city + Cache-Control + rate-limit + middleware) să ajungă în producție → taie CPU-ul la vârf; (b) după deploy, dacă memoria rămâne ~100% la baseline (fără leak), urcă la tier_1 (plafonul 512Mi e constrângerea care cauzează OOM); (c) Platformă: Cloudflare să onoreze Cache-Control public → DYNAMIC va deveni HIT după deploy.
