@@ -6,9 +6,11 @@ Refolosește colecția `buildings` existentă. NU creează sistem paralel.
 """
 import logging
 import re
+import asyncio
+import time as _time
 
 from bson import ObjectId
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from typing import Optional
 
@@ -19,6 +21,35 @@ from hartablocuri_read_layer import build_truth_layer
 logger = logging.getLogger("propmanage.hartablocuri")
 router = APIRouter(prefix="/api", tags=["hartablocuri"])
 public_router = APIRouter(prefix="/api/public", tags=["hartablocuri-public"])
+
+# ── In-process TTL cache for the heavy public map aggregation ───────────────
+# The /blocuri map scans the whole buildings collection and runs build_truth_layer
+# per doc. Building data only changes on admin import, so we cache the aggregated
+# result (keyed by filter combo) for an hour. Bounded size to avoid unbounded growth.
+_MAP_CACHE: dict = {}
+_MAP_TTL = 3600  # seconds
+# Single-flight: only ONE full-collection scan runs at a time (evită thundering herd
+# la expirarea cache-ului sub flux de boți — „limitează câte randări rulează simultan").
+_MAP_LOCK = asyncio.Lock()
+
+
+def _map_cache_get(key):
+    e = _MAP_CACHE.get(key)
+    if e and (_time.time() - e[0]) < _MAP_TTL:
+        return e[1]
+    return None
+
+
+def _map_cache_set(key, val):
+    if len(_MAP_CACHE) > 200:
+        _MAP_CACHE.clear()
+    _MAP_CACHE[key] = (_time.time(), val)
+
+
+def _invalidate_building_caches():
+    """Called after an admin import so public caches reflect new data immediately."""
+    _MAP_CACHE.clear()
+    _CITIES_CACHE["data"] = None
 
 HB_FILE_DEFAULT = "/app/backend/data/hartablocuri_cluj.xlsx"
 HB_DATA_DIR = "/app/backend/data"
@@ -103,9 +134,10 @@ _CITIES_TTL = 300  # secunde
 
 
 @public_router.get("/buildings/cities")
-async def public_cities():
+async def public_cities(response: Response):
     """Localități disponibile pentru filtre discovery. Aggregation + cache (evită scan complet repetat)."""
     import time
+    response.headers["Cache-Control"] = "public, max-age=300, s-maxage=300"
     now = time.time()
     if _CITIES_CACHE["data"] is not None and (now - _CITIES_CACHE["ts"]) < _CITIES_TTL:
         return {"cities": _CITIES_CACHE["data"]}
@@ -172,6 +204,7 @@ async def public_maps_config():
 
 @public_router.get("/blocuri/map")
 async def public_map_markers(
+    response: Response,
     city: Optional[str] = Query(None, max_length=80),
     era: Optional[str] = Query(None, max_length=60),
     typology: Optional[str] = Query(None, max_length=8),
@@ -179,39 +212,52 @@ async def public_map_markers(
     """Hartă PUBLICĂ contextuală — AGREGATĂ pe cartier/localitate (centroid rotunjit ~1km).
     NU expune coordonate exacte sau date individuale ale clădirilor (granița public/privat)."""
     from collections import defaultdict
-    q = {"context.external_sources.hartablocuri": {"$exists": True}}
-    if city:
-        q["city"] = {"$regex": re.escape(city), "$options": "i"}
-    groups = defaultdict(lambda: {"count": 0, "lat_sum": 0.0, "lng_sum": 0.0})
-    async for b in db.buildings.find(q, {"city": 1, "context": 1}):
-        ctx = b.get("context") or {}
-        raw = (ctx.get("external_sources") or {}).get("hartablocuri", {}).get("raw") or {}
-        lat = ctx.get("lat") if isinstance(ctx.get("lat"), (int, float)) else raw.get("lat")
-        lng = ctx.get("lng") if isinstance(ctx.get("lng"), (int, float)) else raw.get("lng")
-        if not (isinstance(lat, (int, float)) and isinstance(lng, (int, float))):
-            continue
-        tl = build_truth_layer(raw) or {}
-        if era and (raw.get("era") or "").strip().lower() != era.strip().lower():
-            continue
-        if typology and not any(p["code"] == typology.upper() for p in (tl.get("typology_profiles") or [])):
-            continue
-        key = (b.get("city") or "?", (ctx.get("neighborhood") or raw.get("neighborhood") or "—"))
-        g = groups[key]
-        g["count"] += 1
-        g["lat_sum"] += lat
-        g["lng_sum"] += lng
-    out = []
-    for (loc, nbh), g in groups.items():
-        n = g["count"]
-        out.append({
-            "city": loc, "neighborhood": nbh, "count": n,
-            # centroid rotunjit la ~1km (2 zecimale) — contextual, NU precis
-            "lat": round(g["lat_sum"] / n, 2), "lng": round(g["lng_sum"] / n, 2),
-            "approximate": True,
-        })
-    out.sort(key=lambda x: -x["count"])
-    return {"areas": out, "total_buildings": sum(a["count"] for a in out),
-            "note": "Zone agregate (centroid aproximativ). Coordonatele exacte sunt private."}
+    # CDN + browser cache: datele de clădiri se schimbă rar (doar la import admin).
+    response.headers["Cache-Control"] = "public, max-age=3600, s-maxage=3600"
+    cache_key = f"{(city or '').lower()}|{(era or '').lower()}|{(typology or '').lower()}"
+    cached = _map_cache_get(cache_key)
+    if cached is not None:
+        return {**cached, "cached": True}
+    # Single-flight: serialize cold scans; waiters reuse the freshly-built cache.
+    async with _MAP_LOCK:
+        cached = _map_cache_get(cache_key)
+        if cached is not None:
+            return {**cached, "cached": True}
+        q = {"context.external_sources.hartablocuri": {"$exists": True}}
+        if city:
+            q["city"] = {"$regex": re.escape(city), "$options": "i"}
+        groups = defaultdict(lambda: {"count": 0, "lat_sum": 0.0, "lng_sum": 0.0})
+        async for b in db.buildings.find(q, {"city": 1, "context": 1}):
+            ctx = b.get("context") or {}
+            raw = (ctx.get("external_sources") or {}).get("hartablocuri", {}).get("raw") or {}
+            lat = ctx.get("lat") if isinstance(ctx.get("lat"), (int, float)) else raw.get("lat")
+            lng = ctx.get("lng") if isinstance(ctx.get("lng"), (int, float)) else raw.get("lng")
+            if not (isinstance(lat, (int, float)) and isinstance(lng, (int, float))):
+                continue
+            tl = build_truth_layer(raw) or {}
+            if era and (raw.get("era") or "").strip().lower() != era.strip().lower():
+                continue
+            if typology and not any(p["code"] == typology.upper() for p in (tl.get("typology_profiles") or [])):
+                continue
+            key = (b.get("city") or "?", (ctx.get("neighborhood") or raw.get("neighborhood") or "—"))
+            g = groups[key]
+            g["count"] += 1
+            g["lat_sum"] += lat
+            g["lng_sum"] += lng
+        out = []
+        for (loc, nbh), g in groups.items():
+            n = g["count"]
+            out.append({
+                "city": loc, "neighborhood": nbh, "count": n,
+                # centroid rotunjit la ~1km (2 zecimale) — contextual, NU precis
+                "lat": round(g["lat_sum"] / n, 2), "lng": round(g["lng_sum"] / n, 2),
+                "approximate": True,
+            })
+        out.sort(key=lambda x: -x["count"])
+        result = {"areas": out, "total_buildings": sum(a["count"] for a in out),
+                  "note": "Zone agregate (centroid aproximativ). Coordonatele exacte sunt private."}
+        _map_cache_set(cache_key, result)
+        return result
 
 
 @public_router.get("/blocuri/clusters")
@@ -254,6 +300,8 @@ async def admin_run_import(body: ImportRequest, user: dict = Depends(require_rol
     if not os.path.exists(path):
         raise HTTPException(400, "Fișierul de import nu a fost găsit în directorul de date.")
     result = await run_import(path, limit=body.limit, dry_run=body.dry_run, triggered_by=user["id"])
+    if not body.dry_run:
+        _invalidate_building_caches()
     return result
 
 

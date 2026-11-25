@@ -298,8 +298,12 @@ async def _startup_impl():
         try:
             from db import db as _db
             await _db.suggested_services.create_index("normalized", unique=True)
+            # Perf: public /blocuri search + map filter by city (TD perf Iun 2026).
+            await _db.buildings.create_index("city")
+            # Perf: public /imobile-verificate listing (status + recent first).
+            await _db.verified_estate_listings.create_index([("status", 1), ("published_at", -1)])
         except Exception as _e:
-            logger.warning(f"[suggested_services] index ensure failed: {_e}")
+            logger.warning(f"[startup] index ensure failed: {_e}")
     except Exception as e:
         logger.warning(f"Construction taxonomy bootstrap failed: {e}")
     # CIP-B: seed Price Observatory cu date orientative (idempotent)

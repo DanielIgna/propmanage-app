@@ -5,7 +5,7 @@ from collections import defaultdict, deque
 
 from fastapi.responses import JSONResponse
 
-PUBLIC_PREFIXES = ("/api/public/", "/api/p/", "/api/track", "/api/go/")
+PUBLIC_PREFIXES = ("/api/public/", "/api/p/", "/api/track", "/api/go/", "/api/marketplace/")
 LIMIT = int(os.environ.get("PUBLIC_RATE_LIMIT_PER_MIN", "120"))
 WINDOW = 60.0
 _hits = defaultdict(deque)

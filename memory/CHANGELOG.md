@@ -313,3 +313,26 @@ Implementat (aditiv, reutilizează mecanismul existent `city_partner_leads`):
 Respectă regulile: comision doar la vânzare (nu pe simpla solicitare), revenue 0 (fără umflare rapoarte), fără procente hardcodate, fără sistem paralel. NEATINS: reguli/dashboard existente HH, flux referral, taxonomie, Design Interior, home, cont client.
 
 Verificare: meta + create/patch comision OK (percentage 7.5%→fee 1500 RON); hook de atribuire validat end-to-end cu scenariu tranzitoriu (lead converted, revenue 0, eligible, partner_id ObjectId, flags pe cerere, idempotent, sync_lead) — curățat după test; formular afișat corect (screenshot). NOTĂ: hook-ul a fost validat prin replicare fidelă a blocului, nu printr-un flux HTTP complet de accept-ofertă.
+
+## 2026-06 — Performance RCA & fixes (memorie/CPU în producție)
+Simptome producție (24h): memorie ~100% constant, CPU vârfuri 100%, răspuns până la 10s, erori până la 29% în vârfuri.
+
+RCA la nivel de cod (fără leak în backend):
+- Mongo client = singleton (motor); cache-uri în memorie toate mărginite (TTL + size cap / single-entry / GC la 5 min); NICIUN browser headless/puppeteer/playwright/prerender în backend; scheduler = APScheduler cron (nu acumulează). Backend uvicorn RSS în preview ~26MB. `_SEO_ORG_CACHE` mărginit (max 3 chei); `rate_limit._hits` GC la 5 min.
+- HOTSPOT real găsit: `GET /api/public/blocuri/map` scana TOATĂ colecția `buildings` fără limit + rula `build_truth_layer` per doc, la fiecare request, fără cache → scan complet + CPU per doc (vârfuri CPU/memorie sub trafic public/boți).
+
+Fix-uri (routes/hartablocuri.py, routes/marketplace.py, server.py, rate_limit.py):
+- Cache TTL in-process (1h) pe harta blocuri, keyed pe city/era/typology, dict mărginit (clear la >200 chei) + invalidare la import admin.
+- Single-flight (`asyncio.Lock`) pe scanul la rece → o singură randare simultană (evită thundering herd la expirare) — „limitează câte randări rulează simultan".
+- Index `buildings.city` + `verified_estate_listings (status, published_at)` la startup (idempotent).
+- Headere `Cache-Control: public` pe endpoint-urile publice (blocuri/map 1h, cities 5m, marketplace/specialists 2m) pentru CDN. NOTĂ: ingress-ul de PREVIEW suprascrie cu `no-store` (verificat: la nivel aplicație pe localhost:8001 headerul e corect `public, max-age=3600`); onorarea la CDN e config de producție.
+- Rate-limit extins să acopere `/api/marketplace/` (pe lângă /api/public, /api/p, /api/track, /api/go).
+- Rute verificate ca deja paginate/indexate: /imobile-verificate (verified_estate skip/limit), /buildings/cities (cache 5m), search (limit 12). Marketplace specialists limitat la 100.
+
+Before/after (măsurabil în preview):
+- /api/public/blocuri/map: rece ~0.53s (scan complet) → cached ~0.12s; burst 10 paralele serializat ~0.37s. Scanul rulează acum cel mult o dată/oră per combinație de filtre.
+- Backend RSS: ~26MB (lean, fără leak).
+
+Producție (asincron): dispatch deployer-debug pentru faptele vizibile doar în producție — memorie per-proces în pod, corelare CPU↔rute/User-Agent în ferestrele de vârf, existența unui prerender la edge, și dacă CDN-ul cache-uiește static + /api/public/*. Recomandarea de resurse mai mari se dă DOAR dacă, fără leak, consumul normal depășește 75% (necesită utilizarea steady-state din producție).
+
+Privacy (retest din iterația 234): FIX verificat — `/api/specialists/{id}/trust-score` acum anonimizează ("Lucian F..") + 404 pe profilele demo.

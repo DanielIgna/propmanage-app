@@ -1,7 +1,7 @@
 """PropManage router: marketplace."""
 import logging
 from typing import Optional
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 from db import db
 from seo_gate import PUBLIC_SPECIALIST_EXCLUDE
@@ -15,6 +15,7 @@ router = APIRouter(prefix="/api", tags=["marketplace"])
 
 @router.get("/marketplace/specialists")
 async def public_marketplace(
+    response: Response,
     category: Optional[str] = None,
     verified_only: bool = False,
     min_rating: Optional[float] = None,
@@ -57,6 +58,8 @@ async def public_marketplace(
     }
     cursor = db.users.find(q).sort(sort_map.get(sort, sort_map["rating"]))
     docs = await cursor.to_list(100)
+    # CDN + browser cache: lista publică de specialiști se schimbă lent.
+    response.headers["Cache-Control"] = "public, max-age=120, s-maxage=120"
 
     # Style filter: keep only those with at least one portfolio item matching style
     if style and docs:
