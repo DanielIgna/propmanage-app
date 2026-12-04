@@ -366,3 +366,15 @@ RĂMASE la nivel EDGE/CDN/platformă (nu controlabile din cod):
 - 301 pentru slash final (/cartea-casei/ → /cartea-casei).
 - Prerender: nu salva snapshot cât pagina e pe „Se încarcă…" (crește timeout / honor network-idle / prerenderReady). Head-ul e acum corect; rămâne doar timing-ul prerender-ului platformei.
 Acestea necesită reguli la edge Cloudflare / config prerender.
+
+## 2026-06 — Reducere frecvență joburi automate (economie resurse)
+La cererea userului, rărit joburile APScheduler frecvente (cele zilnice/săptămânale — digest-uri, backup la 03:30, rapoarte — rămân neschimbate, rulează off-peak). server.py:
+- preset_schedules: 1 min → 15 min (1440→96/zi)
+- orchestrator_retry_tick: 5 min → 30 min (288→48)
+- specialist_followup: 15 min → orar (96→24)
+- health_ping: 15 min → 30 min; auth_health_alert: 15 min → orar; onboarding_email_dispatch: 15 min → orar
+- ai_sessions_sync: 30 min → 2h; smoke_test_monitor: 30 min → 6h
+- lead_followup / auto_match / automation_rules / audit_sentinel: orar → la 3h
+- low_risk_autopilot: 2h → 6h; autonomy_operational_loop: 3h → 6h
+Total execuții programate/zi: ~2600 → ~320 (≈8× mai puține). Backend pornește curat, health 200.
+NOTĂ: schimbarea intră în PRODUCȚIE doar după redeploy.
