@@ -943,7 +943,24 @@ async def _startup_impl():
             CronTrigger(hour=7, minute=20, timezone=pytz.timezone("Europe/Bucharest")),
             id="learning_outcomes_daily", replace_existing=True, misfire_grace_time=3600,
         )
+        # Resource monitor (essential) — alerts admins when memory/CPU exceed threshold.
+        try:
+            from resource_monitor import run_resource_monitor
+            scheduler.add_job(
+                run_resource_monitor,
+                CronTrigger(minute="*/15", timezone=pytz.timezone("Europe/Bucharest")),
+                id="resource_monitor", replace_existing=True, misfire_grace_time=300,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("resource_monitor wire failed: %s", exc)
         scheduler.start()
+        # Scheduler Control Center — apply persisted pause/reschedule state (owner-controlled).
+        try:
+            import scheduler_control as _sc
+            _sc.set_scheduler(scheduler)
+            await _sc.load_and_apply()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("scheduler_control apply failed: %s", exc)
         # Felia 1 (Sprint 1): jurnalul central al agenților — toate execuțiile cron în agent_runs
         try:
             import asyncio as _asyncio

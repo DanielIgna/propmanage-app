@@ -152,6 +152,7 @@ const NAV_SECTIONS = [
       { id: "projects", label: "Proiecte", icon: FolderKanban },
       { id: "disputes", label: "Dispute & NC", icon: Scale },
       { id: "construction", label: "Construction Intelligence", icon: Wrench, badge: "CIP-A", href: "/admin/construction" },
+      { id: "scheduler", label: "Rulări automate", icon: Clock, href: "/admin/scheduler" },
     ],
   },
   {

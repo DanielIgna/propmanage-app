@@ -378,3 +378,16 @@ La cererea userului, rărit joburile APScheduler frecvente (cele zilnice/săptă
 - low_risk_autopilot: 2h → 6h; autonomy_operational_loop: 3h → 6h
 Total execuții programate/zi: ~2600 → ~320 (≈8× mai puține). Backend pornește curat, health 200.
 NOTĂ: schimbarea intră în PRODUCȚIE doar după redeploy.
+
+## 2026-06 — Scheduler Control Center + alertă resurse + joburi oprite acum
+La cererea userului ("oprește job-urile pentru moment, le reactivez eu"):
+- `scheduler_control.py` (NOU): control DB-backed (`db.scheduler_control`) peste APScheduler live — pause/resume global + per-job + reschedule prin cron 5-field (CronTrigger.from_crontab). Listener EVENT_JOB_ADDED oprește și joburile adăugate dinamic (ex. twin_sched_*). Default la prima pornire: `paused_all=True` (joburile pornesc OPRITE). Esențiale (daily_mongodb_backup, resource_monitor) rulează mereu.
+- `resource_monitor.py` (NOU): job esențial (la 15 min) care verifică memorie/CPU (psutil) și trimite email la ADMIN_EMAILS peste prag (RESOURCE_ALERT_MEM_PCT/CPU_PCT, default 90%), throttle 1/oră/metrică.
+- `routes/scheduler_admin.py` (NOU): GET /api/admin/scheduler/state, POST pause-all / resume-all / job/{id} (paused + cron). Register în register.py.
+- server.py: adăugat job resource_monitor + set_scheduler + load_and_apply după scheduler.start().
+- Frontend `pages/admin/SchedulerControlPage.jsx` (NOU, rută /admin/scheduler + link nav "Rulări automate"): pornește/oprește toate, toggle per job, editare cron per job, badge esențial, banner de pauză.
+- requirements.txt: +psutil==7.2.2.
+
+Verificat: la pornire paused_all=True → doar 2 esențiale rulează (din 76); resume-all → 76/76; editare cron (health_ping → la 4h) + persistă; cron invalid → 400; pause-all → înapoi la 2. Panou randează corect. Frontend compilează (doar warning preexistent mediapipe).
+
+Redeploy lansat (intent=deploy): include și fix-urile de performanță + SEO + rărirea joburilor. În producție joburile pornesc OPRITE (by design) — userul le reactivează din /admin/scheduler.
