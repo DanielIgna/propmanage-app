@@ -156,7 +156,7 @@ def collect_velocity(days: int = 7) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# AI summary (Claude via Emergent LLM key)
+# AI summary (Claude via ANTHROPIC_API_KEY)
 # ---------------------------------------------------------------------------
 
 async def ai_summary(stats: dict) -> str:

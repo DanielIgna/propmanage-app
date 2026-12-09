@@ -1,5 +1,5 @@
 // DesignAuditPage — Admin module. Evaluates UX/UI unity + mobile vs desktop impact
-// per page using Claude (Emergent LLM key). Follows the Business Design System strictly.
+// per page using Claude (ANTHROPIC_API_KEY). Follows the Business Design System strictly.
 import React, { useEffect, useState, useCallback } from "react";
 import axios from "axios";
 import {

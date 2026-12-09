@@ -4,7 +4,7 @@ Extracted from routes/admin_healthcheck.py to break the circular dependency
 admin_briefing_digest.py ↔ routes/admin_healthcheck.py. Route handlers and the
 morning-briefing digest both import `compute_healthcheck_report` from here.
 
-Checks: MongoDB ping, Emergent LLM Key, Resend/SendGrid, Stripe, Google OAuth,
+Checks: MongoDB ping, Anthropic/Gemini keys, Resend/SendGrid, Stripe, Google OAuth,
 VAPID push keys, admin alert emails.
 """
 import os
@@ -67,24 +67,24 @@ async def _probe_mongo() -> dict:
                       detail=f"Eroare conexiune: {str(e)[:200]}", severity="high")
 
 
-async def _probe_emergent_llm() -> dict:
-    """Light verification: confirm key is present and has expected format.
+async def _probe_llm_keys() -> dict:
+    """Light verification: Anthropic (obligatoriu) și Gemini (opțional) sunt configurate.
 
-    We avoid making an actual LLM call here to save credits — `Smoke Test`
-    can cover live LLM calls separately if needed.
+    Nu facem apel LLM real aici (cost); doar prezența și formatul cheilor.
     """
     t = time.perf_counter()
-    key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
-    if not key:
-        return _check("Emergent LLM Key", t, ok=False, status="missing_key",
-                      detail="ANTHROPIC_API_KEY nu e configurată în .env",
+    akey = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+    gkey = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not akey:
+        return _check("Anthropic key", t, ok=False, status="missing_key",
+                      detail="ANTHROPIC_API_KEY nu e configurată" + ("" if gkey else " (nici GEMINI_API_KEY)"),
                       severity="high")
-    if not key.startswith("sk-emergent-"):
-        return _check("Emergent LLM Key", t, ok=False, status="invalid_format",
-                      detail=f"Cheia nu începe cu 'sk-emergent-' (primele 12 char: {key[:12]}...)",
-                      severity="high")
-    return _check("Emergent LLM Key", t, ok=True, status="ok",
-                  detail=f"Configurată corect (sk-emergent-***{key[-4:]})",
+    if not akey.startswith("sk-ant-"):
+        return _check("Anthropic key", t, ok=False, status="invalid_format",
+                      detail="Cheia nu începe cu 'sk-ant-'", severity="high")
+    gem = "GEMINI_API_KEY configurată" if gkey else "GEMINI_API_KEY lipsește (opțională)"
+    return _check("Anthropic key", t, ok=True, status="ok",
+                  detail=f"Configurată (sk-ant-***{akey[-4:]}); {gem}",
                   severity="high")
 
 
@@ -141,9 +141,9 @@ async def _probe_stripe() -> dict:
     if not key:
         return _check("Stripe", t, ok=False, status="missing_key",
                       detail="STRIPE_API_KEY nu e configurată", severity="warning")
-    if key == "sk_test_emergent" or key.startswith("sk_test_emergent"):
+    if key in ("sk_test_demo", "sk_test_emergent"):
         return _check("Stripe", t, ok=True, status="demo_mode",
-                      detail="Cheia 'sk_test_emergent' — Stripe în mod demo (no real charges)",
+                      detail="Cheie placeholder (sk_test_demo) — Stripe în mod demo (no real charges)",
                       severity="warning")
     if not (key.startswith("sk_test_") or key.startswith("sk_live_")):
         return _check("Stripe", t, ok=False, status="invalid_format",
@@ -233,7 +233,7 @@ async def compute_healthcheck_report() -> dict:
 
     results = await asyncio.gather(
         _probe_mongo(),
-        _probe_emergent_llm(),
+        _probe_llm_keys(),
         _probe_email_provider(),
         _probe_stripe(),
         _probe_google_oauth(),

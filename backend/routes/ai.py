@@ -57,7 +57,7 @@ Ești specializat să ajuți SPECIALISTUL:
 
 @router.post("/ai/chat")
 async def ai_chat(data: AiChatIn, user: dict = Depends(get_current_user)):
-    """AI Assistant chat using Claude Haiku 4.5 via Emergent LLM key"""
+    """AI Assistant chat using Claude Haiku 4.5 via ANTHROPIC_API_KEY"""
     if not ANTHROPIC_API_KEY:
         raise HTTPException(503, "AI Assistant not configured")
     

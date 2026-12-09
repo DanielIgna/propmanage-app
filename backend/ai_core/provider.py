@@ -1,7 +1,7 @@
 """LLM Provider Abstraction Layer.
 
 Single async `call_llm()` entrypoint. Today routes Claude/OpenAI/Gemini via
-Emergent LLM Key. Tomorrow Ollama/Qwen/DeepSeek (when user supplies keys).
+ANTHROPIC_API_KEY / GEMINI_API_KEY. Tomorrow Ollama/Qwen/DeepSeek (when user supplies keys).
 
 Provider config is dynamic — read at each call from app_settings.ai_ecosystem
 section so admin can switch model from UI without redeploy.
@@ -30,19 +30,19 @@ PROVIDERS = {
     "anthropic": {
         "label": "Claude (Anthropic)",
         "models": ["claude-sonnet-4-5-20250929", "claude-opus-4-5", "claude-haiku-4-5"],
-        "via": "emergent_llm_key",
+        "via": "anthropic_key",
         "active": True,
     },
     "openai": {
         "label": "OpenAI",
         "models": ["gpt-5.2", "gpt-4o", "gpt-4o-mini"],
-        "via": "emergent_llm_key",
+        "via": "anthropic_key",
         "active": True,
     },
     "gemini": {
         "label": "Google Gemini",
         "models": ["gemini-3-pro", "gemini-3-flash"],
-        "via": "emergent_llm_key",
+        "via": "anthropic_key",
         "active": True,
     },
     "ollama": {

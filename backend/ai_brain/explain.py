@@ -2,7 +2,7 @@
 
 Explică pagini, componente și procese folosind EXCLUSIV infrastructura existentă:
 Discovery/Registry (AIB-001), Context Engine (AIB-002) și ai_core.provider.call_llm
-(Emergent LLM Key, deja integrat în platformă). Fără RAG/vector DB/Knowledge Graph.
+(ANTHROPIC_API_KEY, deja integrat în platformă). Fără RAG/vector DB/Knowledge Graph.
 
 CONTEXT FIRST: nicio explicație nu se generează înainte de resolve_context (rol, pagină,
 modul, permisiuni). Grounding-ul include anatomia REALĂ a paginii (extrasă din sursa

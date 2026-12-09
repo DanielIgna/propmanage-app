@@ -1,7 +1,7 @@
 """Design Audit — Admin module (Feb 2026).
 
 Evaluates UX/UI unity, Hick's Law adherence and mobile-vs-desktop impact per app page.
-Uses Claude (Emergent LLM key) for qualitative analysis and produces:
+Uses Claude (ANTHROPIC_API_KEY) for qualitative analysis and produces:
   - Mobile score (0–100)
   - Desktop score (0–100)
   - Unity score (color/spacing/typography consistency)

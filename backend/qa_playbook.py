@@ -4,7 +4,7 @@ Backend logic that:
 1) Extracts a structured checklist (test cases) from the QA_DOC in docs_content.
 2) Persists test runs in MongoDB so QA can pause/resume across sessions.
 3) Exposes endpoints to flip a check (pass/fail/skip) with a note.
-4) Calls Claude Sonnet 4.5 (via Emergent LLM Key) to suggest test cases for a feature.
+4) Calls Claude Sonnet 4.5 (via ANTHROPIC_API_KEY) to suggest test cases for a feature.
 
 Each test ID is parsed from the raw markdown — e.g. `**C-01** Înregistrare cu...`
 The section heading provides category + priority (P0/P1/P2).
@@ -238,7 +238,7 @@ def run_summary(run: dict) -> dict:
 
 
 # ============================================================================
-# AI Test Suggester (Claude Sonnet 4.5 via Emergent LLM Key)
+# AI Test Suggester (Claude Sonnet 4.5 via ANTHROPIC_API_KEY)
 # ============================================================================
 
 async def ai_suggest_tests(feature: str, context: Optional[str] = None) -> dict:

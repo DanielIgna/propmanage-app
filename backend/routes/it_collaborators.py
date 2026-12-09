@@ -256,7 +256,7 @@ async def update_metrics(collab_id: str, payload: MetricsUpdate, user=Depends(ge
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# AI Performance Copilot (Claude Sonnet 4.5 via Emergent LLM key)
+# AI Performance Copilot (Claude Sonnet 4.5 via ANTHROPIC_API_KEY)
 # ─────────────────────────────────────────────────────────────────────────────
 @router.post("/copilot/analyze")
 async def copilot_analyze(payload: CopilotAnalyze, user=Depends(get_current_user)):

@@ -12,7 +12,7 @@ agent has no observable trail, it cannot be governed — that's a finding.
 # Provider cost averages (rough, in EUR per 1000 input tokens — last update Feb 2026)
 # Used ONLY for ballpark monthly cost estimate; not for billing.
 PROVIDER_AVG_COST_PER_CALL_EUR = {
-    "claude_sonnet_4_5":   0.012,   # Claude Sonnet 4.5 via Emergent Universal Key
+    "claude_sonnet_4_5":   0.012,   # Claude Sonnet 4.5 via ANTHROPIC_API_KEY
     "claude_haiku":        0.003,
     "gpt_4o":              0.010,
     "gpt_4o_mini":         0.002,

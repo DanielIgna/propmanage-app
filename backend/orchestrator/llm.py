@@ -1,4 +1,4 @@
-"""Shared Claude JSON helper for orchestrator playbooks (Emergent LLM Key)."""
+"""Shared Claude JSON helper for orchestrator playbooks (ANTHROPIC_API_KEY)."""
 import json
 import os
 import uuid

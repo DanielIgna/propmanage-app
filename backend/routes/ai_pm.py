@@ -3,7 +3,7 @@
 Takes a raw product idea and decomposes it into a structured tree:
   Idea -> Epic -> Features[] -> UserStories[] (with acceptance criteria)
 
-Uses Claude (via Emergent LLM Key) for the breakdown. Persists every
+Uses Claude (via ANTHROPIC_API_KEY) for the breakdown. Persists every
 breakdown in `ai_pm_breakdowns` collection so you can replay/refine.
 
 Goal: turn napkin ideas into actionable work items without manual translation.

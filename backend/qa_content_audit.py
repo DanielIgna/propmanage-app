@@ -210,7 +210,7 @@ async def update_conflict_status(conflict_id: str, status: str, actor: str) -> O
 
 
 # ----------------------------------------------------------------------------
-# AI-generated fix (Claude Sonnet 4.5 via Emergent LLM Key)
+# AI-generated fix (Claude Sonnet 4.5 via ANTHROPIC_API_KEY)
 # ----------------------------------------------------------------------------
 
 async def ai_suggest_fix(conflict_id: str) -> dict:

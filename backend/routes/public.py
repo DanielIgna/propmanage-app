@@ -225,12 +225,13 @@ async def health_check():
         status["checks"]["db"] = f"err: {str(e)[:60]}"
         status["status"] = "degraded"
     # LLM key
-    status["checks"]["emergent_llm_key"] = "configured" if os.environ.get("ANTHROPIC_API_KEY") else "missing"
+    status["checks"]["anthropic_key"] = "configured" if os.environ.get("ANTHROPIC_API_KEY") else "missing"
+    status["checks"]["gemini_key"] = "configured" if os.environ.get("GEMINI_API_KEY") else "missing"
     # Email provider
     status["checks"]["email_provider"] = "resend" if os.environ.get("RESEND_API_KEY") else "console_fallback"
     # Stripe
     skey = os.environ.get("STRIPE_API_KEY", "")
-    status["checks"]["stripe"] = "demo" if skey == "sk_test_emergent" or not skey else "live" if skey.startswith("sk_live_") else "test"
+    status["checks"]["stripe"] = "demo" if skey in ("sk_test_demo", "sk_test_emergent") or not skey else "live" if skey.startswith("sk_live_") else "test"
     return status
 
 
@@ -259,7 +260,7 @@ async def public_status():
     skey = (os.environ.get("STRIPE_API_KEY") or "").strip()
     if skey.startswith("sk_live_"):
         out["components"]["payments"] = "operational"
-    elif skey.startswith("sk_test_") and skey != "sk_test_emergent":
+    elif skey.startswith("sk_test_") and skey not in ("sk_test_demo", "sk_test_emergent"):
         out["components"]["payments"] = "limited"  # test mode = no real charges
     else:
         out["components"]["payments"] = "limited"  # demo / missing

@@ -1,6 +1,6 @@
 """QA Copilot — AI-assisted manual testing engine.
 
-Uses Claude Sonnet 4.5 via Emergent LLM Key to:
+Uses Claude Sonnet 4.5 via ANTHROPIC_API_KEY to:
 1. Analyze user-reported findings (categorize, set severity, suggest next tests)
 2. Cross-reference against prior findings (regression memory)
 3. Generate a production-ready Emergent prompt from all findings in a session
