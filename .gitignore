@@ -288,3 +288,5 @@ frontend/node_modules/.cache/default-development/5.pack_
 
 # Faza 6: directoare de build locale alternative
 frontend/.next-*/
+frontend/AGENTS.md
+frontend/CLAUDE.md
