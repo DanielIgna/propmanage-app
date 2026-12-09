@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../auth";
 import { supabase } from "../lib/supabase";
+import { RADACINI_ORIGIN } from "../apps/radacini/config";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -19,7 +20,10 @@ const afterLoginPath = (role) => {
     next = sessionStorage.getItem(OAUTH_NEXT_KEY);
     sessionStorage.removeItem(OAUTH_NEXT_KEY);
   } catch { /* storage indisponibil */ }
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : `/${role || "client"}`;
+  if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+  // Pe subdomeniul Rădăcini panourile PropManage nu există: implicit rămânem în aplicație.
+  if (RADACINI_ORIGIN && window.location.origin === RADACINI_ORIGIN) return "/radacini";
+  return `/${role || "client"}`;
 };
 
 export const AuthCallback = () => {
