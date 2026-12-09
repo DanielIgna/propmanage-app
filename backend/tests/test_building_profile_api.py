@@ -30,6 +30,15 @@ class Buildings:
     async def find_one(self, q, *a):
         return self.doc if q.get("_id") == BID else None
 
+    def find(self, q, *a):
+        docs = [self.doc, {"_id": ObjectId(), "name": "Fără coordonate", "context": {
+            "external_sources": {"hartablocuri": {"raw": {"era": "post-1990"}}}}}]
+
+        async def gen():
+            for d in docs:
+                yield d
+        return gen()
+
     async def update_one(self, flt, upd):
         for k, v in upd["$set"].items():
             assert k == "context.community_facts"
@@ -102,3 +111,28 @@ def test_only_linked_residents_and_valid_values(ctx):
     assert c.post(f"/api/buildings/{BID}/facts", json={"field": "nume", "value": "x"}).status_code == 422
     who["id"] = "z"
     assert c.post(f"/api/buildings/{BID}/facts", json={"field": "scari", "value": 2}).status_code == 403
+
+
+def test_geo_exact_block_position_with_massing_and_no_people(ctx):
+    c, _, who = ctx
+    hartablocuri._MAP_CACHE.clear()
+    r = c.get("/api/public/blocuri/geo")
+    assert r.status_code == 200
+    feats = r.json()["features"]
+    assert len(feats) == 1  # blocul fără coordonate nu apare
+    f = feats[0]
+    assert f["geometry"]["coordinates"] == [23.59456, 46.77123]
+    p = f["properties"]
+    assert p["id"] == str(BID) and p["levels"] == 5 and p["length_m"] == 38.0
+    assert 0 < p["completeness"] < 100
+    assert "user_id" not in r.text and "owner" not in r.text
+    # o propunere confirmată schimbă completarea de pe hartă (cache invalidat)
+    before = p["completeness"]
+    for u in ("a", "b"):
+        who["id"] = u
+        c.post(f"/api/buildings/{BID}/facts", json={"field": "apartamente", "value": 40})
+    after = c.get("/api/public/blocuri/geo").json()["features"][0]["properties"]["completeness"]
+    assert after > before
+    one = c.get(f"/api/public/blocuri/geo?building_id={BID}").json()["features"]
+    assert one[0]["properties"]["id"] == str(BID)
+    assert c.get("/api/public/blocuri/geo?building_id=x").status_code == 404

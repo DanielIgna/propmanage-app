@@ -143,3 +143,13 @@ Corectitudinea datelor, Contextul clădirii, Admin Import Center, rezolvarea con
 - Strat comunitar `context.community_facts`: propunerile locatarilor (`POST /api/public/buildings/{id}/facts`, autentificat, 403 dacă locuința nu e legată de bloc). 2 locatari cu aceeași valoare → `confirmat_de_vecini`; altfel `propus`. Sursa HartaBlocuri nu se suprascrie.
 - Fișa publică include `profile`, `residents_count`, `cta.facts`; tot fără coordonate exacte și fără user_id.
 - Calculatorul (`/api/public/energy-estimate/prefill`) folosește anul confirmat de vecini, apoi anul din hartă, apoi intervalul erei (doar dacă e într-o singură bandă); `year_source` arată de unde vine.
+
+## 20. Harta 3D a blocurilor (L5) — 2026-12
+- Fundal OpenFreeMap (gratuit, fără cheie), randare MapLibre. Stilul e o singură setare (`NEXT_PUBLIC_MAP_STYLE_URL`, implicit `https://tiles.openfreemap.org/styles/liberty`); dacă fundalul cade, blocurile rămân vizibile pe fundal simplu.
+- `GET /api/public/blocuri/geo?city=&building_id=`: GeoJSON cu poziția exactă a fiecărui bloc + volumetrie (niveluri, înălțime, lungime, adâncime) + completarea datelor. Fără date despre locatari/proprietăți. Cache 10 min; se invalidează la orice propunere a locatarilor.
+- `/api/public/buildings/{id}` rămâne fără lat/lng (mini-harta folosește `geo?building_id=`).
+- Volumele 3D sunt dreptunghiuri centrate pe poziție, aliniate N-S (orientarea reală nu e cunoscută) — marcate „volumetrie estimată”.
+- Pagina blocului: „Locuiesc aici” → `/register?binvite={id}` (vizitator) sau `/client?binvite={id}` (logat), fluxul existent de legare.
+- Atribuire vizibilă: HartaBlocuri.ro (Teoalida) + locatari PropManage, OpenFreeMap, OpenMapTiles, OpenStreetMap.
+- Imagini reale (L5b): pe pagina blocului, linkuri fără cheie spre Google Street View, Mapillary și Google satelit (`StreetViews.jsx`). Street View încorporat apare doar dacă e setat `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY` (Maps Embed API: gratuit, nelimitat; cheia se restricționează pe domeniu) și se încarcă doar la click.
+- Strat satelit pe harta 3D: amânat. ANCPI ortofoto WMS are restricții de utilizare (doar pentru lucrarea solicitată, cu plată); Esri World Imagery cere cont/abonament ArcGIS; Sentinel-2 e prea grosier (10 m). De reluat doar cu o sursă cu licență clară.

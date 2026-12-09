@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useParams, useLocation, Link } from "react-router-dom";
+import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
 import { useSEO } from "../hooks/useSEO";
 import axios from "axios";
-import { Building2, MapPin, ArrowRight, Info, ExternalLink, Search, Layers, Home, ShieldCheck } from "lucide-react";
-import { PmMarkersMap } from "../components/PmMap";
+import { Building2, MapPin, ArrowRight, Info, ExternalLink, Search, Layers, Home, ShieldCheck, KeyRound } from "lucide-react";
+import BlocksMap3D from "../components/BlocksMap3D";
 import BuildingProfile from "../components/BuildingProfile";
+import StreetViews from "../components/StreetViews";
+import { useAuth } from "../auth";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -87,6 +89,10 @@ export const BlocuriExplorer = () => {
   const [era, setEra] = useState("");
   const [typ, setTyp] = useState("");
   const [loading, setLoading] = useState(true);
+  const [mapCity, setMapCity] = useState("Cluj-Napoca");
+  const navigate = useNavigate();
+  const openBlock = React.useCallback((id) => navigate(`/blocuri/cladire/${id}`), [navigate]);
+  useEffect(() => { const t = setTimeout(() => setMapCity(city.trim()), 500); return () => clearTimeout(t); }, [city]);
 
   useEffect(() => { axios.get(`${API}/public/maps/config`).then(r => setCfg(r.data)).catch(() => setCfg({ fallback: true })); }, []);
   useEffect(() => { axios.get(`${API}/public/blocuri/clusters`).then(r => setClusters(r.data.clusters || [])).catch(() => {}); }, []);
@@ -123,17 +129,10 @@ export const BlocuriExplorer = () => {
         </div>
 
         <div className="mt-6">
-          <PmMarkersMap
-            points={(areas || []).filter(a => a.lat && a.lng).map((a, i) => ({
-              id: `area-${i}`, lat: a.lat, lng: a.lng,
-              title: (a.neighborhood && a.neighborhood !== "—") ? a.neighborhood : a.city,
-              subtitle: `${a.city} · ${a.count} blocuri · zonă aproximativă · Date externe HartaBlocuri — neverificate de PropManage`,
-            }))}
-            height="clamp(320px, 60vh, 520px)"
-            emptyLabel="Nicio zonă cu coordonate pentru filtrul curent."
-          />
-          <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-amber-400/80">
-            <Info className="w-3.5 h-3.5" /> Hartă contextuală (zone agregate, aproximativă). Coordonatele exacte sunt private.
+          <BlocksMap3D city={mapCity} onSelect={openBlock} />
+          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-stone-500">
+            <span className="inline-flex items-center gap-1.5 text-amber-400/80"><Info className="w-3.5 h-3.5" /> Poziția blocurilor e exactă; volumetria 3D e estimată din datele HartaBlocuri până o confirmă locatarii.</span>
+            <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500" /> puține date <span className="w-2 h-2 rounded-full bg-amber-500 ml-2" /> parțial <span className="w-2 h-2 rounded-full bg-[#d4ff3a] ml-2" /> complet</span>
           </div>
         </div>
 
@@ -161,7 +160,10 @@ export const BlocuriBuildingDetail = () => {
   const { id } = useParams();
   const [b, setB] = useState(null);
   const [err, setErr] = useState(false);
-  const load = React.useCallback(() => axios.get(`${API}/public/buildings/${id}`).then(r => setB(r.data.building)).catch(() => setErr(true)), [id]);
+  const { user } = useAuth();
+  const [geo, setGeo] = useState(null);
+  const pos = geo?.features?.[0]?.geometry?.coordinates;
+  const load =React.useCallback(() => axios.get(`${API}/public/buildings/${id}`).then(r => setB(r.data.building)).catch(() => setErr(true)), [id]);
   useEffect(() => { load(); }, [load]);
 
   if (err) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center">Blocul nu a fost găsit.</div>;
@@ -199,6 +201,21 @@ export const BlocuriBuildingDetail = () => {
           <a href={b.google_maps_url} target="_blank" rel="noreferrer nofollow" data-testid="blocuri-detail-gmaps"
             className="mt-4 inline-flex items-center gap-1.5 text-sm text-stone-400 hover:text-[#d4ff3a]"><MapPin className="w-4 h-4" /> Deschide în Google Maps <ExternalLink className="w-3 h-3" /></a>
         )}
+
+        <div className="mt-6">
+          <BlocksMap3D buildingId={id} height="clamp(260px, 40vh, 380px)" onData={setGeo} />
+          <div className="mt-2 text-[11px] text-stone-500">Poziție exactă · volumetrie estimată (orientarea reală a blocului nu e încă cunoscută)</div>
+          {pos && <StreetViews lng={pos[0]} lat={pos[1]} />}
+        </div>
+
+        <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5 flex flex-wrap items-center gap-4" data-testid="blocuri-live-here">
+          <div className="flex-1 min-w-[220px]">
+            <div className="font-semibold">Locuiești în acest bloc?</div>
+            <div className="text-sm text-stone-400 mt-1">Leagă-ți locuința de bloc: poți corecta estimările, iar când doi vecini confirmă aceeași valoare, ea devine „confirmată”.</div>
+          </div>
+          <Link to={`${user ? "/client" : "/register"}?binvite=${encodeURIComponent(id)}`} data-testid="blocuri-live-here-btn"
+            className="btn-accent inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium"><KeyRound className="w-4 h-4" /> Locuiesc aici</Link>
+        </div>
 
         <BuildingProfile building={b} onReload={load} />
 

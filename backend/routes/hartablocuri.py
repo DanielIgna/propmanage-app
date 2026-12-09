@@ -222,6 +222,8 @@ async def propose_building_fact(building_id: str, body: FactIn, user: dict = Dep
     facts.append({"field": body.field, "value": value, "user_id": user["id"],
                   "created_at": datetime.now(timezone.utc).isoformat()})
     await db.buildings.update_one({"_id": ObjectId(building_id)}, {"$set": {"context.community_facts": facts}})
+    for k in [k for k in _MAP_CACHE if k.startswith("geo|")]:  # completarea se vede pe hartă
+        _MAP_CACHE.pop(k, None)
     hb = _hb(b) or {}
     profile = build_profile(hb.get("raw") or {}, hb.get("plan_urls"), facts)
     field = next((f for f in (profile or {}).get("fields", []) if f["key"] == body.field), None)
@@ -304,6 +306,79 @@ async def public_map_markers(
         out.sort(key=lambda x: -x["count"])
         result = {"areas": out, "total_buildings": sum(a["count"] for a in out),
                   "note": "Zone agregate (centroid aproximativ). Coordonatele exacte sunt private."}
+        _map_cache_set(cache_key, result)
+        return result
+
+
+def block_feature(b: dict) -> Optional[dict]:
+    """Un bloc ca punct GeoJSON pentru harta 3D publică: poziția exactă a CLĂDIRII (informație publică)
+    + volumetria și cât e completat profilul. Fără nimic despre locatari sau proprietăți."""
+    from building_profile import build_profile
+    ctx = b.get("context") or {}
+    hb = _hb(b) or {}
+    raw = hb.get("raw") or {}
+    lat = ctx.get("lat") if isinstance(ctx.get("lat"), (int, float)) else raw.get("lat")
+    lng = ctx.get("lng") if isinstance(ctx.get("lng"), (int, float)) else raw.get("lng")
+    if not (isinstance(lat, (int, float)) and isinstance(lng, (int, float))):
+        return None
+    tl = build_truth_layer(raw) if raw else None
+    form = ((tl or {}).get("form") or {}).get("value")
+    p = build_profile(raw, hb.get("plan_urls"), ctx.get("community_facts") or [], form) if raw else None
+    m = (p or {}).get("massing") or {}
+    return {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [round(lng, 6), round(lat, 6)]},
+        "properties": {
+            "id": str(b["_id"]),
+            "name": b.get("name") or "Bloc",
+            "city": b.get("city") or raw.get("city"),
+            "era": raw.get("era"),
+            "levels": m.get("levels"),
+            "height_m": m.get("height_m"),
+            "length_m": m.get("length_m"),
+            "depth_m": m.get("depth_m"),
+            "footprint_source": m.get("footprint_source"),
+            "completeness": ((p or {}).get("completeness") or {}).get("percent", 0),
+        },
+    }
+
+
+GEO_ATTRIBUTION = "Date clădiri: HartaBlocuri.ro (Teoalida) + locatari PropManage"
+
+
+@public_router.get("/blocuri/geo")
+async def public_blocks_geo(
+    response: Response,
+    city: Optional[str] = Query(None, max_length=80),
+    building_id: Optional[str] = Query(None, max_length=40),
+):
+    """Blocurile ca GeoJSON (poziție exactă + volumetrie + completare) pentru harta 3D.
+    Poziția unei clădiri e publică; datele despre locatari/proprietăți rămân private."""
+    response.headers["Cache-Control"] = "public, max-age=600, s-maxage=3600"
+    q = {"context.external_sources.hartablocuri": {"$exists": True}}
+    if building_id:
+        if not ObjectId.is_valid(building_id):
+            raise HTTPException(404, "Blocul nu există")
+        b = await db.buildings.find_one({"_id": ObjectId(building_id)})
+        f = block_feature(b) if b else None
+        return {"type": "FeatureCollection", "features": [f] if f else [], "attribution": GEO_ATTRIBUTION}
+    cache_key = f"geo|{(city or '').lower()}"
+    cached = _map_cache_get(cache_key)
+    if cached is not None:
+        return cached
+    async with _MAP_LOCK:
+        cached = _map_cache_get(cache_key)
+        if cached is not None:
+            return cached
+        if city:
+            q["city"] = {"$regex": re.escape(city), "$options": "i"}
+        feats = []
+        async for b in db.buildings.find(q, {"name": 1, "city": 1, "context": 1}):
+            f = block_feature(b)
+            if f:
+                feats.append(f)
+        result = {"type": "FeatureCollection", "features": feats,
+                  "attribution": GEO_ATTRIBUTION}
         _map_cache_set(cache_key, result)
         return result
 
