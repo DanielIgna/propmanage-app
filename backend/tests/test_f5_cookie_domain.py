@@ -27,6 +27,7 @@ def test_domain_nesetat_cookie_host_only(monkeypatch):
 def test_domain_setat_pe_ambele_cookie(monkeypatch):
     monkeypatch.setenv("COOKIE_DOMAIN", ".propmanage.ro")
     monkeypatch.setenv("COOKIE_SAMESITE", "lax")
+    monkeypatch.setenv("COOKIE_SECURE", "true")
     r = Response()
     set_auth_cookies(r, "a", "b")
     hs = _headers(r)
