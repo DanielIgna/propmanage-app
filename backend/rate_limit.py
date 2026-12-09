@@ -1,4 +1,8 @@
-"""Rate limiting in-memory pentru endpoint-urile publice (TD-07, EO-026 Phase 1)."""
+"""Rate limiting in-memory pentru endpoint-urile publice (TD-07, EO-026 Phase 1).
+
+Pe Vercel (serverless) contorul `_hits` e per instanta de functie si se pierde la cold start,
+deci limitarea este best-effort, nu globala. Pentru limitare stricta: Vercel Firewall / WAF rate limit.
+"""
 import os
 import time
 from collections import defaultdict, deque
