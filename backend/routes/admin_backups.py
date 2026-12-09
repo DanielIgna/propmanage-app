@@ -1,14 +1,15 @@
 """Admin endpoints to view, trigger, and download database backups."""
+import asyncio
 import logging
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from deps import require_role
 from backup_service import (
     create_backup, email_backup, list_local_backups,
     create_bson_dump, list_bson_dumps, BSON_DUMP_PREFIX, BSON_DUMP_RETENTION,
-    BACKUP_DIR, latest_backup_status,
+    BACKUP_DIR, latest_backup_status, fetch_remote_backup,
 )
 
 logger = logging.getLogger("propmanage.admin_backups")
@@ -60,7 +61,14 @@ async def download_backup(filename: str, user: dict = Depends(require_role("admi
 
     filepath = BACKUP_DIR / filename
     if not filepath.exists():
-        raise HTTPException(404, "Backup file not found (may have been pruned)")
+        # pe Vercel discul e efemer: sursa de adevar este bucket-ul privat propmanage-backups
+        data = await asyncio.to_thread(fetch_remote_backup, filename)
+        if data is None:
+            raise HTTPException(404, "Backup file not found (may have been pruned)")
+        return Response(
+            content=data, media_type="application/gzip",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     return FileResponse(
         path=str(filepath),

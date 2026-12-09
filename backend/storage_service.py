@@ -29,16 +29,25 @@ _BACKEND_ROOT = Path(__file__).resolve().parent
 
 
 def _data_dir(env_key: str, *rel: str) -> Path:
-    """Resolve a writable data directory; fall back to backend-relative paths on local macOS."""
-    fallback = _BACKEND_ROOT.joinpath(*rel)
+    """Director de lucru pentru fișiere (doar cache: sursa de adevăr e Supabase Storage).
+
+    Ordine: variabila de mediu, apoi relativ la backend, apoi /tmp (singurul loc
+    inscriptibil pe Vercel). Pe Vercel conținutul se pierde la cold start și
+    este reconstruit la cerere din Storage (vezi restore_dt_file)."""
     raw = (os.environ.get(env_key) or "").strip()
-    candidate = Path(raw) if raw else fallback
-    try:
-        candidate.mkdir(parents=True, exist_ok=True)
-        return candidate
-    except OSError:
-        fallback.mkdir(parents=True, exist_ok=True)
-        return fallback
+    candidates = []
+    if raw:
+        candidates.append(Path(raw))
+    if not os.environ.get("VERCEL"):
+        candidates.append(_BACKEND_ROOT.joinpath(*rel))
+    candidates.append(Path(tempfile.gettempdir()).joinpath("propmanage", *rel))
+    for candidate in candidates:
+        try:
+            candidate.mkdir(parents=True, exist_ok=True)
+            return candidate
+        except OSError:
+            continue
+    return candidates[-1]
 
 
 HH_DIR = _data_dir("HH_UPLOAD_DIR", "uploads", "house_health")

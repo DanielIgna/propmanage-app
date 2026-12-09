@@ -44,11 +44,17 @@ logger = logging.getLogger("propmanage.backup")
 
 _BACKEND_ROOT = Path(__file__).resolve().parent
 _backup_raw = (os.environ.get("BACKUP_DIR") or "").strip()
-BACKUP_DIR = Path(_backup_raw) if _backup_raw else (_BACKEND_ROOT / "backups")
+_tmp_backups = Path(tempfile.gettempdir()) / "propmanage" / "backups"
+if _backup_raw:
+    BACKUP_DIR = Path(_backup_raw)
+elif os.environ.get("VERCEL"):
+    BACKUP_DIR = _tmp_backups  # pe Vercel doar /tmp e inscriptibil; sursa de adevar = bucket
+else:
+    BACKUP_DIR = _BACKEND_ROOT / "backups"
 try:
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 except OSError:
-    BACKUP_DIR = _BACKEND_ROOT / "backups"
+    BACKUP_DIR = _tmp_backups
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 
 # Keep last N backups locally (older ones are auto-deleted to save disk)
@@ -65,6 +71,69 @@ EXCLUDED_COLLECTIONS = {
     "rate_limit_attempts",
     # session-like data
 }
+
+
+# ---------------------------------------------------------------------------
+# Copie in bucket privat Supabase (propmanage-backups), retentie pe prefix
+# ---------------------------------------------------------------------------
+
+def _remote_on() -> bool:
+    try:
+        from storage_client import bucket_configured
+        return bucket_configured()
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _remote_upload(filepath: Path, prefix: str, keep: int) -> dict:
+    """Urca fisierul in bucket si pastreaza doar cele mai noi `keep` cu prefixul dat."""
+    if not _remote_on():
+        return {"remote": False, "reason": "Supabase Storage neconfigurat"}
+    from storage_client import BACKUP_BUCKET, put_to_bucket, list_bucket, delete_from_bucket
+    try:
+        put_to_bucket(BACKUP_BUCKET, filepath.name, filepath.read_bytes(), "application/gzip")
+        items = [o for o in list_bucket(BACKUP_BUCKET) if o["name"].startswith(prefix)]
+        items.sort(key=lambda o: o["name"], reverse=True)  # numele contin timestamp
+        for old in items[keep:]:
+            delete_from_bucket(BACKUP_BUCKET, old["name"])
+            logger.info(f"[Backup] remote pruned: {old['name']}")
+        return {"remote": True}
+    except Exception as e:  # noqa: BLE001
+        logger.error(f"[Backup] upload in bucket a esuat: {e}")
+        return {"remote": False, "reason": str(e)[:200]}
+
+
+def list_remote_backups(prefix: str) -> list[dict]:
+    if not _remote_on():
+        return []
+    try:
+        from storage_client import BACKUP_BUCKET, list_bucket
+        return [
+            {"filename": o["name"], "size_mb": round((o["size"] or 0) / 1024 / 1024, 2),
+             "created_at": o["created_at"], "remote": True}
+            for o in list_bucket(BACKUP_BUCKET) if o["name"].startswith(prefix)
+        ]
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[Backup] list remote a esuat: {e}")
+        return []
+
+
+def fetch_remote_backup(filename: str) -> Optional[bytes]:
+    if not _remote_on():
+        return None
+    try:
+        from storage_client import BACKUP_BUCKET, get_from_bucket
+        return get_from_bucket(BACKUP_BUCKET, filename)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"[Backup] fetch remote {filename} a esuat: {e}")
+        return None
+
+
+def _merge_listing(local: list[dict], remote: list[dict]) -> list[dict]:
+    seen = {f["filename"] for f in local}
+    merged = local + [r for r in remote if r["filename"] not in seen]
+    merged.sort(key=lambda f: f["filename"], reverse=True)
+    return merged
 
 
 # ---------------------------------------------------------------------------
@@ -138,6 +207,7 @@ async def create_backup() -> dict:
 
         # Clean up old backups (retention)
         _prune_old_backups()
+        remote = await asyncio.to_thread(_remote_upload, filepath, "propmanage-backup-", LOCAL_RETENTION)
 
         duration = (datetime.now(timezone.utc) - started).total_seconds()
         result = {
@@ -149,6 +219,7 @@ async def create_backup() -> dict:
             "objects_count": objects_count,
             "duration_s": round(duration, 2),
             "started_at": started.isoformat(),
+            "remote": remote.get("remote", False),
         }
 
         # Persist run record for Briefing card / admin UI
@@ -256,11 +327,13 @@ async def _create_bson_dump_locked() -> dict:
 
         size_mb = filepath.stat().st_size / 1024 / 1024
         _prune_bson_dumps()
+        remote = await asyncio.to_thread(_remote_upload, filepath, BSON_DUMP_PREFIX, BSON_DUMP_RETENTION)
 
         duration = (datetime.now(timezone.utc) - started).total_seconds()
         result = {
             "ok": True,
             "filename": filename,
+            "remote": remote.get("remote", False),
             "path": str(filepath),
             "size_mb": round(size_mb, 2),
             "collections_count": len(collections),
@@ -303,7 +376,7 @@ def list_bson_dumps() -> list[dict]:
             key=lambda p: p.stat().st_mtime,
             reverse=True,
         )
-        return [
+        local = [
             {
                 "filename": f.name,
                 "size_mb": round(f.stat().st_size / 1024 / 1024, 2),
@@ -311,6 +384,7 @@ def list_bson_dumps() -> list[dict]:
             }
             for f in files
         ]
+        return _merge_listing(local, list_remote_backups(BSON_DUMP_PREFIX))
     except Exception as e:  # noqa: BLE001
         logger.error(f"[BSON Dump] list failed: {e}")
         return []
@@ -334,7 +408,7 @@ def list_local_backups() -> list[dict]:
     """List current local backup files (newest first)."""
     try:
         files = sorted(BACKUP_DIR.glob("propmanage-backup-*.tar.gz"), key=lambda p: p.stat().st_mtime, reverse=True)
-        return [
+        local = [
             {
                 "filename": f.name,
                 "size_mb": round(f.stat().st_size / 1024 / 1024, 2),
@@ -342,6 +416,7 @@ def list_local_backups() -> list[dict]:
             }
             for f in files
         ]
+        return _merge_listing(local, list_remote_backups("propmanage-backup-"))
     except Exception as e:  # noqa: BLE001
         logger.error(f"[Backup] list failed: {e}")
         return []

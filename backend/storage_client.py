@@ -26,8 +26,8 @@ def _sb_key(path: str) -> str:
     return "".join(c if c in _SAFE else f"_u{ord(c):04x}_" for c in path)
 
 
-def _sb_url(path: str) -> str:
-    return f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{quote(_sb_key(path))}"
+def _sb_url(path: str, bucket: str | None = None) -> str:
+    return f"{SUPABASE_URL}/storage/v1/object/{bucket or SUPABASE_BUCKET}/{quote(_sb_key(path))}"
 
 
 def _sb_headers(extra: dict | None = None) -> dict:
@@ -61,3 +61,45 @@ def delete_object(path: str) -> None:
     resp = requests.delete(_sb_url(path), headers=_sb_headers(), timeout=60)
     if resp.status_code not in (200, 204, 404):
         resp.raise_for_status()
+
+
+# ---------------------------------------------------------------- alt bucket (backup-uri)
+BACKUP_BUCKET = os.environ.get("SUPABASE_BACKUP_BUCKET", "propmanage-backups")
+
+
+def bucket_configured() -> bool:
+    return bool(SUPABASE_URL and SUPABASE_SECRET_KEY)
+
+
+def put_to_bucket(bucket: str, path: str, data: bytes, content_type: str) -> dict:
+    resp = requests.post(_sb_url(path, bucket), data=data, timeout=120,
+                         headers=_sb_headers({"Content-Type": content_type, "x-upsert": "true"}))
+    resp.raise_for_status()
+    return {"path": path, "size": len(data)}
+
+
+def get_from_bucket(bucket: str, path: str) -> bytes:
+    resp = requests.get(_sb_url(path, bucket), headers=_sb_headers(), timeout=120)
+    resp.raise_for_status()
+    return resp.content
+
+
+def delete_from_bucket(bucket: str, path: str) -> None:
+    resp = requests.delete(_sb_url(path, bucket), headers=_sb_headers(), timeout=60)
+    if resp.status_code not in (200, 204, 404):
+        resp.raise_for_status()
+
+
+def list_bucket(bucket: str, prefix: str = "") -> list[dict]:
+    """Obiecte din bucket, cele mai noi primele: [{name, size, created_at}]."""
+    resp = requests.post(
+        f"{SUPABASE_URL}/storage/v1/object/list/{bucket}",
+        json={"prefix": prefix, "limit": 200, "offset": 0,
+              "sortBy": {"column": "created_at", "order": "desc"}},
+        headers=_sb_headers(), timeout=30)
+    resp.raise_for_status()
+    return [
+        {"name": o["name"], "size": (o.get("metadata") or {}).get("size") or 0,
+         "created_at": o.get("created_at")}
+        for o in resp.json() if o.get("name") and (o.get("metadata") is not None)
+    ]
