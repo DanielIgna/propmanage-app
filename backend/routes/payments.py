@@ -19,13 +19,13 @@ router = APIRouter(prefix="/api", tags=["payments"])
 
 import stripe
 from stripe_checkout import StripeCheckout, CheckoutSessionRequest
-stripe.api_key = os.environ.get("STRIPE_API_KEY", "sk_test_emergent")
+stripe.api_key = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
 
 # ============= STRIPE ESCROW =============# ============= STRIPE ESCROW =============
 
-STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_emergent")
+STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
 # Demo mode if key is the Emergent placeholder or doesn't look like a real Stripe key
-DEMO_STRIPE = (STRIPE_KEY == "sk_test_emergent") or (not STRIPE_KEY.startswith(("sk_test_", "sk_live_")))
+DEMO_STRIPE = (STRIPE_KEY in ("sk_test_demo", "sk_test_emergent")) or (not STRIPE_KEY.startswith(("sk_test_", "sk_live_")))
 
 @router.post("/payments/checkout-session")
 async def create_checkout_session(request_id: str, request: Request, user: dict = Depends(require_role("client"))):

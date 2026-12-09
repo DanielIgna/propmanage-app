@@ -21,7 +21,7 @@ def _stripe_mode() -> str:
     key = os.environ.get("STRIPE_API_KEY", "")
     if key.startswith("sk_live_"):
         return "live"
-    if key.startswith("sk_test_") and key != "sk_test_emergent":
+    if key.startswith("sk_test_") and key not in ("sk_test_demo", "sk_test_emergent"):
         return "test"
     return "demo"
 

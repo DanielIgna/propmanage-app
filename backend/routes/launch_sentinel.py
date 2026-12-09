@@ -42,7 +42,7 @@ async def money_flow_status() -> dict:
     key = os.environ.get("STRIPE_API_KEY", "")
     if key.startswith("sk_live_"):
         checks.append({"key": "stripe", "label": "Stripe", "status": "ok", "detail": "Cont LIVE — încasările reale funcționează."})
-    elif key.startswith("sk_test_") and key != "sk_test_emergent":
+    elif key.startswith("sk_test_") and key not in ("sk_test_demo", "sk_test_emergent"):
         checks.append({"key": "stripe", "label": "Stripe", "status": "critical",
                        "detail": "Stripe în mod TEST — clienții reali NU pot plăti. Claim contul LIVE (acțiune Founder)."})
     else:

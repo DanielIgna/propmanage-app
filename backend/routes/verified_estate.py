@@ -797,8 +797,8 @@ async def create_checkout(body: CheckoutRequest, request: Request):
     import stripe as _stripe
     from stripe_checkout import StripeCheckout, CheckoutSessionRequest
 
-    STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_emergent")
-    demo_mode = (STRIPE_KEY == "sk_test_emergent") or not STRIPE_KEY.startswith(("sk_test_", "sk_live_"))
+    STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
+    demo_mode = (STRIPE_KEY in ("sk_test_demo", "sk_test_emergent")) or not STRIPE_KEY.startswith(("sk_test_", "sk_live_"))
     _stripe.api_key = STRIPE_KEY
 
     if body.package == "audit":
@@ -933,7 +933,7 @@ async def get_checkout_status(session_id: str):
     if order.get("status") == "pending" and not order.get("demo_mode"):
         try:
             from stripe_checkout import StripeCheckout
-            STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_emergent")
+            STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
             checkout = StripeCheckout(api_key=STRIPE_KEY, webhook_url="")
             st = await checkout.get_checkout_status(session_id)
             if st.payment_status == "paid":

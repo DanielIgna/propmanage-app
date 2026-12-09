@@ -33,8 +33,8 @@ async def topup_wallet(amount: float, user: dict = Depends(get_current_user)):
 # ============= STRIPE CHECKOUT pentru wallet topup =============
 import uuid as _uuid
 
-STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_emergent")
-DEMO_STRIPE = (STRIPE_KEY == "sk_test_emergent") or (not STRIPE_KEY.startswith(("sk_test_", "sk_live_")))
+STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
+DEMO_STRIPE = (STRIPE_KEY in ("sk_test_demo", "sk_test_emergent")) or (not STRIPE_KEY.startswith(("sk_test_", "sk_live_")))
 
 
 class TopupCheckoutIn(BaseModel):

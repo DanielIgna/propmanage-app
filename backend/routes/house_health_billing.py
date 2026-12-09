@@ -293,7 +293,7 @@ async def auto_provision_stripe_price(plan_doc: dict) -> Optional[str]:
     if plan_doc.get("stripe_price_id"):
         return plan_doc["stripe_price_id"]
     api_key = os.environ.get("STRIPE_API_KEY")
-    if not api_key or api_key in ("sk_test_emergent", ""):
+    if not api_key or api_key in ("sk_test_demo", "sk_test_emergent", ""):
         # The Emergent placeholder key works only via the wrapper library,
         # not the official SDK. Skip silently.
         logger.info(
