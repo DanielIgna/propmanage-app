@@ -518,7 +518,7 @@ def _slugify(text: str) -> str:
     return t[:70]
 
 
-# ── Article generator (Claude Sonnet 4.6 via Emergent LLM key) ──
+# ── Article generator (Claude Sonnet 4.6 via ANTHROPIC_API_KEY) ──
 ARTICLE_SYSTEM_PROMPT = """Ești redactor SEO senior pentru PropManage, o platformă românească de management al locuinței (design interior, audit tehnic „Scorul Casei", renovare, Imobile Verificate, specialiști verificați cu plăți protejate prin escrow, Digital Twin, Cartea Casei).
 
 Scrii articole ORIGINALE în limba română, naturale, utile și FACTUALE. Reguli stricte:
@@ -534,10 +534,10 @@ Răspunde DOAR cu JSON valid, fără text în plus. Nu folosi ghilimele drepte (
 
 async def generate_article_draft(brief: dict) -> dict:
     """One-shot Claude generation → structured article JSON. No auto-publish."""
-    api_key = os.environ.get("EMERGENT_LLM_KEY")
+    api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
-        raise HTTPException(500, "EMERGENT_LLM_KEY lipsă")
-    from emergentintegrations.llm.chat import LlmChat, UserMessage
+        raise HTTPException(500, "ANTHROPIC_API_KEY lipsă")
+    from llm_chat import LlmChat, UserMessage
 
     cmeta = CLUSTERS.get(brief["content_cluster"], CLUSTERS["design_interior"])
     city_line = f"\nOraș relevant: {brief['city']}." if brief.get("city") else ""
