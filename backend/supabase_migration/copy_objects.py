@@ -1,4 +1,6 @@
-"""Copy every stored file from Emergent Object Storage to Supabase Storage.
+"""Folosit o singură dată la migrare; singurul loc în care EMERGENT_LLM_KEY mai e necesar.
+
+Copy every stored file from Emergent Object Storage to Supabase Storage.
 
 Finds object paths by scanning all `app.*` tables for string values that start with
 "propmanage/" (storage_path, object_path, render paths, nested attachments...), then

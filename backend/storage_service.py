@@ -451,7 +451,7 @@ def _guess_ct(name: str) -> str:
 
 
 async def mirror_dt_file(kind: str, doc_id: str) -> None:
-    """Copie durabilă în Emergent Object Storage (discul local se pierde la redeploy)."""
+    """Copie durabilă în storage-ul de obiecte (Supabase Storage) (discul local se pierde la redeploy)."""
     from storage_client import put_object
     coll = db.digital_twin_models if kind == "model" else db.digital_twin_plans
     doc = await coll.find_one({"id": doc_id})
@@ -477,7 +477,7 @@ def dt_object_path(kind: str, project_id: str, stored_as: str) -> str:
 
 
 async def store_dt_bytes(kind: str, project_id: str, stored_as: str, data: bytes, content_type: str) -> str:
-    """Persistă un fișier Digital Twin DIRECT în Emergent Object Storage (durabil la redeploy).
+    """Persistă un fișier Digital Twin DIRECT în storage-ul de obiecte (Supabase Storage) (durabil la redeploy).
 
     Discul pod-local e folosit doar drept cache la cerere (vezi ensure_dt_local / restore_dt_file).
     Retry bounded (3 încercări) pentru 5xx tranzitorii din upstream — upload-ul e user-facing.
@@ -677,7 +677,7 @@ async def admin_overview() -> dict:
         await db.digital_twin_plans.count_documents({"object_path": {"$exists": True}})
 
     modules = [
-        {"id": "document_vault", "label": "Document Vault (Cartea casei)", "bytes": vault_b, "count": vault_c, "provider": "Emergent Object Storage"},
+        {"id": "document_vault", "label": "Document Vault (Cartea casei)", "bytes": vault_b, "count": vault_c, "provider": "Supabase Storage"},
         {"id": "house_health", "label": "House Health · documente", "bytes": hh_b, "count": hh_c, "provider": f"Object Storage ({hh_migrated}/{hh_c} migrate)"},
         {"id": "house_health_eval", "label": "House Health · evaluări", "bytes": ev_b, "count": ev_c, "provider": "Object Storage + disc"},
         {"id": "digital_twin", "label": "Digital Twin · modele 3D + planuri", "bytes": dtm_b + dtp_b, "count": dtm_c + dtp_c, "provider": f"Disc + mirror Object Storage ({dt_mirrored}/{dtm_c + dtp_c})"},

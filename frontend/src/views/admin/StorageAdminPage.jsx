@@ -149,7 +149,7 @@ const MigratePanel = ({ ov, reload }) => {
   return (
     <div className="space-y-3" data-testid="st-migrate-panel">
       <div className="border border-stone-800 rounded-2xl p-4">
-        <div className="text-xs font-black uppercase tracking-wider text-stone-400 mb-2">Migrare disc local → Emergent Object Storage</div>
+        <div className="text-xs font-black uppercase tracking-wider text-stone-400 mb-2">Migrare disc local → Supabase Storage</div>
         <p className="text-[11px] text-stone-500 mb-3">
           House Health se mută complet pe Object Storage. Digital Twin primește copie durabilă (mirror) —
           discul rămâne cache pentru viewer 3D și conversia Blender. Fișierele de pe disc se pierd la redeploy; după migrare sunt în siguranță.

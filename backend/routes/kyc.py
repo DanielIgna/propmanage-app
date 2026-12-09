@@ -14,7 +14,7 @@ review queue. On approve: sets ``user.verified=true``, ``tier=VERIFIED``,
 
 Storage: documents persisted in the ``kyc_documents`` collection. Base64
 strings (max ~3MB each) — small enough for MongoDB document size limits.
-Future migration target: object storage via Emergent integration.
+Future migration target: object storage (Supabase Storage via storage_client).
 """
 import logging
 import uuid
