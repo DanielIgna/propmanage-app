@@ -32,6 +32,19 @@ ADMIN = {"email": "admin@propmanage.io", "password": OWNER_ADMIN_PASSWORD}
 _BLOCKED: list[tuple[str, str]] = []
 
 
+def _selected(path: Path, config) -> bool:
+    """True if the file is named on the command line, or lies under a directory that is."""
+    args = [a.split("::")[0] for a in (config.args or [])]
+    if not args:
+        return True
+    p = path.resolve()
+    for a in args:
+        t = (Path(config.invocation_params.dir) / a).resolve()
+        if t == p or t in p.parents:
+            return True
+    return False
+
+
 def pytest_ignore_collect(collection_path, config):  # noqa: ARG001
     """Do not import files that can ignore the test contract."""
     path = Path(str(collection_path))
@@ -41,7 +54,8 @@ def pytest_ignore_collect(collection_path, config):  # noqa: ARG001
         return False
     kind, reason = classify_test_file(path)
     if kind == "blocker":
-        _BLOCKED.append((path.name, reason))
+        if _selected(path, config):
+            _BLOCKED.append((path.name, reason))
         return True
     return False
 

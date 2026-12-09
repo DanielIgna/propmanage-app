@@ -1,7 +1,7 @@
 """Shared test credentials.
 
 The pytest process does not load backend/.env or frontend/.env.
-REACT_APP_BACKEND_URL, MONGO_URL, and DB_NAME must already be exported.
+REACT_APP_BACKEND_URL, SUPABASE_DB_URL (localhost:54329), and PG_SCHEMA=app_test must already be exported.
 See TEST_ENVIRONMENT.md.
 """
 import os

@@ -13,17 +13,7 @@ import pytest
 import requests
 from tests.test_config import OWNER_ADMIN_PASSWORD
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
-if not BASE_URL:
-    # Fallback to frontend env file
-    try:
-        with open("/app/frontend/.env") as f:
-            for line in f:
-                if line.startswith("REACT_APP_BACKEND_URL="):
-                    BASE_URL = line.split("=", 1)[1].strip().rstrip("/")
-                    break
-    except Exception:
-        pass
+BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
 
 ADMIN = {"email": "admin@propmanage.io", "password": OWNER_ADMIN_PASSWORD}
 CLIENT = {"email": "client@propmanage.io", "password": "Client123!"}

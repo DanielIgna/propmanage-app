@@ -3,22 +3,18 @@
 pytest must fail closed if the explicit test environment is not configured.
 
 The test process does not load `backend/.env` or `frontend/.env`. Export the
-three variables in the shell before pytest. Do not point pytest at production.
+variables in the shell before pytest. Do not point pytest at production.
 
-Development application (unchanged):
-
-- MongoDB: `mongodb://localhost:27017`
-- Database: `propmanage_db`
-- API: `localhost:8001`
-
-Isolated test environment:
+Isolated test environment (Postgres, since the Supabase migration):
 
 - `REACT_APP_BACKEND_URL=http://localhost:8002`
-- `MONGO_URL=mongodb://localhost:27017`
-- `DB_NAME=propmanage_test`
+- `SUPABASE_DB_URL` pointing ONLY at `localhost:54329` (Docker container `pm-test-pg`)
+- `PG_SCHEMA=app_test`
+
+Any other database host/port or schema is refused by `tests/isolation_gate.py`.
 
 Production, including `propmanage.ro`, is never a pytest target.
-Emergent preview hosts are never a pytest target.
+Remote preview hosts are never a pytest target.
 
 `backend/db.py` remains the only database client. Pytest does not create a
 second client. The three variables must be exported before pytest imports that

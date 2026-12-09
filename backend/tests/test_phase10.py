@@ -8,13 +8,7 @@ import pytest
 import requests
 from tests.test_config import OWNER_ADMIN_PASSWORD
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "").rstrip("/")
-if not BASE_URL:
-    # fallback to frontend/.env file if env not loaded
-    with open("/app/frontend/.env") as f:
-        for line in f:
-            if line.startswith("REACT_APP_BACKEND_URL="):
-                BASE_URL = line.split("=", 1)[1].strip().rstrip("/")
+BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
 
 SPEC_EMAIL = "specialist@propmanage.io"
 SPEC2_EMAIL = "specialist2@propmanage.io"

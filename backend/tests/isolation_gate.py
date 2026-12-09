@@ -11,8 +11,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 TEST_API = "http://localhost:8002"
-TEST_MONGO_URL = "mongodb://localhost:27017"
-TEST_DB_NAME = "propmanage_test"
+TEST_PG_PORT = 54329  # container pm-test-pg
+TEST_PG_SCHEMA = "app_test"
 DEV_DB_NAME = "propmanage_db"
 DEV_API_PORT = 8001
 
@@ -47,8 +47,8 @@ def _api_destination(url: str) -> str:
 def enforce_test_environment() -> None:
     """Reject every configuration except the local isolated test contract."""
     api = _required("REACT_APP_BACKEND_URL").rstrip("/")
-    mongo = _required("MONGO_URL")
-    db_name = _required("DB_NAME")
+    pg_url = _required("SUPABASE_DB_URL")
+    pg_schema = _required("PG_SCHEMA")
 
     lowered = api.lower()
     if "emergent" in lowered:
@@ -73,31 +73,15 @@ def enforce_test_environment() -> None:
             f"{TEST_API}. pytest will not continue."
         )
 
-    if "://" in mongo and "@" in mongo.split("://", 1)[1]:
+    parsed_pg = urlparse(pg_url)
+    if (parsed_pg.hostname or "").lower() not in {"localhost", "127.0.0.1"} or parsed_pg.port != TEST_PG_PORT:
         raise IsolationGateError(
-            "MONGO_URL contains credentials. The test contract is the local "
-            "server without credentials. pytest will not continue."
+            "SUPABASE_DB_URL is not the local test container (localhost:"
+            f"{TEST_PG_PORT}, pm-test-pg). Any other database is refused."
         )
-    if mongo.startswith("mongodb+srv") or "mongodb.net" in mongo.lower():
+    if pg_schema != TEST_PG_SCHEMA:
         raise IsolationGateError(
-            "MONGO_URL is not the local MongoDB server. "
-            "Atlas and other remote hosts are refused."
-        )
-    if mongo not in {TEST_MONGO_URL, TEST_MONGO_URL + "/"}:
-        raise IsolationGateError(
-            "MONGO_URL is not mongodb://localhost:27017. "
-            "pytest will not fall back to another database server."
-        )
-
-    if db_name == DEV_DB_NAME:
-        raise IsolationGateError(
-            "DB_NAME is propmanage_db, the development database. "
-            "pytest will not continue."
-        )
-    if db_name != TEST_DB_NAME:
-        raise IsolationGateError(
-            "DB_NAME is not propmanage_test. "
-            "An empty or other database name is refused."
+            f"PG_SCHEMA is not {TEST_PG_SCHEMA}. The app schema is never a pytest target."
         )
 
 

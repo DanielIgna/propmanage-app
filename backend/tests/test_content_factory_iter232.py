@@ -14,7 +14,7 @@ from routes.content_factory import (
     COMMERCIAL_INTENTS, WORKFLOW_STATUSES, CLUSTERS, _content_decision,
 )
 
-BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "http://localhost:8001").rstrip("/")
+BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
 ADMIN = {"email": "admin@propmanage.io", "password": "1!nasov01ADMIN"}
 
 
