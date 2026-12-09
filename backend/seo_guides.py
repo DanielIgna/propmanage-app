@@ -35,4 +35,9 @@ GUIDE_SLUGS: list[tuple[str, str]] = [
     ("scorul-casei-ce-masoara", "2026-06-16"),
     ("plan-mentenanta-locuinta", "2026-06-16"),
     ("cartea-casei-istoric-locuinta", "2026-06-16"),
+    ("clasa-energetica-locuinta-epbd", "2026-12-09"),
+    ("certificat-energetic-vanzare-inchiriere", "2026-12-09"),
+    ("ets2-incalzire-gaz-cost-2028", "2026-12-09"),
+    ("renovare-energetica-apartament-bloc", "2026-12-09"),
+    ("pasaport-renovare-locuinta", "2026-12-09"),
 ]

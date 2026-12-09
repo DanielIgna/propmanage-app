@@ -88,6 +88,11 @@ GUIDE_CLUSTER = {
     "scorul-casei-ce-masoara": "audit",
     "plan-mentenanta-locuinta": "audit",
     "cartea-casei-istoric-locuinta": "audit",
+    "clasa-energetica-locuinta-epbd": "audit",
+    "certificat-energetic-vanzare-inchiriere": "audit",
+    "ets2-incalzire-gaz-cost-2028": "audit",
+    "renovare-energetica-apartament-bloc": "audit",
+    "pasaport-renovare-locuinta": "audit",
 }
 
 # Internally-linked hubs (footer / nav) — used for orphan/coverage heuristic.

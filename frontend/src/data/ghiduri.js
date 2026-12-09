@@ -1789,6 +1789,418 @@ export const GHIDURI = [
       { label: "Imobile Verificate", to: "/imobile-verificate" },
       { label: "Cum se leagă verificarea de Digital Twin", to: "/ghiduri/verificare-imobil-digital-twin" },
     ],
+  },
+
+  // ---- P3: ghiduri EPBD / CO2 (verificate la sursă pe 2026-12-09; vezi secțiunea „Surse” din fiecare) ----
+  {
+    slug: "clasa-energetica-locuinta-epbd",
+    title: "Clasa energetică a locuinței: ce înseamnă A–G după noua directivă EPBD · Ghid 2026",
+    h1: "Clasa energetică a locuinței: ce înseamnă A–G și ce schimbă directiva EPBD",
+    description: "Ce arată clasa energetică din certificatul locuinței, ce aduce directiva europeană EPBD (UE) 2024/1275 și ce se știe sigur despre aplicarea ei în România. Explicat clar, cu surse.",
+    tag: "Eficiență energetică",
+    icon: "Leaf",
+    publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    readMins: 7,
+    sections: [
+      {
+        heading: "Ce este clasa energetică",
+        body: [
+          "Clasa energetică este una dintre informațiile din **certificatul de performanță energetică (CPE)** al locuinței. Potrivit Legii 372/2005 (art. 6), performanța energetică se exprimă în principal prin: consumul total specific de energie primară, **clasa energetică**, indicele și clasa de emisii CO2 și consumul din surse regenerabile.",
+          "Consumul este **calculat** după metodologia oficială, nu citit de pe facturi. Intră în calcul încălzirea și răcirea, apa caldă, ventilarea, iluminatul și alte sisteme tehnice ale clădirii. De aceea, două apartamente identice pot avea facturi diferite, dar aceeași clasă.",
+          { type: "callout", title: "Pe scurt", body: "Clasa energetică îți spune cât de eficientă este locuința în condiții standard. Nu e o estimare a facturii tale, ci un indicator comparabil între locuințe." },
+        ],
+      },
+      {
+        heading: "Ce aduce directiva EPBD (UE) 2024/1275",
+        body: [
+          "Directiva europeană privind performanța energetică a clădirilor a fost reformată în 2024. A intrat în vigoare pe 28 mai 2024, iar termenul general de transpunere în legislația națională a fost **29 mai 2026**. Pentru proprietarii de locuințe, Comisia Europeană rezumă principalele schimbări astfel:",
+          { type: "list", items: [
+            "certificate energetice pe un **model comun și criterii comune** pentru clasele energetice, în format digital;",
+            "pentru clădirile rezidențiale, statele reduc consumul mediu de energie primară cu **16% până în 2030** și cu **20–22% până în 2035**; cel puțin **55%** din reducere trebuie să vină din renovarea clădirilor cu cea mai slabă performanță;",
+            "clădirile cu emisii zero devin standardul pentru clădirile noi;",
+            "din **1 ianuarie 2025** nu se mai acordă stimulente financiare pentru centralele de sine stătătoare pe combustibili fosili;",
+            "pașapoartele de renovare, care ghidează renovarea în mai mulți pași.",
+          ] },
+          "Directiva **nu obligă fiecare proprietar** să renoveze până la o anumită dată. Țintele sunt la nivelul întregului fond de locuințe al țării, iar fiecare stat decide prin ce măsuri le atinge.",
+        ],
+      },
+      {
+        heading: "Ce se știe sigur în România (la data verificării)",
+        body: [
+          "La 9 decembrie 2026 nu am identificat o lege finală de transpunere a noii directive în România. Până la transpunere, regulile pentru certificat rămân cele din **Legea 372/2005** (republicată, forma în vigoare din 25 iulie 2024) și metodologia de calcul în vigoare.",
+          "Asta înseamnă că definițiile exacte ale noii scări A–G (ce înseamnă concret clasa A sau clasa G în România) **nu sunt încă stabilite prin lege națională**. Le vom actualiza în acest ghid când apar actele de transpunere.",
+          { type: "callout", title: "Atenție la informațiile din presă", body: "Circulă multe afirmații despre „interdicția de a vinde apartamente în clasa G” sau despre amenzi pentru clase slabe. Directiva nu prevede așa ceva la nivel de proprietar individual. Verifică întotdeauna data și sursa informației." },
+        ],
+      },
+      {
+        heading: "Cum afli clasa locuinței tale",
+        body: [
+          "Singurul document oficial este **CPE-ul**, emis de un auditor energetic pentru clădiri. Dacă ai deja un certificat, clasa este trecută pe el; certificatul e valabil 10 ani de la eliberare, dacă nu au avut loc între timp lucrări de renovare majoră.",
+          "Pregătim și un calculator gratuit de clasă energetică (în curând), care va da o **estimare orientativă**, cu interval. Estimarea nu înlocuiește certificatul: CPE-ul îl emite doar un auditor energetic atestat.",
+          { type: "callout", title: "Vrei să afli clasa reală?", body: "Cere un audit energetic: auditorul emite CPE-ul și îți spune ce lucrări au cel mai mare efect asupra clasei." },
+        ],
+      },
+      {
+        heading: "Surse și data verificării",
+        body: [
+          "Informațiile au fost verificate pe **9 decembrie 2026**. Legislația se poate schimba; verifică textul în vigoare înainte de o decizie.",
+          { type: "list", items: [
+            "Directiva (UE) 2024/1275 — eur-lex.europa.eu/eli/dir/2024/1275",
+            "Comisia Europeană, pagina despre directiva EPBD — energy.ec.europa.eu",
+            "Legea nr. 372/2005 privind performanța energetică a clădirilor, republicată (art. 6, 21) — legislatie.just.ro",
+          ] },
+        ],
+      },
+    ],
+    faq: [
+      { q: "Sunt obligat să-mi renovez apartamentul din cauza directivei EPBD?", a: "Nu direct. Directiva stabilește ținte la nivelul fondului național de locuințe, iar statul decide măsurile. La data verificării, România nu adoptase legea finală de transpunere." },
+      { q: "Ce înseamnă clasa A și clasa G în noua scară?", a: "Directiva cere o scară comună A–G, dar pragurile concrete pentru România se stabilesc la transpunere. Până atunci, clasa din CPE se calculează după metodologia națională în vigoare." },
+      { q: "Clasa energetică e aceeași cu factura mea?", a: "Nu. Clasa se calculează în condiții standard, după metodologie. Factura depinde și de cum folosești locuința (temperatură, ocupare, obiceiuri)." },
+      { q: "Pot afla clasa fără auditor?", a: "Poți obține o estimare orientativă, dar documentul oficial (CPE) îl emite doar un auditor energetic atestat." },
+    ],
+    relatedCity: null,
+    relatedCategories: [],
+    internalLinks: [
+      { label: "Cere un audit energetic", to: "/marketplace" },
+      { label: "Certificatul energetic la vânzare sau închiriere", to: "/ghiduri/certificat-energetic-vanzare-inchiriere" },
+      { label: "ETS2 și încălzirea cu gaz din 2028", to: "/ghiduri/ets2-incalzire-gaz-cost-2028" },
+      { label: "Renovarea energetică a unui apartament de bloc", to: "/ghiduri/renovare-energetica-apartament-bloc" },
+      { label: "Pașaportul de renovare", to: "/ghiduri/pasaport-renovare-locuinta" },
+    ],
+  },
+  {
+    slug: "certificat-energetic-vanzare-inchiriere",
+    title: "Certificatul energetic la vânzare sau închiriere: cine îl emite, cât e valabil, ce riști · Ghid 2026",
+    h1: "Certificatul energetic (CPE) la vânzare sau închiriere",
+    description: "Când ai nevoie de certificatul de performanță energetică, cine îl emite, cât e valabil, ce trebuie să apară în anunț și ce riști fără el. Pe baza Legii 372/2005, cu articolele citate.",
+    tag: "Eficiență energetică",
+    icon: "FileText",
+    publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    readMins: 6,
+    sections: [
+      {
+        heading: "Când ai nevoie de certificat",
+        body: [
+          "Potrivit Legii 372/2005 (art. 21), certificatul de performanță energetică se elaborează, printre altele, pentru clădirile și unitățile de clădire (de exemplu apartamentele) care **se construiesc, se vând, se închiriază sau trec prin renovări majore**.",
+          { type: "callout", title: "Pe scurt", body: "Vinzi sau închiriezi? Ai nevoie de un CPE valabil înainte de semnarea contractului." },
+        ],
+      },
+      {
+        heading: "Cine îl emite și cât e valabil",
+        body: [
+          { type: "list", items: [
+            "Certificatul se elaborează și se eliberează de **auditorul energetic pentru clădiri**, la cererea proprietarului (art. 21 alin. 2).",
+            "Este valabil **10 ani** de la data eliberării, cu excepția situației în care se fac lucrări de renovare majoră care modifică consumurile energetice (art. 21 alin. 2).",
+            "Fiecare certificat primește un **cod unic de înregistrare** de la ministerul de resort; certificatele fără acest cod sunt nule de drept (art. 21 alin. 8).",
+          ] },
+          "Prețul unui CPE nu este stabilit prin lege. Depinde de suprafață, de tipul locuinței și de documentația disponibilă, așa că cere oferte de la mai mulți auditori și întreabă ce include prețul.",
+        ],
+      },
+      {
+        heading: "Ce obligații ai la vânzare și la închiriere",
+        body: [
+          { type: "list", items: [
+            "**Înainte de contract:** pui la dispoziția cumpărătorului sau chiriașului o copie a certificatului (art. 22 alin. 1).",
+            "**La vânzare:** predai certificatul în original noului proprietar (art. 22 alin. 2).",
+            "**La înregistrarea contractului** de vânzare sau de închiriere: depui o copie la organul fiscal competent (art. 22 alin. 3).",
+            "**În anunț:** precizezi indicatorii de performanță din certificat (art. 24). Obligația îi privește și pe agenții imobiliari și pe agențiile de publicitate imobiliară.",
+          ] },
+          "Un contract de vânzare-cumpărare încheiat fără ca o copie a certificatului să fi fost pusă la dispoziția cumpărătorului este supus **nulității relative** (art. 22 alin. 4).",
+        ],
+      },
+      {
+        heading: "Ce riști fără certificat",
+        body: [
+          "Pe lângă riscul de nulitate relativă a contractului de vânzare, lipsa indicatorilor din certificat în anunțurile de vânzare sau închiriere este contravenție (art. 36 alin. 1 lit. m) și se sancționează cu **amendă de la 5.000 la 7.500 lei** (art. 36 alin. 3 lit. a). Controlul îl face **Inspectoratul de Stat în Construcții** (art. 37).",
+          { type: "callout", title: "Sfat practic", body: "Comandă certificatul înainte să publici anunțul. Așa poți trece clasa și consumul în anunț de la început, iar cumpărătorul vede o informație concretă." },
+        ],
+      },
+      {
+        heading: "După certificat: ce faci cu el",
+        body: [
+          "Certificatul conține și recomandări de reducere a consumului, cu estimarea economiei de energie (art. 21 alin. 6). Păstrează-l împreună cu istoricul lucrărilor: un viitor cumpărător va vrea să vadă ambele.",
+          "Pregătim și un calculator gratuit de clasă energetică (în curând), pentru o estimare orientativă înainte de audit. Certificatul oficial îl emite însă doar un auditor energetic atestat.",
+        ],
+      },
+      {
+        heading: "Surse și data verificării",
+        body: [
+          "Informațiile au fost verificate pe **9 decembrie 2026**, în textul Legii 372/2005 republicate, forma în vigoare din 25 iulie 2024. Verifică forma actualizată înainte de o decizie.",
+          { type: "list", items: [
+            "Legea nr. 372/2005 privind performanța energetică a clădirilor, republicată (art. 21, 22, 24, 36, 37) — legislatie.just.ro",
+          ] },
+        ],
+      },
+    ],
+    faq: [
+      { q: "Cât e valabil certificatul energetic?", a: "10 ani de la data eliberării, cu excepția cazului în care se fac lucrări de renovare majoră care modifică consumurile energetice ale locuinței." },
+      { q: "Cine emite certificatul energetic?", a: "Auditorul energetic pentru clădiri, la cererea proprietarului. Certificatul trebuie să aibă cod unic de înregistrare, altfel este nul de drept." },
+      { q: "Trebuie trecută clasa energetică în anunțul de vânzare?", a: "Da. Legea cere ca anunțurile de vânzare sau închiriere să precizeze indicatorii de performanță din certificat. Nerespectarea se amendează cu 5.000–7.500 lei." },
+      { q: "Cât costă un certificat energetic?", a: "Prețul nu e stabilit prin lege și depinde de locuință. Cere oferte de la mai mulți auditori și compară ce include fiecare." },
+      { q: "Am nevoie de certificat și pentru închiriere?", a: "Da. Copia se pune la dispoziția chiriașului înainte de contract, iar la înregistrarea contractului se depune o copie la organul fiscal." },
+    ],
+    relatedCity: null,
+    relatedCategories: [],
+    internalLinks: [
+      { label: "Cere un audit energetic", to: "/marketplace" },
+      { label: "Clasa energetică A–G și directiva EPBD", to: "/ghiduri/clasa-energetica-locuinta-epbd" },
+      { label: "Ce documente verifici la cumpărare", to: "/ghiduri/ce-documente-verifici-cumparare-apartament" },
+      { label: "Cartea Casei: istoricul locuinței", to: "/ghiduri/cartea-casei-istoric-locuinta" },
+    ],
+  },
+  {
+    slug: "ets2-incalzire-gaz-cost-2028",
+    title: "ETS2 și încălzirea cu gaz: cât te poate costa din 2028 · Ghid 2026",
+    h1: "ETS2 și încălzirea cu gaz: ce se schimbă din 2028",
+    description: "Ce este ETS2, prețul carbonului pentru combustibilii de încălzire, de când se aplică și cum îți estimezi singur impactul, cu formula și ipotezele scrise. Fără prognoze inventate.",
+    tag: "Eficiență energetică",
+    icon: "Zap",
+    publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    readMins: 6,
+    sections: [
+      {
+        heading: "Ce este ETS2",
+        body: [
+          "ETS2 este un nou sistem european de comercializare a certificatelor de emisii, separat de cel existent pentru industrie și energie. Acoperă emisiile de CO2 din **arderea combustibililor în clădiri**, în transportul rutier și în alte sectoare (mai ales industria mică).",
+          "Obligația este „în amonte”: nu gospodăriile cumpără certificate, ci **furnizorii de combustibil**, care monitorizează, raportează și predau certificate pentru combustibilul pus în circulație. Costul poate ajunge în prețul final plătit de consumator, dar cât anume depinde de piață.",
+        ],
+      },
+      {
+        heading: "De când se aplică",
+        body: [
+          "Potrivit Comisiei Europene (pagina actualizată pe 2 septembrie 2026), ETS2 devine **complet operațional în 2028**. Monitorizarea și raportarea au început în 2025. Din 2028, furnizorii predau certificate pentru emisiile anului până la 31 mai a anului următor.",
+          { type: "callout", title: "Nu există încă un preț", body: "Prețul certificatelor ETS2 se va forma pe piață. Orice cifră pe care o vezi azi pentru „cât costă ETS2” este un scenariu, nu o prognoză oficială." },
+        ],
+      },
+      {
+        heading: "Pragul de 45 €: ce este și ce nu este",
+        body: [
+          "În primii doi ani de funcționare, dacă prețul depășește **45 € pe tonă de CO2** (în prețuri din 2020, ajustat cu inflația), pot fi eliberate certificate suplimentare din rezerva de stabilitate a pieței. Pot fi eliberate certificate și dacă prețul crește prea repede.",
+          "Acesta este un **mecanism de stabilizare, nu un plafon de preț**: prețul poate depăși 45 €, iar mecanismul doar adaugă certificate pe piață ca să tempereze creșterea.",
+        ],
+      },
+      {
+        heading: "Cum îți estimezi singur impactul",
+        body: [
+          "Formula este simplă: **consumul anual de gaz (MWh) × factorul de emisie × prețul carbonului**.",
+          { type: "list", items: [
+            "**Factorul de emisie pentru gaz natural:** valoarea implicită IPCC este 56,1 t CO2/TJ, adică aproximativ **0,202 t CO2 pe MWh** de gaz ars.",
+            "**Consumul tău:** îl găsești pe facturile de gaz (în kWh sau MWh pe an).",
+            "**Prețul carbonului:** alege un scenariu; nu există încă preț de piață.",
+          ] },
+          { type: "callout", title: "Exemplu (ipoteze, nu prognoză)", body: "Un apartament care consumă 10 MWh de gaz pe an emite circa 2 t CO2. La un scenariu de 45 €/t, costul carbonului ar fi de circa 90 € pe an; la 100 €/t, de circa 200 € pe an. Calculul presupune că tot costul ajunge în preț și nu include TVA sau alte componente ale facturii." },
+          "Cu cât locuința consumă mai mult (clasă energetică slabă, fără izolație, ferestre vechi), cu atât efectul este mai mare. De aceea reducerea consumului contează mai mult decât schimbarea furnizorului.",
+        ],
+      },
+      {
+        heading: "Fondul Social pentru Climă",
+        body: [
+          "Odată cu ETS2 a fost creat **Fondul Social pentru Climă**, finanțat din veniturile ETS2. Scopul lui este să sprijine gospodăriile vulnerabile și microîntreprinderile afectate de sărăcia energetică sau de transport, de exemplu prin eficiență energetică în clădiri și încălzire curată. Comisia estimează mobilizarea a cel puțin 86,7 miliarde € între 2026 și 2032, la nivelul UE. Măsurile concrete pentru România se stabilesc la nivel național.",
+        ],
+      },
+      {
+        heading: "Ce poți face de acum",
+        body: [
+          { type: "list", items: [
+            "Află clasa energetică reală a locuinței printr-un audit energetic.",
+            "Prioritizează lucrările care reduc necesarul de căldură (izolație, ferestre, etanșare) înainte de schimbarea sursei de încălzire.",
+            "Urmărește programele de finanțare anunțate oficial înainte să începi lucrările.",
+          ] },
+          "Calculatorul nostru de clasă energetică (în curând) va arăta și acest scenariu de cost al carbonului, ca estimare orientativă.",
+        ],
+      },
+      {
+        heading: "Surse și data verificării",
+        body: [
+          "Informațiile au fost verificate pe **9 decembrie 2026**.",
+          { type: "list", items: [
+            "Comisia Europeană, pagina „ETS2: buildings, road transport and additional sectors” — climate.ec.europa.eu",
+            "Directiva (UE) 2023/959 de modificare a sistemului EU ETS — eur-lex.europa.eu",
+            "IPCC 2006 Guidelines for National Greenhouse Gas Inventories, vol. 2, factori de emisie impliciți pentru gaz natural",
+          ] },
+        ],
+      },
+    ],
+    faq: [
+      { q: "Plătesc eu direct certificatele ETS2?", a: "Nu. Obligația este a furnizorilor de combustibil. Costul poate ajunge în prețul final, dar cât anume depinde de piață." },
+      { q: "De când se simte ETS2 în factura la gaz?", a: "Potrivit Comisiei Europene, ETS2 devine complet operațional în 2028. Efectul în facturi depinde de prețul certificatelor și de cât transferă furnizorii." },
+      { q: "45 € pe tonă este prețul maxim?", a: "Nu. Este un prag la care se pot elibera certificate suplimentare din rezervă, ca să tempereze prețul. Nu este un plafon." },
+      { q: "Cum reduc impactul ETS2?", a: "Reducând consumul de gaz: izolație, ferestre performante, reglaj corect al încălzirii. Un audit energetic îți arată ce are cel mai mare efect." },
+    ],
+    relatedCity: null,
+    relatedCategories: ["hvac", "instalator"],
+    internalLinks: [
+      { label: "Cere un audit energetic", to: "/marketplace" },
+      { label: "Renovarea energetică a unui apartament de bloc", to: "/ghiduri/renovare-energetica-apartament-bloc" },
+      { label: "Clasa energetică A–G și directiva EPBD", to: "/ghiduri/clasa-energetica-locuinta-epbd" },
+    ],
+  },
+  {
+    slug: "renovare-energetica-apartament-bloc",
+    title: "Renovarea energetică a unui apartament de bloc: ordinea corectă a lucrărilor · Ghid 2026",
+    h1: "Renovarea energetică a apartamentului de bloc: în ce ordine faci lucrările",
+    description: "În ce ordine faci lucrările de eficiență energetică într-un apartament de bloc: audit, anvelopă, ferestre și ventilare, apoi încălzire și regenerabile. Ce poți face singur și ce ține de asociație.",
+    tag: "Eficiență energetică",
+    icon: "Ruler",
+    publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    readMins: 7,
+    sections: [
+      {
+        heading: "Regula de bază: întâi reduci necesarul, apoi schimbi sursa",
+        body: [
+          "Cea mai ieftină energie este cea pe care nu o mai consumi. De aceea, ordinea corectă este: **măsori**, **reduci pierderile**, abia apoi **alegi și dimensionezi sistemul de încălzire**. Invers, riști să cumperi o centrală sau o pompă de căldură supradimensionată pentru o locuință care, după izolare, ar avea nevoie de mult mai puțină putere.",
+          { type: "callout", title: "Pe scurt", body: "Audit → anvelopă (pereți, acoperiș, planșee) → ferestre și ventilare → încălzire și apă caldă → regenerabile." },
+        ],
+      },
+      {
+        heading: "1. Auditul energetic",
+        body: [
+          "Un audit energetic îți arată de unde pierzi căldura și ce lucrări au cel mai mare efect, cu estimarea economiei. Certificatul de performanță energetică conține deja recomandări de reducere a consumului (Legea 372/2005, art. 21 alin. 6).",
+        ],
+      },
+      {
+        heading: "2. Anvelopa: pereți, acoperiș, planșee",
+        body: [
+          "La bloc, **fațada și acoperișul sunt părți comune**. Izolarea lor se decide și se face prin **asociația de proprietari**, nu individual. Merită să întrebi la asociație dacă există un proiect sau o intenție de reabilitare termică a blocului.",
+          "Ce poți face în apartament: izolarea pereților spre spații neîncălzite (casa scării, pod, subsol), cu atenție la riscul de condens. Soluția o stabilește un specialist, nu o alegi după preț.",
+        ],
+      },
+      {
+        heading: "3. Ferestrele și ventilarea",
+        body: [
+          "Ferestrele performante reduc mult pierderile, dar fac locuința și mai etanșă. Fără aerisire suficientă, umiditatea crește și pot apărea **condens și mucegai**, mai ales la colțuri și în spatele mobilei.",
+          { type: "list", items: [
+            "Alege ferestre cu montaj corect (etanșare la perete), nu doar profil și geam bun.",
+            "Ia în calcul aerisirea controlată: grile de ventilare în ramă sau un sistem de ventilare cu recuperare de căldură.",
+            "Verifică funcționarea ventilației la baie și bucătărie.",
+          ] },
+        ],
+      },
+      {
+        heading: "4. Încălzirea și apa caldă",
+        body: [
+          "Abia după ce necesarul de căldură a scăzut alegi sursa de încălzire și o dimensionezi. La termoficare, ajută echilibrarea instalației și robinetele termostatice. La centrala proprie, o centrală în condensare sau o pompă de căldură (unde e posibil tehnic) trebuie dimensionată pe necesarul nou.",
+          "Din 1 ianuarie 2025, directiva europeană EPBD a oprit stimulentele financiare pentru centralele de sine stătătoare pe combustibili fosili. Verifică eligibilitatea înainte să te bazezi pe o subvenție.",
+        ],
+      },
+      {
+        heading: "5. Regenerabile",
+        body: [
+          "Panourile fotovoltaice sau solar-termice au sens după ce consumul a fost redus. La bloc, acoperișul fiind parte comună, montajul are nevoie de acordul asociației și de verificarea structurii.",
+        ],
+      },
+      {
+        heading: "Cum ții evidența lucrărilor",
+        body: [
+          "Păstrează pentru fiecare lucrare: oferta, contractul, fișele tehnice ale materialelor, fotografii înainte și după, garanțiile. Un istoric complet ajută la un nou certificat energetic și la o eventuală vânzare.",
+          "Pregătim și un calculator gratuit de clasă energetică (în curând), care va arăta efectul estimat al principalelor măsuri. Rezultatul e orientativ; clasa oficială o stabilește auditorul energetic atestat.",
+          { type: "callout", title: "Primul pas", body: "Cere un audit energetic înainte de oferte de la executanți. Așa compari ofertele pe aceeași bază." },
+        ],
+      },
+      {
+        heading: "Surse și data verificării",
+        body: [
+          "Verificat pe **9 decembrie 2026**. Ordinea lucrărilor de mai sus este o recomandare generală; proiectul concret îl stabilesc auditorul energetic și proiectantul.",
+          { type: "list", items: [
+            "Legea nr. 372/2005 privind performanța energetică a clădirilor, republicată (art. 21) — legislatie.just.ro",
+            "Comisia Europeană, pagina despre directiva EPBD (stimulente pentru centrale pe combustibili fosili) — energy.ec.europa.eu",
+          ] },
+        ],
+      },
+    ],
+    faq: [
+      { q: "Pot izola singur fațada apartamentului meu?", a: "Fațada este parte comună a blocului, deci decizia se ia prin asociația de proprietari. În apartament poți izola pereții spre spații neîncălzite, cu o soluție stabilită de un specialist." },
+      { q: "Schimb întâi centrala sau ferestrele?", a: "De regulă, întâi reduci pierderile (anvelopă, ferestre), apoi dimensionezi sistemul de încălzire pe necesarul nou." },
+      { q: "De ce apare mucegai după schimbarea ferestrelor?", a: "Ferestrele noi sunt mult mai etanșe. Fără aerisire suficientă, umiditatea crește și condensează pe suprafețele reci. Soluția este ventilarea controlată." },
+      { q: "Ce face un audit energetic?", a: "Arată de unde pierzi energie și ce lucrări au cel mai mare efect, cu estimarea economiei. Auditorul atestat emite și certificatul de performanță energetică." },
+    ],
+    relatedCity: null,
+    relatedCategories: ["tamplar", "hvac", "instalator"],
+    internalLinks: [
+      { label: "Cere un audit energetic", to: "/marketplace" },
+      { label: "Cum pregătești apartamentul pentru renovare", to: "/ghiduri/cum-pregatesti-apartament-renovare" },
+      { label: "ETS2 și încălzirea cu gaz din 2028", to: "/ghiduri/ets2-incalzire-gaz-cost-2028" },
+      { label: "Pașaportul de renovare", to: "/ghiduri/pasaport-renovare-locuinta" },
+    ],
+  },
+  {
+    slug: "pasaport-renovare-locuinta",
+    title: "Pașaportul de renovare: ce este și când devine obligatoriu în România · Ghid 2026",
+    h1: "Pașaportul de renovare: ce este și ce se știe despre România",
+    description: "Ce este pașaportul de renovare introdus de directiva EPBD (UE) 2024/1275, la ce folosește proprietarului și ce se știe, la data verificării, despre aplicarea lui în România.",
+    tag: "Eficiență energetică",
+    icon: "FileText",
+    publishedAt: "2026-12-09",
+    updatedAt: "2026-12-09",
+    readMins: 5,
+    sections: [
+      {
+        heading: "Ce este pașaportul de renovare",
+        body: [
+          "Pașaportul de renovare este un instrument introdus de directiva europeană EPBD (UE) 2024/1275. Este o **foaie de parcurs personalizată** pentru o clădire: arată ce lucrări de renovare energetică merită făcute, în ce ordine și în câte etape, astfel încât clădirea să ajungă treptat la un nivel de performanță foarte bun.",
+          "Comisia Europeană îl descrie ca pe un instrument care ghidează proprietarii care vor să facă o renovare energetică **în mai mulți pași**.",
+          { type: "callout", title: "Pe scurt", body: "Certificatul energetic îți spune unde ești. Pașaportul de renovare îți spune cum ajungi mai departe, pas cu pas." },
+        ],
+      },
+      {
+        heading: "Prin ce diferă de certificatul energetic",
+        body: [
+          { type: "list", items: [
+            "**Certificatul (CPE):** evaluează performanța actuală și include recomandări generale. Este obligatoriu la vânzare și închiriere (Legea 372/2005).",
+            "**Pașaportul de renovare:** un plan pe etape, pe termen lung, cu ordinea lucrărilor și efectul estimat al fiecărei etape.",
+          ] },
+        ],
+      },
+      {
+        heading: "Este obligatoriu?",
+        body: [
+          "Directiva cere statelor membre să introducă o schemă de pașapoarte de renovare. Potrivit directivei, pașaportul este **voluntar pentru proprietari**, cu excepția cazului în care statul decide să-l facă obligatoriu.",
+          "La **9 decembrie 2026** nu am identificat o lege finală de transpunere a directivei în România și nici o schemă națională operațională de pașapoarte de renovare. Nu se știe încă dacă și când va deveni obligatoriu în România. Vom actualiza ghidul când apar actele oficiale.",
+          { type: "callout", title: "Atenție", body: "Dacă cineva îți vinde azi un „pașaport de renovare obligatoriu”, cere să-ți arate actul normativ. La data verificării, nu există o astfel de obligație în România." },
+        ],
+      },
+      {
+        heading: "Ce poți face de acum",
+        body: [
+          "Chiar fără schema oficială, ideea de plan pe etape este utilă. Poți lucra după aceeași logică:",
+          { type: "list", items: [
+            "fă un audit energetic și obține certificatul;",
+            "stabilește cu auditorul o ordine a lucrărilor (anvelopă, ferestre și ventilare, încălzire, regenerabile);",
+            "păstrează un istoric al lucrărilor făcute, cu documente și fotografii;",
+            "refă certificatul după o renovare majoră.",
+          ] },
+          "Pregătim și un calculator gratuit de clasă energetică (în curând), pentru o primă estimare orientativă. Documentele oficiale le emite doar un auditor energetic atestat.",
+        ],
+      },
+      {
+        heading: "Surse și data verificării",
+        body: [
+          "Informațiile au fost verificate pe **9 decembrie 2026**.",
+          { type: "list", items: [
+            "Directiva (UE) 2024/1275, art. 12 (pașaportul de renovare) — eur-lex.europa.eu/eli/dir/2024/1275",
+            "Comisia Europeană, pagina despre directiva EPBD — energy.ec.europa.eu",
+            "Legea nr. 372/2005 privind performanța energetică a clădirilor, republicată — legislatie.just.ro",
+          ] },
+        ],
+      },
+    ],
+    faq: [
+      { q: "Pașaportul de renovare înlocuiește certificatul energetic?", a: "Nu. Certificatul evaluează performanța actuală și rămâne obligatoriu la vânzare și închiriere. Pașaportul este un plan de renovare pe etape." },
+      { q: "Este obligatoriu pașaportul de renovare în România?", a: "La data verificării (9 decembrie 2026), nu. Directiva îl prevede ca voluntar, cu excepția cazului în care statul decide altfel, iar România nu adoptase legea finală de transpunere." },
+      { q: "Cine va emite pașaportul de renovare?", a: "Se va stabili prin schema națională. Până atunci, un auditor energetic atestat te poate ajuta cu un plan de lucrări pe etape." },
+    ],
+    relatedCity: null,
+    relatedCategories: [],
+    internalLinks: [
+      { label: "Cere un audit energetic", to: "/marketplace" },
+      { label: "Renovarea energetică a unui apartament de bloc", to: "/ghiduri/renovare-energetica-apartament-bloc" },
+      { label: "Clasa energetică A–G și directiva EPBD", to: "/ghiduri/clasa-energetica-locuinta-epbd" },
+      { label: "Cartea Casei: istoricul locuinței", to: "/ghiduri/cartea-casei-istoric-locuinta" },
+    ],
   }
 ];
 
