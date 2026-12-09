@@ -20,6 +20,12 @@ const nextConfig = {
       { source: "/uploads/:path*", destination: `${BACKEND_URL}/uploads/:path*` },
     ];
   },
+  // Antete mutate din public/_headers (format Netlify, fără efect pe Vercel).
+  async headers() {
+    return [
+      { source: "/_next/static/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+    ];
+  },
   images: { unoptimized: true },
   // frontend/ has its own lockfile next to the repo-root one: pin the workspace root.
   turbopack: { root: path.dirname(fileURLToPath(import.meta.url)) },
