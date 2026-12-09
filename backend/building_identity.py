@@ -373,16 +373,16 @@ def hartablocuri_facts(building: dict) -> Optional[dict]:
     for url in hb.get("plan_urls") or []:
         plans.append({
             "url": url,
-            "source": "HartaBlocuri",
+            "source": "Bază de referință",
             "verification_status": STATUS_NEVERIFICAT,
             "local_copy": False,
         })
     return {
-        "source": "HartaBlocuri",
+        "source": "Bază de referință",
         "source_record_id": hb.get("source_record_id"),
         "verification_status": hb.get("verification_status") or STATUS_NEVERIFICAT,
-        "disclaimer": "Aceste informații provin din HartaBlocuri și nu au fost verificate de PropManage.",
-        "reference_url": hb.get("reference_url"),
+        "disclaimer": "Aceste informații provin din baza de referință și nu au fost verificate de PropManage.",
+        "reference_url": None,  # sursa nu se publică
         "fields": {
             "name": raw.get("nume"),
             "address": raw.get("adresa"),
@@ -553,7 +553,7 @@ def identity_profile(building: dict, *, property_doc: Optional[dict] = None) -> 
         },
         "conflicts": _address_conflicts(building, property_doc, google),
         "display_location": display,
-        "disclaimer": "Date externe HartaBlocuri — neverificate de PropManage" if hb else None,
+        "disclaimer": "Date de referință — neverificate de PropManage" if hb else None,
     }
 
 

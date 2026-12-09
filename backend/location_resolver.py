@@ -141,7 +141,7 @@ def extract_building_location(building: Optional[dict]) -> Optional[dict]:
             method="hartablocuri_import",
             extra={
                 "building_id": str(building.get("_id") or building.get("id") or ""),
-                "provenance_label": "derivat din clădire · HartaBlocuri · neverificat",
+                "provenance_label": "derivat din clădire · neverificat",
             },
         )
 
@@ -200,7 +200,7 @@ def resolve_property_map_location(prop: Optional[dict],
         bld["priority"] = 4 if bld.get("source") == SOURCE_HARTABLOCURI else 5
         bld["derived"] = True
         if bld.get("source") == SOURCE_HARTABLOCURI:
-            bld.setdefault("provenance_label", "derivat din clădire · HartaBlocuri · neverificat")
+            bld.setdefault("provenance_label", "derivat din clădire · neverificat")
         elif bld.get("source") == SOURCE_GOOGLE:
             bld.setdefault("provenance_label", "derivat din clădire · geocoding · neverificat")
         else:

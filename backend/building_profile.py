@@ -167,7 +167,7 @@ def _plans(raw: dict, plan_urls: list) -> dict:
     kind = _plain(raw.get("planuri_raw") or "")
     status = "estimat" if ("provizori" in kind or "diferente" in kind) else "sursa"
     return _field("planuri", "Planuri", "apartamente", urls, status, None, hint,
-                  f"{len(urls)} plan{'uri' if len(urls) > 1 else ''} (sursă HartaBlocuri)")
+                  f"{len(urls)} plan{'uri' if len(urls) > 1 else ''}")
 
 
 # ───────────────────── câmpuri pe care le pot aduce doar locatarii ─────────────────────
@@ -365,12 +365,20 @@ def build_profile(raw: Optional[dict], plan_urls: Optional[list] = None,
     cn = (community.get("niveluri") or {})
     if cn.get("status") == "confirmat_de_vecini":
         floors_override = cn.get("value")
+    # Bloc fără date de sursă (ex. adăugat de locatari): volumetria pornește și din propuneri neconfirmate.
+    mraw = dict(raw)
+    if cn and not floors_override and not isinstance(raw.get("niveluri"), int) \
+            and not regime_levels(raw.get("regim_inaltime")):
+        floors_override = cn.get("value")
+    cs = community.get("scari") or {}
+    if cs and (cs.get("status") == "confirmat_de_vecini" or not isinstance(raw.get("scari"), int)):
+        mraw["scari"] = cs.get("value")
     return {
         "version": PROFILE_VERSION,
         "fields": fields,
         "completeness": {"filled": done, "certain": certain, "total": len(counted),
                          "percent": round(100 * done / len(counted)) if counted else 0},
         "help_wanted": to_help,
-        "massing": build_massing(raw, form, floors_override),
-        "attribution": "Date de bază: HartaBlocuri.ro (Teoalida). Completări: locatarii blocului.",
+        "massing": build_massing(mraw, form, floors_override),
+        "attribution": "Date de bază: baza de referință PropManage. Completări: locatarii blocului.",
     }

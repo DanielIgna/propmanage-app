@@ -6,6 +6,7 @@ import { Building2, MapPin, ArrowRight, Info, ExternalLink, Search, Layers, Home
 import BlocksMap3D from "../components/BlocksMap3D";
 import BuildingProfile from "../components/BuildingProfile";
 import StreetViews from "../components/StreetViews";
+import AddBlockPanel from "../components/AddBlockPanel";
 import { useAuth } from "../auth";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
@@ -90,6 +91,7 @@ export const BlocuriExplorer = () => {
   const [typ, setTyp] = useState("");
   const [loading, setLoading] = useState(true);
   const [mapCity, setMapCity] = useState("Cluj-Napoca");
+  const [mapKey, setMapKey] = useState(0);
   const navigate = useNavigate();
   const openBlock = React.useCallback((id) => navigate(`/blocuri/cladire/${id}`), [navigate]);
   useEffect(() => { const t = setTimeout(() => setMapCity(city.trim()), 500); return () => clearTimeout(t); }, [city]);
@@ -108,10 +110,10 @@ export const BlocuriExplorer = () => {
       <div className="max-w-6xl mx-auto">
         <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#d4ff3a]/10 border border-[#d4ff3a]/25 mb-4">
           <MapPin className="w-3.5 h-3.5 text-[#d4ff3a]" />
-          <span className="text-[11px] uppercase tracking-widest text-[#d4ff3a] font-semibold">HartaBlocuri · Județul Cluj</span>
+          <span className="text-[11px] uppercase tracking-widest text-[#d4ff3a] font-semibold">Harta blocurilor · Județul Cluj</span>
         </div>
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">Harta blocurilor</h1>
-        <p className="mt-3 text-stone-400 max-w-2xl">Explorează fondul construit din baza de referință HartaBlocuri. <span className="text-amber-400/80">Date externe — neverificate de PropManage.</span></p>
+        <p className="mt-3 text-stone-400 max-w-2xl">Explorează fondul construit din baza de referință PropManage. <span className="text-amber-400/80">Date externe — neverificate de PropManage.</span></p>
 
         <div className="flex flex-wrap gap-3 mt-6" data-testid="blocuri-filters">
           <div className="relative">
@@ -129,11 +131,12 @@ export const BlocuriExplorer = () => {
         </div>
 
         <div className="mt-6">
-          <BlocksMap3D city={mapCity} onSelect={openBlock} />
+          <BlocksMap3D key={mapKey} city={mapCity} onSelect={openBlock} />
           <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-stone-500">
-            <span className="inline-flex items-center gap-1.5 text-amber-400/80"><Info className="w-3.5 h-3.5" /> Poziția blocurilor e exactă; volumetria 3D e estimată din datele HartaBlocuri până o confirmă locatarii.</span>
+            <span className="inline-flex items-center gap-1.5 text-amber-400/80"><Info className="w-3.5 h-3.5" /> Poziția blocurilor e exactă; volumetria 3D e estimată din datele de referință până o confirmă locatarii.</span>
             <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-red-500" /> puține date <span className="w-2 h-2 rounded-full bg-amber-500 ml-2" /> parțial <span className="w-2 h-2 rounded-full bg-[#d4ff3a] ml-2" /> complet</span>
           </div>
+          <div className="mt-4"><AddBlockPanel city={mapCity} onAdded={() => setMapKey((k) => k + 1)} /></div>
         </div>
 
         {clusters.length > 0 && (
@@ -175,7 +178,7 @@ export const BlocuriBuildingDetail = () => {
         <Link to="/blocuri" className="text-xs text-stone-500 hover:text-[#d4ff3a] inline-flex items-center gap-1 mb-6"><MapPin className="w-3 h-3" /> Harta blocurilor</Link>
         <h1 className="text-3xl sm:text-4xl font-bold">{b.name}</h1>
         <p className="text-stone-400 mt-2">{b.address}{b.neighborhood ? ` · ${b.neighborhood}` : ""}</p>
-        <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-amber-400/80"><Info className="w-3.5 h-3.5" /> Date externe HartaBlocuri — neverificate de PropManage</div>
+        <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-amber-400/80"><Info className="w-3.5 h-3.5" /> Date de referință — neverificate de PropManage</div>
 
         {tl && (
           <div className="mt-6 grid sm:grid-cols-2 gap-3" data-testid="blocuri-detail-truthlayer">

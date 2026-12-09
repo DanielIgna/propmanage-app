@@ -167,7 +167,7 @@ def derive_project_family(hb_raw: dict) -> dict:
 # Profiluri candidate derivate din faptele Truth Layer deja validate.
 # NU sunt tipologii oficiale, certificări sau diagnostice tehnice.
 
-_DISCLAIMER_TL = ("Candidate Typology — derivat din HartaBlocuri, neverificat de PropManage. "
+_DISCLAIMER_TL = ("Candidate Typology — derivat din baza de referință, neverificat de PropManage. "
                   "Nu este o tipologie oficială, certificare sau diagnostic tehnic.")
 
 _PROFILE_C1 = {

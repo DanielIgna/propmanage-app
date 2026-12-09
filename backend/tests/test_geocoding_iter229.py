@@ -296,7 +296,7 @@ class TestResolverPriority:
         assert r["source"] == "hartablocuri"
         assert r["verification_status"] == "neverificat"
         assert r["derived_from"] == "building"
-        assert "HartaBlocuri" in (r.get("provenance_label") or "")
+        assert "derivat din clădire" in (r.get("provenance_label") or "") and "HartaBlocuri" not in r["provenance_label"]
         # property document unchanged
         assert prop.get("lat") is None
 

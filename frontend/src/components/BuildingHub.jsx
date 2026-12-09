@@ -68,10 +68,10 @@ const CandidateCard = ({ candidate, propertyId, stair, apartment, onDone }) => {
         {hbField("Structură", fields.structure)}
         {hbField("Eră / tipologie", fields.era || fields.project)}
         {(hb.plans || []).length > 0 && (
-          <div className="pt-1 text-[11px] text-slate-500">Plan disponibil · referință externă HartaBlocuri</div>
+          <div className="pt-1 text-[11px] text-slate-500">Plan disponibil · bază de referință</div>
         )}
       </div>
-      <p className="mt-2 text-[11px] text-slate-500">{hb.disclaimer || "Aceste informații provin din HartaBlocuri și nu au fost verificate de PropManage."}</p>
+      <p className="mt-2 text-[11px] text-slate-500">{hb.disclaimer || "Aceste informații provin din baza de referință și nu au fost verificate de PropManage."}</p>
       <div className="mt-3 flex gap-2">
         <button disabled={loading} onClick={() => confirm(true)} data-testid="bh-identity-confirm"
           className="flex-1 py-2.5 rounded-full text-xs font-black text-white" style={{ background: GREEN }}>
@@ -114,7 +114,7 @@ const BloculMeuProfile = ({ profile }) => {
             <a key={p.url || i} href={p.url} target="_blank" rel="noopener noreferrer"
               className="flex items-center gap-1 text-[11px] font-bold" style={{ color: GREEN }}
               data-testid={`bh-plan-${i}`}>
-              <ExternalLink className="w-3 h-3" /> Plan HartaBlocuri (sursă originală, neverificat)
+              <ExternalLink className="w-3 h-3" /> Plan bloc (neverificat)
             </a>
           ))}
         </div>

@@ -213,7 +213,7 @@ const DerivedContextBlock = ({ tl }) => {
         </div>
       )}
       <p className="mt-2 text-[9px] text-amber-700/70 leading-relaxed">
-        Informații derivate/contextuale din datele externe HartaBlocuri — neverificate de PropManage.
+        Informații derivate/contextuale din datele de referință — neverificate de PropManage.
         NU reprezintă diagnostic tehnic, certificat energetic, evaluare de risc seismic sau conformitate legală.
       </p>
     </div>
@@ -229,9 +229,9 @@ const HartaBlocuriCard = ({ hb, truthLayer }) => {
       <div className="flex items-start gap-2">
         <ExternalLink className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-black text-amber-900">Date externe HartaBlocuri</div>
+          <div className="text-sm font-black text-amber-900">Date de referință</div>
           <div className="text-[11px] text-amber-700 font-bold" data-testid="ptr-hb-unverified-note">
-            Date externe HartaBlocuri — neverificate de PropManage
+            Date de referință — neverificate de PropManage
           </div>
         </div>
         <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-100 text-amber-700 shrink-0">
@@ -258,21 +258,20 @@ const HartaBlocuriCard = ({ hb, truthLayer }) => {
 
       {(hb.plan_urls || []).length > 0 && (
         <div className="mt-3" data-testid="ptr-hb-plans">
-          <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 mb-1.5">Planuri (sursă: HartaBlocuri)</div>
+          <div className="text-[10px] font-black uppercase tracking-wider text-amber-800 mb-1.5">Planuri bloc</div>
           <div className="flex flex-wrap gap-2">
             {hb.plan_urls.map((url, i) => (
               <a key={i} href={url} target="_blank" rel="noreferrer nofollow" data-testid={`ptr-hb-plan-${i}`}
                 className="block w-20 h-20 rounded-lg overflow-hidden border border-amber-200 bg-white hover:ring-2 hover:ring-amber-400 transition-shadow">
-                <img src={url} alt="Plan HartaBlocuri" loading="lazy" className="w-full h-full object-cover" />
+                <img src={url} alt="Plan bloc" loading="lazy" className="w-full h-full object-cover" />
               </a>
             ))}
           </div>
-          <div className="mt-1 text-[9px] text-amber-700/60">Imagini găzduite pe hartablocuri.ro — se deschid în tab nou.</div>
         </div>
       )}
 
       <div className="mt-3 pt-2 border-t border-amber-200/60 flex items-center gap-2 flex-wrap text-[9px] text-amber-800">
-        <span>Sursă: <b>{hb.source_name || "HartaBlocuri"}</b></span>
+        <span>Sursă: <b>{hb.source_name || "Bază de referință"}</b></span>
         {hb.reference_url && (
           <a href={hb.reference_url} target="_blank" rel="noreferrer nofollow" data-testid="ptr-hb-source-link"
             className="inline-flex items-center gap-0.5 text-amber-700 font-bold hover:underline">
@@ -428,7 +427,7 @@ const BuildingContextSection = ({ propId, initial, vocab, viewer, onSaved }) => 
               <SelectInput label="Tip sursă" value={form.source_type} onChange={v => setForm({ ...form, source_type: v })}
                 options={vocab?.source_types || []} testid="ptr-b-src-type" />
               <TextInput label="Nume sursă" value={form.source_name} onChange={v => setForm({ ...form, source_name: v })}
-                placeholder="ex. HartaBlocuri" testid="ptr-b-src-name" />
+                placeholder="ex. Cadastru" testid="ptr-b-src-name" />
             </div>
             <TextInput label="Referință sursă (URL/ID)" value={form.source_reference}
               onChange={v => setForm({ ...form, source_reference: v })} testid="ptr-b-src-ref" />
@@ -522,7 +521,7 @@ const BuildingContextSection = ({ propId, initial, vocab, viewer, onSaved }) => 
         <div className="flex items-start gap-2 text-[11px] text-slate-500">
           <Info className="w-4 h-4 shrink-0 mt-0.5 text-slate-400" />
           <p>
-            Datele externe (ex. HartaBlocuri) rămân drept referință. Nu sunt importate automat și nu devin
+            Datele externe (de referință) rămân drept referință. Nu sunt importate automat și nu devin
             automat verificate. O clădire validată poate fi conectată ulterior mai multor proprietăți.
           </p>
         </div>
@@ -568,7 +567,7 @@ const BuildingConfirmDialog = ({ building, busy, onConfirm, onCancel }) => {
             )}
             {isExternal && (
               <span className="inline-flex items-center gap-1 text-[11px] text-amber-400/80" data-testid="building-confirm-provenance">
-                <Info className="w-3.5 h-3.5" /> Date HartaBlocuri — externe, neverificate de PropManage
+                <Info className="w-3.5 h-3.5" /> Date de referință — neverificate de PropManage
               </span>
             )}
           </div>

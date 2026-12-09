@@ -10,8 +10,8 @@ const PmMarkersMap = dynamic(() => import("./PmMap").then((m) => m.PmMarkersMap)
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
 const SOURCE_BADGE = {
-  hartablocuri: { label: "HartaBlocuri", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
-  both: { label: "PropManage + HartaBlocuri", cls: "bg-[#d4ff3a]/15 text-[#d4ff3a] border-[#d4ff3a]/30" },
+  hartablocuri: { label: "Bază de referință", cls: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+  both: { label: "PropManage + referință", cls: "bg-[#d4ff3a]/15 text-[#d4ff3a] border-[#d4ff3a]/30" },
   propmanage: { label: "PropManage", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
 };
 
@@ -117,7 +117,7 @@ export const BuildingDiscovery = ({ onSelect } = {}) => {
                       points={results.filter((b) => b.lat_approx && b.lng_approx).map((b) => ({
                         id: b.id, lat: b.lat_approx, lng: b.lng_approx,
                         title: b.name,
-                        subtitle: `${b.address || ""}${b.neighborhood ? ` · ${b.neighborhood}` : ""} · locație aproximativă${b.source !== "propmanage" ? " · date externe HartaBlocuri" : ""}`,
+                        subtitle: `${b.address || ""}${b.neighborhood ? ` · ${b.neighborhood}` : ""} · locație aproximativă${b.source !== "propmanage" ? " · date de referință" : ""}`,
                         href: `/register?binvite=${b.id}`, hrefLabel: "Conectează",
                       }))}
                       height="clamp(220px, 40vh, 340px)"
@@ -135,7 +135,7 @@ export const BuildingDiscovery = ({ onSelect } = {}) => {
                   <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-center" data-testid="discovery-empty">
                     <p className="text-sm text-stone-400">Niciun bloc găsit pentru „{q}".</p>
                     <p className="mt-1 text-xs text-stone-500">
-                      Nu-l găsești? Îl poți adăuga manual după ce îți creezi contul — PropManage nu se limitează la HartaBlocuri.
+                      Nu-l găsești? Îl poți adăuga manual după ce îți creezi contul — PropManage nu se limitează la baza de referință.
                     </p>
                     <Link to="/register" className="btn-accent mt-4 inline-flex items-center gap-2 px-6 py-3 rounded-full text-sm font-medium"
                       data-testid="discovery-empty-register">
@@ -188,7 +188,7 @@ export const BuildingDiscovery = ({ onSelect } = {}) => {
           {!touched && (
             <p className="mt-4 text-xs text-stone-600 flex items-center gap-1.5">
               <Info className="w-3.5 h-3.5" />
-              Datele HartaBlocuri sunt referință externă, neverificate de PropManage — le confirmi tu la conectare.
+              Datele de referință sunt neverificate de PropManage — le confirmi tu la conectare.
             </p>
           )}
         </motion.div>

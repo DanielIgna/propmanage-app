@@ -59,7 +59,23 @@ def _hb(b: dict) -> Optional[dict]:
     return ((b.get("context") or {}).get("external_sources") or {}).get("hartablocuri")
 
 
+COMMUNITY_SOURCE = "community"  # bloc adăugat de locatari („Blocul meu lipsește”)
+COMMUNITY_RAW = {"origine": "locatari"}  # fără date de sursă: totul vine din propunerile locatarilor
+
+
+def _profile_raw(b: dict) -> tuple[Optional[dict], list]:
+    """Datele de bază pentru profil: HartaBlocuri sau, pentru blocurile adăugate de locatari, un profil gol."""
+    hb = _hb(b)
+    if hb:
+        return hb.get("raw") or {}, hb.get("plan_urls") or []
+    if b.get("source") == COMMUNITY_SOURCE:
+        return dict(COMMUNITY_RAW), []
+    return None, []
+
+
 def _source_of(b: dict) -> str:
+    if b.get("source") == COMMUNITY_SOURCE:
+        return COMMUNITY_SOURCE
     ctx = b.get("context") or {}
     has_hb = bool((ctx.get("external_sources") or {}).get("hartablocuri"))
     is_import = b.get("source") == "hartablocuri_import"
@@ -90,11 +106,12 @@ def _public_card(b: dict) -> dict:
         "lat_approx": round(_lat, 2) if isinstance(_lat, (int, float)) else None,
         "lng_approx": round(_lng, 2) if isinstance(_lng, (int, float)) else None,
         "source": _source_of(b),
-        "source_label": {"both": "PropManage + HartaBlocuri", "hartablocuri": "HartaBlocuri",
-                         "propmanage": "PropManage"}[_source_of(b)],
+        "source_label": {"both": "PropManage + referință", "hartablocuri": "Bază de referință",
+                         "propmanage": "PropManage", COMMUNITY_SOURCE: "Adăugat de locatari"}[_source_of(b)],
         "verified": ctx.get("verification_status", "unverified") in ("verified", "documented"),
-        "verification_note": "Date externe — neverificate de PropManage" if _source_of(b) != "propmanage"
-                             and ctx.get("verification_status", "unverified") == "unverified" else None,
+        "verification_note": ("Bloc adăugat de locatari — datele sunt propuse de ei" if _source_of(b) == COMMUNITY_SOURCE
+                              else "Date externe — neverificate de PropManage" if _source_of(b) != "propmanage"
+                              and ctx.get("verification_status", "unverified") == "unverified" else None),
     }
 
 
@@ -170,7 +187,7 @@ async def public_building_detail(building_id: str):
         "regim_inaltime": hb_raw.get("regim_inaltime"),
         "lift": hb_raw.get("lift"),
         "scari": hb_raw.get("scari"),
-        "reference_url": hb.get("reference_url"),
+        "reference_url": None,  # sursa bazei de referință nu se publică
         "verification_status": hb.get("verification_status"),
     } if hb else None
     # Truth Layer READ MODEL — derivat pur la citire (nu se salvează în DB)
@@ -189,7 +206,10 @@ async def public_building_detail(building_id: str):
     from building_profile import build_profile
     form = ((card.get("truth_layer") or {}).get("form") or {}).get("value")
     proposals = ((b.get("context") or {}).get("community_facts") or [])
-    card["profile"] = build_profile(hb_raw, hb.get("plan_urls"), proposals, form) if hb else None
+    p_raw, p_plans = _profile_raw(b)
+    card["profile"] = build_profile(p_raw, p_plans, proposals, form) if p_raw is not None else None
+    if card["profile"] and not hb:
+        card["profile"]["attribution"] = "Bloc adăugat și completat de locatari PropManage."
     card["residents_count"] = len(await db.properties.distinct("owner_id", {"building_id": card["id"]}))
     card["cta"] = {**(card.get("cta") or {}), "facts": f"/api/buildings/{card['id']}/facts"}
     return {"building": card}
@@ -222,10 +242,9 @@ async def propose_building_fact(building_id: str, body: FactIn, user: dict = Dep
     facts.append({"field": body.field, "value": value, "user_id": user["id"],
                   "created_at": datetime.now(timezone.utc).isoformat()})
     await db.buildings.update_one({"_id": ObjectId(building_id)}, {"$set": {"context.community_facts": facts}})
-    for k in [k for k in _MAP_CACHE if k.startswith("geo|")]:  # completarea se vede pe hartă
-        _MAP_CACHE.pop(k, None)
-    hb = _hb(b) or {}
-    profile = build_profile(hb.get("raw") or {}, hb.get("plan_urls"), facts)
+    invalidate_geo_cache()  # completarea se vede pe hartă
+    p_raw, p_plans = _profile_raw(b)
+    profile = build_profile(p_raw or {}, p_plans, facts)
     field = next((f for f in (profile or {}).get("fields", []) if f["key"] == body.field), None)
     return {"ok": True, "field": field, "completeness": (profile or {}).get("completeness")}
 
@@ -246,7 +265,7 @@ async def public_maps_config():
         "enabled": active,
         "api_key": key if active else None,
         "fallback": not active,
-        "attribution": "HartaBlocuri (date) · Google Maps (cartografiere)",
+        "attribution": "Google Maps (cartografiere)",
         # Presence flag only — never the server secret, never the raw env name value.
         "geocoding_configured": server_key_configured(),
     }
@@ -323,7 +342,8 @@ def block_feature(b: dict) -> Optional[dict]:
         return None
     tl = build_truth_layer(raw) if raw else None
     form = ((tl or {}).get("form") or {}).get("value")
-    p = build_profile(raw, hb.get("plan_urls"), ctx.get("community_facts") or [], form) if raw else None
+    p_raw, p_plans = _profile_raw(b)
+    p = build_profile(p_raw, p_plans, ctx.get("community_facts") or [], form) if p_raw else None
     m = (p or {}).get("massing") or {}
     return {
         "type": "Feature",
@@ -339,11 +359,41 @@ def block_feature(b: dict) -> Optional[dict]:
             "depth_m": m.get("depth_m"),
             "footprint_source": m.get("footprint_source"),
             "completeness": ((p or {}).get("completeness") or {}).get("percent", 0),
+            "source": _source_of(b),
         },
     }
 
 
-GEO_ATTRIBUTION = "Date clădiri: HartaBlocuri.ro (Teoalida) + locatari PropManage"
+GEO_ATTRIBUTION = "Date clădiri: PropManage + locatari"
+# blocurile de pe harta 3D: cele din HartaBlocuri + cele adăugate de locatari
+GEO_QUERY = {"$or": [{"context.external_sources.hartablocuri": {"$exists": True}}, {"source": COMMUNITY_SOURCE}]}
+
+
+def invalidate_geo_cache():
+    for k in [k for k in _MAP_CACHE if k.startswith("geo|")]:
+        _MAP_CACHE.pop(k, None)
+
+
+async def all_block_features(city: Optional[str] = None) -> list:
+    """Toate blocurile cu poziție (cache 1h, single-flight). Folosit de hartă și de verificarea duplicatelor."""
+    cache_key = f"geo|{(city or '').lower()}"
+    cached = _map_cache_get(cache_key)
+    if cached is not None:
+        return cached
+    async with _MAP_LOCK:
+        cached = _map_cache_get(cache_key)
+        if cached is not None:
+            return cached
+        q = dict(GEO_QUERY)
+        if city:
+            q["city"] = {"$regex": re.escape(city), "$options": "i"}
+        feats = []
+        async for b in db.buildings.find(q, {"name": 1, "city": 1, "context": 1, "source": 1}):
+            f = block_feature(b)
+            if f:
+                feats.append(f)
+        _map_cache_set(cache_key, feats)
+        return feats
 
 
 @public_router.get("/blocuri/geo")
@@ -355,32 +405,14 @@ async def public_blocks_geo(
     """Blocurile ca GeoJSON (poziție exactă + volumetrie + completare) pentru harta 3D.
     Poziția unei clădiri e publică; datele despre locatari/proprietăți rămân private."""
     response.headers["Cache-Control"] = "public, max-age=600, s-maxage=3600"
-    q = {"context.external_sources.hartablocuri": {"$exists": True}}
     if building_id:
         if not ObjectId.is_valid(building_id):
             raise HTTPException(404, "Blocul nu există")
         b = await db.buildings.find_one({"_id": ObjectId(building_id)})
         f = block_feature(b) if b else None
         return {"type": "FeatureCollection", "features": [f] if f else [], "attribution": GEO_ATTRIBUTION}
-    cache_key = f"geo|{(city or '').lower()}"
-    cached = _map_cache_get(cache_key)
-    if cached is not None:
-        return cached
-    async with _MAP_LOCK:
-        cached = _map_cache_get(cache_key)
-        if cached is not None:
-            return cached
-        if city:
-            q["city"] = {"$regex": re.escape(city), "$options": "i"}
-        feats = []
-        async for b in db.buildings.find(q, {"name": 1, "city": 1, "context": 1}):
-            f = block_feature(b)
-            if f:
-                feats.append(f)
-        result = {"type": "FeatureCollection", "features": feats,
-                  "attribution": GEO_ATTRIBUTION}
-        _map_cache_set(cache_key, result)
-        return result
+    feats = await all_block_features(city)
+    return {"type": "FeatureCollection", "features": feats, "attribution": GEO_ATTRIBUTION}
 
 
 @public_router.get("/blocuri/clusters")

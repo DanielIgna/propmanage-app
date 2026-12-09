@@ -130,13 +130,13 @@ def _serialize_hartablocuri(hb: dict) -> dict:
     """Proveniență HartaBlocuri pentru UI Contextul clădirii (raw + planuri, sursă vizibilă)."""
     raw = hb.get("raw") or {}
     return {
-        "source_name": hb.get("source_name", "HartaBlocuri"),
-        "source_dataset": hb.get("source_dataset"),
+        "source_name": "Bază de referință",
+        "source_dataset": None,  # sursa nu se publică
         "source_record_id": hb.get("source_record_id"),
         "import_batch_id": hb.get("import_batch_id"),
         "imported_at": hb.get("imported_at"),
         "verification_status": hb.get("verification_status", "neverificat"),
-        "reference_url": hb.get("reference_url"),
+        "reference_url": None,
         "fields": {
             "nume": raw.get("nume"), "adresa": raw.get("adresa"),
             "city": raw.get("city"), "neighborhood": raw.get("neighborhood"), "uat": raw.get("uat"),
@@ -316,7 +316,7 @@ async def property_gis(prop_id: str, user: dict = Depends(get_current_user)):
         "documentation_status": docs,
         "ctas": ctas,
         "monetization": MONETIZATION,
-        "provenance_note": "Context HartaBlocuri: date externe — neverificate de PropManage. Derivate: context derivat — neverificat.",
+        "provenance_note": "Context clădire: date de referință — neverificate de PropManage. Derivate: context derivat — neverificat.",
     }
 
 
@@ -1215,7 +1215,7 @@ async def search_buildings_for_ptr(
             if isinstance(raw.get("lat"), (int, float)) and isinstance(raw.get("lng"), (int, float)):
                 s["lat"], s["lng"] = raw.get("lat"), raw.get("lng")
         s["source"] = "hartablocuri" if has_hb else (ctx.get("source_type") or None)
-        s["provenance"] = "Date externe HartaBlocuri — neverificate de PropManage" if has_hb else None
+        s["provenance"] = "Date de referință — neverificate de PropManage" if has_hb else None
         # confidence pe criterii REALE de string (nu inventat)
         ql = (q or "").strip().lower()
         addr = (b.get("address") or "").lower()

@@ -97,7 +97,7 @@ def test_provenance_and_limits():
     reg = _reg([_fact(f"c{i}") for i in range(40)])
     c = reg[f"{BASE}/cluj/cluj-napoca/tip-panou-prefabricat-p4"]
     assert c["provenance"]["verification_status"] == "neverificat"
-    assert c["provenance"]["typology_note"] == "Candidate Typology · derivat din HartaBlocuri"
+    assert c["provenance"]["typology_note"] == "Candidate Typology · derivat din baza de referință"
     joined = " ".join(c["data_limits"]).lower()
     assert "risc seismic" in joined and "energetic" in joined
 

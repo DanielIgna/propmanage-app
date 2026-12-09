@@ -232,17 +232,17 @@ def _content(c: _Cand, state: str) -> dict:
     n = c.count
     label = c.value_label
     loc_ctx = c.locality or c.county
-    cand = " (Candidate Typology · derivat din HartaBlocuri)" if c.level == "L2" else ""
+    cand = " (Candidate Typology · derivat din baza de referință)" if c.level == "L2" else ""
     title = f"{label} — {n} blocuri în baza de referință"
     h1 = label
-    meta_title = f"{label} | PropManage HartaBlocuri"
+    meta_title = f"{label} | PropManage"
     meta_description = (
-        f"{n} blocuri în {loc_ctx} din categoria „{label}” pe baza datelor externe HartaBlocuri "
+        f"{n} blocuri în {loc_ctx} din categoria „{label}” pe baza datelor de referință "
         f"(neverificate de PropManage). Vezi contextul clădirii și pornește Cartea Casei."
     )[:300]
     intro = (
         f"În baza de referință PropManage sunt {n} blocuri asociate cu „{label}”{cand}. "
-        f"Datele provin din sursa externă HartaBlocuri și sunt neverificate de PropManage — le confirmi "
+        f"Datele de referință sunt neverificate de PropManage — le confirmi "
         f"la conectarea apartamentului. Poți prelua contextul clădirii, porni Cartea Casei și evalua "
         f"starea locuinței cu Scorul Casei (House Health A→G)."
     )
@@ -292,10 +292,10 @@ def _materialize(c: _Cand) -> dict:
         "provenance": {
             "source": "hartablocuri", "verification_status": "neverificat",
             "verification_note": "Date externe — neverificate de PropManage",
-            "typology_note": "Candidate Typology · derivat din HartaBlocuri" if c.level == "L2" else None,
+            "typology_note": "Candidate Typology · derivat din baza de referință" if c.level == "L2" else None,
         },
         "data_limits": [
-            "Date externe HartaBlocuri — neverificate de PropManage.",
+            "Date de referință — neverificate de PropManage.",
             "Typology Profile este clasificare candidate (L2), nu tipologie oficială sau certificare.",
             "Nu se deduc clasă/performanță energetică, risc seismic, siguranță structurală, "
             "necesitate de renovare, eligibilitate de finanțare sau conformitate legală.",

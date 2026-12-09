@@ -35,7 +35,7 @@ export const EstateMapView = ({ items }) => {
       <PmMarkersMap points={points} height="70vh" emptyLabel="Niciun imobil cu coordonate geografice." />
       {hasDerived && (
         <p className="text-[11px] text-stone-500 mt-2 px-1" data-testid="estate-map-derived-note">
-          Unele locații sunt derivate din clădire (HartaBlocuri / geocoding) și neverificate.
+          Unele locații sunt derivate din clădire (bază de referință / geocoding) și neverificate.
         </p>
       )}
     </div>

@@ -12,7 +12,7 @@ const GROUPS = [
 ];
 
 const STATUS = {
-  sursa: { label: "HartaBlocuri", cls: "bg-white/5 text-stone-400 border-white/10" },
+  sursa: { label: "Referință", cls: "bg-white/5 text-stone-400 border-white/10" },
   estimat: { label: "Estimat", cls: "bg-amber-500/10 text-amber-300 border-amber-500/25" },
   partial: { label: "Parțial", cls: "bg-amber-500/10 text-amber-300 border-amber-500/25" },
   de_completat: { label: "De completat", cls: "bg-transparent text-stone-500 border-dashed border-white/15" },
@@ -42,7 +42,7 @@ const FieldCard = ({ f }) => {
         <div className="mt-2 flex gap-2 overflow-x-auto">
           {f.value.slice(0, 6).map((u) => (
             <a key={u} href={u} target="_blank" rel="noreferrer nofollow" className="shrink-0">
-              <img src={u} alt="Plan bloc (HartaBlocuri)" loading="lazy" referrerPolicy="no-referrer"
+              <img src={u} alt="Plan bloc" loading="lazy" referrerPolicy="no-referrer"
                 className="h-20 w-28 object-cover rounded-lg border border-white/10 bg-white" />
             </a>
           ))}
@@ -213,7 +213,6 @@ export const BuildingProfile = ({ building, onReload }) => {
       <HelpForm buildingId={building.id} fields={helpFields} onSaved={onReload} />
 
       <p className="text-[10px] text-stone-600 flex items-center gap-1"><FileImage className="w-3 h-3" /> {p.attribution}
-        {building.hartablocuri?.reference_url && <> · <a href={building.hartablocuri.reference_url} target="_blank" rel="noreferrer nofollow" className="underline">HartaBlocuri</a></>}
         <CheckCircle2 className="w-3 h-3 ml-1 text-emerald-500/60" /> Fără coordonate exacte publice.
       </p>
     </div>
