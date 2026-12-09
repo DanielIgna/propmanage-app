@@ -26,9 +26,15 @@ router = APIRouter(prefix="/api", tags=["requests"])
 # ============= REQUESTS =============
 @router.post("/requests")
 async def create_request(data: RequestIn, background_tasks: BackgroundTasks, user: dict = Depends(require_role("client"))):
+    if not ObjectId.is_valid(data.property_id):
+        raise HTTPException(404, "Property not found")
     prop = await db.properties.find_one({"_id": ObjectId(data.property_id), "owner_id": user["id"]})
     if not prop: raise HTTPException(404, "Property not found")
     created_at = datetime.now(timezone.utc).isoformat()
+    # Additive: stamp the referring City Partner (if client arrived via their referral link).
+    from coverage_mapping import resolve_referring_partner
+    client_doc = await db.users.find_one({"_id": ObjectId(user["id"])}) if ObjectId.is_valid(user["id"]) else None
+    referred_partner = await resolve_referring_partner(client_doc or {})
     doc = {
         **data.model_dump(),
         "county": data.county or prop.get("county") or prop.get("zone") or prop.get("city"),
@@ -42,10 +48,23 @@ async def create_request(data: RequestIn, background_tasks: BackgroundTasks, use
         "escrow_amount": None,
         "created_at": created_at,
         **initial_fulfillment_fields(MULTI_OFFER, created_at),
+        "referred_partner_id": (referred_partner or {}).get("partner_id"),
+        "referred_partner_name": (referred_partner or {}).get("company"),
     }
     res = await db.requests.insert_one(doc)
     doc["id"] = str(res.inserted_id)
     doc.pop("_id", None)
+    # Feature: "serviciu nou sugerat" — if the client typed a missing service name,
+    # record it as a suggestion linked to this request (deduped, admin-reviewable).
+    if getattr(data, "suggested_service_name", None):
+        try:
+            from routes.suggested_services import record_suggestion
+            await record_suggestion(
+                name=data.suggested_service_name, user_id=user["id"],
+                category_hint=data.category, description=data.title, request_id=doc["id"],
+            )
+        except Exception as e:  # noqa: BLE001
+            logger.warning("[suggested_service] record failed for req=%s: %s", doc["id"], e)
     await log_event(doc["id"], "request.created", actor=user, property_id=data.property_id,
                     payload={"title": data.title, "category": data.category, "priority": data.priority, "budget_estimate": data.budget_estimate})
     # Notify all eligible specialists about the new lead

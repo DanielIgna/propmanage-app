@@ -7116,3 +7116,70 @@ Testat în preview: pagina se încarcă, click → „32 emailuri repuse în coa
 **Data Integrity — financiar CLEAN:** wallet↔tranzacții=0, solduri negative=0, proprietăți fără owner=0, emailuri duplicate=0, twins orfane=0, dispute active pe cereri închise=0.
 **Anomalii legacy/demo rămase (NEmodificate per reguli B/C/J — fără ștergere/invenție):** cereri→proprietate inexistentă=5 (WARN), cereri→user inexistent=1 (CRIT), dispute→cerere inexistentă=14 (CRIT). Toate = referințe orfane din fixture/demo (resetate nightly de demo_reset), zero impact financiar. Nu există mecanism sigur de archive pentru requests/disputes (doar pentru twins) → raportate ca known legacy anomalies.
 **NESCHIMBAT:** HartaBlocuri/import/Truth Layer/SEO/sitemap/Marketplace/House Health/Digital Twin/GIS/Google Maps/robots/OAuth. Fără deploy/publish.
+
+---
+
+## Public Routes & Auth UX Fixes — 2026-06
+**Status:** IMPLEMENTAT + VERIFICAT (screenshots + curl live preview).
+- **/marketplace reparat:** cauză = serviciul `specialisti` era `active=False` → `ServiceGate` redirecta non-adminii la `/`. Fix: migrare `site_menu` v2→v3 (`_activate_service_v3`) + `SERVICE_DEFAULTS.specialisti.active=True`. Acum `/marketplace` afișează marketplace-ul complet (98 specialiști, filtre meserie/zonă/rating, toggle "Doar verificați"). `MENU_VERSION=3` (migrare non-distructivă, idempotentă).
+- **Rute publice lipsă:** `/servicii` → pagină nouă `ServiciiOverview.jsx` (listă servicii active din site-menu); `/despre-noi` → redirect `/de-ce-noi`; `/mobilier` → redirect `/servicii/mobilier`.
+- **/client guest guard:** vizitatorii neautentificați → redirect `/login?next=/client` (fără `alert("Not authenticated")`).
+- **Validare Login/Register:** hint-uri inline "Email invalid" (login + register) + "Parola minim 6 caractere" (register); buton "Creează cont" dezactivat până email valid + parolă ≥6.
+- **"Altă zonă" (specialist):** câmp text opțional (`other_zone`, max 200) afișat când se alege "Altă zonă"; stocat pe user la register. Model `RegisterIn.other_zone`.
+- **Admin SPA nav:** verificat LIVE — UTILIZATORI + subsecțiuni (Toți userii, Verificare specialiști, KYC, Beta Testers) comută corect conținutul. Bug raportat NEreproductibil în build-ul curent (probabil deploy prod vechi) → se rezolvă la următorul publish.
+**NESCHIMBAT:** restul platformei (admin modules, SEO, HartaBlocuri, Digital Twin, OAuth, payments).
+
+---
+## Changelog — 2026-06 (Marketplace cleanup + redesign)
+**Decision (user):** Public marketplace must be CLEAN of all test/demo/QA specialists (filter at query time, NO data deleted/modified). Marketplace shows honest "Early Access" empty state until real specialists register. CRITICAL: client request flow must keep working with an empty marketplace so demand can be measured.
+
+**Implemented & verified:**
+- `seo_gate.py`: added `TEST_EMAIL_RE`, `is_test_account(u)`, and `PUBLIC_SPECIALIST_EXCLUDE` mongo fragment (excludes `is_demo_account`, `_seed_tag`, `_tier_demo`, internal/test email domains propmanage.io/test.*/example.com + test/qa/wv-test/specnew local-part prefixes).
+- Applied `PUBLIC_SPECIALIST_EXCLUDE` to: `GET /api/marketplace/specialists`, `GET /api/marketplace/filters`, sitemap `_specialist_entries` (via `is_test_account`), SEO gate `_count_verified_specialists`, and cluj local-stats count in `public.py`. Result: public marketplace returns 0 (all 380 are fixtures), no data touched.
+- Verified request/demand flow intact with empty marketplace: `POST /api/requests` creates `status:open, specialist_id:null`. Added `ObjectId.is_valid` guard (invalid property_id -> 404 instead of 500).
+- `marketplace/filters` style list now always scoped to public specialists' portfolios (was leaking test portfolio styles).
+- `Marketplace.jsx` redesign: airy two-tone hero, sticky(desktop)/static(mobile) labeled filter bar, uniform cards (fixed badge area, pinned CTA), polished Early Access state with 3 trust pillars + dual demand-capture CTAs. Early Access/owner-CTA now stays visible even when a filter returns 0 (demand-capture path preserved).
+- Tested via testing_agent (iteration_229): backend 16/17, frontend core pass; all valid issues fixed. NOT deployed (READY FOR DEPLOY).
+
+**Still backlog (requested, not started):** (1) resend-verification-email button + 24h reminder, (2) beta-tester guided onboarding with progress, (3) KYC E2E test (upload->admin approve->badge), (4) orphan-data integrity scan + admin report + downloadable backup export.
+
+---
+## Changelog — 2026-06 (Bucin Mob Strategic Partner Portal)
+**Decision (user):** Extend existing City Partners system (NO parallel partner system, NO general re-audit). Add Bucin Mob SRL as a strategic prospect + a reusable shared partner portal with strict backend data isolation and manual Admin activation. DEMO mode must be explicitly labeled. No deploy/publish.
+
+**Implemented & verified:**
+- Seed `seed_bucinmob_prospect.py` (idempotent, upsert by company): Bucin Mob SRL, website https://bucinmob.ro/, Reghin/Mureș/România, categories (mobilier lemn masiv, uși, ferestre, tâmplărie stratificat, obloane, căsuțe grădină). status=`negotiation`, collaboration_agreed=false, portal_access_enabled=false, NO login, territories/capacity/exclusivity/commissions marked unconfirmed (`coverage_confirmed=false`), info_source=public. Verified not duplicated.
+- `city_partners.py` backend:
+  - `portal_access_enabled` field in `_serialize`; `_require_partner` now rejects when portal access is explicitly disabled (suspended).
+  - New `POST /api/admin/city-partners/{id}/portal-access {enabled}` (super-admin only) — the ONLY way to toggle portal access; requires a login to exist before enabling.
+  - `portal_access_enabled` REMOVED from `PartnerPatch` (HIGH fix: PATCH could previously bypass the create-login guard).
+  - `create-login` hardened: requires valid contact_email (400 otherwise), blocks email already owned by a non-city_partner role, sets role+partner_id on linked existing user, auto-enables portal_access on login creation.
+  - Consolidated `GET /api/partner/portal` (real data, scoped to caller's partner_id — leads, catalog, agreement via strategic_partners `_serialize_agreement`, computed stats) and `GET /api/partner/portal/demo?partner_id=` (super-admin only, synthetic DEMO-labeled payload).
+- Frontend:
+  - `pages/partner/PartnerPortal.jsx` at route `/partners/portal` — shared reusable portal, tabs: Dashboard, Profil & Catalog, Clienți & Cereri, Oferte & Conversii, Acord & Comisioane, Rapoarte (filters: period/status/category + category-filtered catalog). DEMO banner + footer disclaimer. Axios sets `X-PM-Client` header.
+  - `Auth.jsx`: `city_partner` roleHome → `/partners/portal`.
+  - `CityPartnerDetailPage.jsx`: Admin "Acces portal & activare" card — status select, editable authorized categories/territories (save), portal access state + Suspend/Reactivate/create-login-first guidance, "Previzualizează portal (DEMO)" button. Account-status message now reflects portal access.
+- Testing: iteration_232 — frontend 100%, backend fixes (PATCH bypass + create-login email guard) verified via curl. NOT deployed.
+
+**Isolation:** All partner-facing queries filter by the authenticated user's own `partner_id`; `/api/partner/portal` requires `city_partner` role; demo endpoint requires super-admin. Prospect stays inactive (no login, portal access false) until explicit Admin action.
+
+---
+## Changelog — 2026-06 (Bucin Mob Portal: multi-user, invites, notifications, CSV)
+**Decision (user):** notifications = real email + in-app; exports = CSV; two sub-roles = Vizualizare (viewer, read-only) + Operator; activation supports BOTH admin manual account+password AND email invitation (with resend/manual fallback). No deploy/publish. Reuse existing City Partners + Resend email_service.
+
+**Implemented & tested (iteration_233, backend 21/23 new + 24/24 regression; frontend 100% after fixes):**
+- Multi-user per City Partner (`city_partners.py`):
+  - `portal_users[]` array on the partner doc. Admin endpoints (super-admin only): `GET/POST /api/admin/city-partners/{id}/users`, `POST /{id}/users/{uid}/invite`, `DELETE /{id}/users/{uid}`.
+  - Roles: owner (= linked_user_id), operator, viewer. `_partner_role()` resolves role; fallback = least privilege (viewer). `_require_partner` + per-endpoint role checks enforce isolation.
+  - Manual account: POST /users creates a city_partner user (partner_id + partner_sub_role), returns one-time temp_password. Email invite: POST /users/{uid}/invite issues a token (`partner_invites`, 7-day expiry), invalidates earlier unused tokens, emails a set-password link via Resend, returns email_sent + invite_url (manual fallback).
+  - Public (no-auth) endpoints: `GET /api/partner/invite/{token}` (validate), `POST /api/partner/accept-invite {token,password}` (sets bcrypt password, marks accepted).
+- Lead notifications: admin create_lead + patch_lead (stage change) call `_notify_partner()` → inserts `partner_notifications` (partner-scoped, per-user read_by[]) and emails active portal users via Resend (lead_name html-escaped). Partner endpoints: `GET /api/partner/notifications` (items + unread), `POST /api/partner/notifications/{id}/read`.
+- Partner lead editing: `PATCH /api/partner/leads/{lead_id}` — operator/owner only (viewer 403), strict isolation (cross-partner → 404). `/api/partner/portal` now returns `role` + `notifications_unread`.
+- Security fixes (all HIGH, verified): viewer blocked on POST /partner/leads (403); DELETE /users/{uid} verifies the user belongs to the partner before unset (404 otherwise, no cross-partner damage); POST /users rejects an email already attached to another partner (400).
+- Frontend:
+  - `PartnerPortal.jsx`: notification bell + unread badge + dropdown (mark one / mark all), role badge, role-based editable stage dropdown in Clienți tab (viewer read-only), Export CSV in Rapoarte (client-side, respects date/status filters), stats refetched after an operator stage change. AI Mentor (ExplainThis) hidden for city_partner.
+  - `AcceptInvitePage.jsx` (route `/partners/accept-invite`): public set-password page (Shell hoisted to module scope — focus bug fixed by testing agent).
+  - `CityPartnerDetailPage.jsx`: "Utilizatori portal" card (list/add/invite/remove, temp-password + invite-url display); redirects city_partner users away from /admin → /partners/portal.
+- Email: reuses existing `email_service.py` (Resend active via RESEND_API_KEY); added `tpl_partner_lead_notification` + `tpl_partner_invite` (html-escaped).
+
+**Notes / known product decisions:** sub-user creation + portal activation remain manually Admin-controlled (not hard-gated on commercial status); invite/notification links use FRONTEND_PUBLIC_URL (preview) — point to prod domain before publishing. CSV category filter applies to catalog only (leads are not categorized).

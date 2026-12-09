@@ -27,9 +27,11 @@ class RegisterIn(BaseModel):
     name: str
     role: PublicRegisterRole = "client"
     phone: Optional[str] = None
+    account_type: Optional[str] = None  # "individual" (default) | "company"
     specialty: Optional[str] = None
     service_categories: Optional[List[str]] = None
     coverage_zones: Optional[List[str]] = None
+    other_zone: Optional[str] = None
     zone: Optional[str] = None
     referrer_id: Optional[str] = None
     # GDPR consent — terms + privacy MUST be True for register to succeed
@@ -108,6 +110,7 @@ class RequestIn(BaseModel):
     photos: Optional[List[str]] = None
     taxonomy_node_id: Optional[str] = None
     subcategory: Optional[str] = None
+    suggested_service_name: Optional[str] = None
 
     @field_validator("priority", mode="before")
     @classmethod

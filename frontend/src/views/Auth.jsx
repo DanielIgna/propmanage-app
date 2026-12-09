@@ -51,7 +51,7 @@ export const LoginPage = () => {
   const safeNext = _isSafeNext(nextPath) ? nextPath : null;
 
   const roleHome = (role) => ({
-    city_partner: "/partner/dashboard",
+    city_partner: "/partners/portal",
     marketplace_partner: "/partner/marketplace",
     marketing_manager: "/admin/marketing",
   }[role] || `/${role}`);
@@ -110,6 +110,9 @@ export const LoginPage = () => {
                 placeholder="name@example.com"
                 data-testid="login-email"
               />
+              {email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && (
+                <div className="text-[11px] text-red-400 mt-1" data-testid="login-email-hint">Email invalid</div>
+              )}
             </div>
             <div>
               <label className="text-xs uppercase tracking-wider text-stone-400 mb-1.5 block">{t("common.password")}</label>
@@ -214,8 +217,9 @@ export const RegisterPage = () => {
     email: "", password: "", name: "", role: _inviteRole === "specialist" ? "specialist" : "client", phone: "",
     specialty: _inviteCategory || "hvac",
     service_categories: [_inviteCategory || "hvac"],
-    coverage_zones: ["Bucuresti-Sector1"],
-    zone: "Bucuresti-Sector1",
+    coverage_zones: ["national"],
+    other_zone: "",
+    zone: "bucuresti",
     referrer_id: referrerId || undefined,
     terms_accepted: false,
     privacy_policy_accepted: false,
@@ -244,12 +248,32 @@ export const RegisterPage = () => {
     { value: "other", label: "Alte servicii", icon: "🛠" },
   ];
 
+  // Zone de acoperire — acoperire națională. Sugestii = reședințe de județ + București.
+  // "national" și "alta-zona" garantează că niciun specialist nu e blocat la înscriere.
   const ZONES = [
-    "Bucuresti-Sector1", "Bucuresti-Sector2", "Bucuresti-Sector3",
-    "Bucuresti-Sector4", "Bucuresti-Sector5", "Bucuresti-Sector6",
-    "Cluj-Centru", "Cluj-Manastur",
-    "Timisoara-Iosefin", "Timisoara-Fabric",
-    "Iasi-Centru", "Brasov-Centru", "Constanta-Centru",
+    { value: "national", label: "La nivel național (toată țara)" },
+    { value: "bucuresti", label: "București" },
+    { value: "alba-iulia", label: "Alba Iulia" }, { value: "arad", label: "Arad" },
+    { value: "pitesti", label: "Pitești" }, { value: "bacau", label: "Bacău" },
+    { value: "oradea", label: "Oradea" }, { value: "bistrita", label: "Bistrița" },
+    { value: "botosani", label: "Botoșani" }, { value: "brasov", label: "Brașov" },
+    { value: "braila", label: "Brăila" }, { value: "buzau", label: "Buzău" },
+    { value: "resita", label: "Reșița" }, { value: "calarasi", label: "Călărași" },
+    { value: "cluj-napoca", label: "Cluj-Napoca" }, { value: "constanta", label: "Constanța" },
+    { value: "sfantu-gheorghe", label: "Sfântu Gheorghe" }, { value: "targoviste", label: "Târgoviște" },
+    { value: "craiova", label: "Craiova" }, { value: "galati", label: "Galați" },
+    { value: "giurgiu", label: "Giurgiu" }, { value: "targu-jiu", label: "Târgu Jiu" },
+    { value: "miercurea-ciuc", label: "Miercurea Ciuc" }, { value: "deva", label: "Deva" },
+    { value: "slobozia", label: "Slobozia" }, { value: "iasi", label: "Iași" },
+    { value: "baia-mare", label: "Baia Mare" }, { value: "drobeta-turnu-severin", label: "Drobeta-Turnu Severin" },
+    { value: "targu-mures", label: "Târgu Mureș" }, { value: "piatra-neamt", label: "Piatra Neamț" },
+    { value: "slatina", label: "Slatina" }, { value: "ploiesti", label: "Ploiești" },
+    { value: "satu-mare", label: "Satu Mare" }, { value: "zalau", label: "Zalău" },
+    { value: "sibiu", label: "Sibiu" }, { value: "suceava", label: "Suceava" },
+    { value: "alexandria", label: "Alexandria" }, { value: "timisoara", label: "Timișoara" },
+    { value: "tulcea", label: "Tulcea" }, { value: "vaslui", label: "Vaslui" },
+    { value: "ramnicu-valcea", label: "Râmnicu Vâlcea" }, { value: "focsani", label: "Focșani" },
+    { value: "alta-zona", label: "Altă zonă (o stabilim ulterior)" },
   ];
 
   const toggleCategory = (val) => {
@@ -271,7 +295,8 @@ export const RegisterPage = () => {
         throw new Error("Selectează cel puțin o categorie de specialitate");
       }
       if (form.role === "specialist" && form.coverage_zones.length === 0) {
-        throw new Error("Selectează cel puțin o zonă de acoperire");
+        // Nu blocăm înscrierea — dacă nu a ales nimic, presupunem acoperire națională.
+        form.coverage_zones = ["national"];
       }
       const phoneDigits = (form.phone || "").replace(/[^\d+]/g, "");
       if (form.role === "specialist" && !phoneDigits) throw new Error("Numărul de telefon este obligatoriu pentru specialiști");
@@ -332,12 +357,18 @@ export const RegisterPage = () => {
               <input type="email" required value={form.email} onChange={e => setForm({...form, email: e.target.value})}
                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#d4ff3a]/50"
                 data-testid="register-email" />
+              {form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) && (
+                <div className="text-[11px] text-red-400 mt-1" data-testid="register-email-hint">Email invalid</div>
+              )}
             </div>
             <div>
               <label className="text-xs uppercase tracking-wider text-stone-400 mb-1.5 block">{t("common.password")}</label>
               <input type="password" required minLength={6} value={form.password} onChange={e => setForm({...form, password: e.target.value})}
                 className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#d4ff3a]/50"
                 data-testid="register-password" />
+              {form.password && form.password.length < 6 && (
+                <div className="text-[11px] text-red-400 mt-1" data-testid="register-password-hint">Parola trebuie să aibă minim 6 caractere</div>
+              )}
             </div>
             <div>
               <label className="text-xs uppercase tracking-wider text-stone-400 mb-1.5 block">Telefon {form.role === "specialist" ? <span className="text-red-400">*</span> : <span className="text-stone-500 lowercase">(opțional)</span>}</label>
@@ -394,16 +425,33 @@ export const RegisterPage = () => {
                   </label>
                   <div className="grid grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1" data-testid="zone-grid">
                     {ZONES.map(z => {
-                      const sel = form.coverage_zones.includes(z);
+                      const sel = form.coverage_zones.includes(z.value);
                       return (
-                        <button type="button" key={z} onClick={() => toggleZone(z)}
+                        <button type="button" key={z.value} onClick={() => toggleZone(z.value)}
                           className={`px-2.5 py-2 rounded-lg text-[11px] border transition ${sel ? "bg-[#d4ff3a]/15 border-[#d4ff3a]/50 text-white" : "bg-white/5 border-white/10 text-stone-400 hover:bg-white/10"}`}
-                          data-testid={`zone-${z}`}>
-                          {z.replace(/-/g, " ")}
+                          data-testid={`zone-${z.value}`}>
+                          {z.label}
                         </button>
                       );
                     })}
                   </div>
+                  <div className="mt-2 text-[11px] text-stone-400">
+                    Alege reședința/reședințele de județ unde lucrezi, „La nivel național" sau „Altă zonă" dacă acoperi altceva — te putem contacta ulterior.
+                  </div>
+                  {form.coverage_zones.includes("alta-zona") && (
+                    <div className="mt-3">
+                      <label className="text-xs uppercase tracking-wider text-stone-400 mb-1.5 block">
+                        Unde lucrezi exact? <span className="text-stone-600">(opțional)</span>
+                      </label>
+                      <input type="text" value={form.other_zone}
+                        onChange={e => setForm({ ...form, other_zone: e.target.value })}
+                        placeholder="Ex: Valea Prahovei, zona Brașov–Predeal, sat/comună…"
+                        maxLength={200}
+                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#d4ff3a]/50"
+                        data-testid="register-other-zone" />
+                      <div className="text-[10px] text-stone-500 mt-1">Ne ajută să știm exact unde activezi, ca să-ți trimitem cereri relevante.</div>
+                    </div>
+                  )}
                 </div>
               </motion.div>
             )}
@@ -415,7 +463,7 @@ export const RegisterPage = () => {
                 <select value={form.zone} onChange={e => setForm({...form, zone: e.target.value})}
                   className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-[#d4ff3a]/50"
                   data-testid="register-zone">
-                  {ZONES.map(z => <option key={z} value={z}>{z.replace(/-/g, " ")}</option>)}
+                  {ZONES.filter(z => z.value !== "national" && z.value !== "alta-zona").map(z => <option key={z.value} value={z.value}>{z.label}</option>)}
                 </select>
               </div>
             )}
@@ -453,7 +501,7 @@ export const RegisterPage = () => {
               </label>
             </div>
 
-            <button type="submit" disabled={loading || !form.terms_accepted || !form.privacy_policy_accepted || (form.role === "specialist" && !form.phone) || !form.name || !form.email} className="btn-accent w-full py-3 rounded-xl font-medium disabled:opacity-50 disabled:cursor-not-allowed" data-testid="register-submit">
+            <button type="submit" disabled={loading || !form.terms_accepted || !form.privacy_policy_accepted || (form.role === "specialist" && !form.phone) || !form.name || !form.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email) || form.password.length < 6} className="btn-accent w-full py-3 rounded-xl font-medium disabled:opacity-50 disabled:cursor-not-allowed" data-testid="register-submit">
               {loading ? t("common.loading") : t("register.submit")}
             </button>
           </form>

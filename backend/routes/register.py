@@ -22,6 +22,7 @@ from routes.specialist_profile import router as specialist_profile_router
 from routes.notifications import router as notifications_router
 from routes.ai import router as ai_router
 from routes.marketplace import router as marketplace_router
+from routes.suggested_services import router as suggested_services_router, admin_router as suggested_services_admin_router
 from routes.property_timeline import router as property_timeline_router
 from routes.regions import router as regions_router
 from routes.matching import router as matching_router
@@ -101,7 +102,7 @@ from routes.kyc import router as kyc_router
 from routes.it_collaborators import router as it_collaborators_router
 from routes.it_digest import router as it_digest_router
 from routes.legal import router as legal_router, admin_router as legal_admin_router
-from routes.city_partners import admin_router as city_partners_admin_router, partner_router as city_partners_portal_router, products_admin_router as city_partner_products_router
+from routes.city_partners import admin_router as city_partners_admin_router, partner_router as city_partners_portal_router, products_admin_router as city_partner_products_router, coverage_router as city_partners_coverage_router
 from routes.content_factory import admin_router as content_factory_admin_router, public_router as content_factory_public_router
 from routes.marketplace_partners import admin_router as marketplace_admin_router, partner_router as marketplace_portal_router
 from routes.strategic_partners import router as strategic_partners_router
@@ -197,6 +198,7 @@ ALL_ROUTERS = (
     disputes_router, design_router, portfolio_router,
     payments_router, chat_router, specialist_profile_router,
     notifications_router, ai_router, marketplace_router,
+    suggested_services_router, suggested_services_admin_router,
     property_timeline_router, regions_router, matching_router,
     services_avail_router, projects_router, trust_router, root_router,
     admin_console_router, cms_public_router, admin_ai_router,
@@ -288,6 +290,7 @@ ALL_ROUTERS = (
     legal_admin_router,
     city_partners_admin_router,
     city_partners_portal_router,
+    city_partners_coverage_router,
     city_partner_products_router,
     content_factory_admin_router,
     content_factory_public_router,

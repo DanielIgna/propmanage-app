@@ -35,8 +35,9 @@ Collections:
 """
 import logging
 import os
+import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Optional
 
 from bson import ObjectId
@@ -53,13 +54,63 @@ logger = logging.getLogger("propmanage.city_partners")
 admin_router = APIRouter(prefix="/api/admin/city-partners", tags=["admin-city-partners"])
 partner_router = APIRouter(prefix="/api/partner", tags=["city-partner-portal"])
 products_admin_router = APIRouter(prefix="/api/admin/city-partner-products", tags=["admin-city-partner-products"])
+coverage_router = APIRouter(prefix="/api/city-partners", tags=["city-partner-coverage"])
 
-ALLOWED_STATUS = {"lead", "onboarding", "active", "paused", "terminated"}
+# Commercial prospecting statuses (City nZEB expansion) — additive, kept compatible
+# with the legacy lifecycle statuses. A "prospect" is NOT a public/verified partner.
+PROSPECT_STATUSES = {"prospect", "contacted", "discussion", "negotiation", "agreed", "rejected"}
+ALLOWED_STATUS = {"lead", "onboarding", "active", "paused", "terminated"} | PROSPECT_STATUSES
+# Ordered funnel metadata (admin UI + reporting). `public` = may be shown as a live partner.
+COMMERCIAL_STATUS_META = [
+    {"key": "prospect", "label": "Prospect / Necontactat", "public": False},
+    {"key": "contacted", "label": "Contactat", "public": False},
+    {"key": "discussion", "label": "Discuție inițiată", "public": False},
+    {"key": "negotiation", "label": "Negociere", "public": False},
+    {"key": "agreed", "label": "Partener agreat", "public": False},
+    {"key": "active", "label": "Activ", "public": True},
+    {"key": "paused", "label": "Pauzat", "public": False},
+    {"key": "rejected", "label": "Respins", "public": False},
+    # legacy lifecycle statuses kept for backward compatibility
+    {"key": "lead", "label": "Lead (legacy)", "public": False},
+    {"key": "onboarding", "label": "Onboarding (legacy)", "public": False},
+    {"key": "terminated", "label": "Încetat (legacy)", "public": False},
+]
+# Reusable City nZEB category taxonomy (extensible, not a parallel registry).
+NZEB_CATEGORIES = [
+    "Ventilație și recuperare de căldură",
+    "Audit și consultanță energetică",
+    "Tâmplărie și anvelopa clădirii",
+    "Izolații și renovări",
+    "HVAC și instalații",
+    "Pompe de căldură",
+    "Fotovoltaice și stocare",
+    "Alte soluții pentru eficiență energetică",
+]
 ALLOWED_LEAD_STAGES = {"introduced", "contacted", "onboarded", "converted", "lost"}
 # Partner-network taxonomy (Faza 4A prep) — used to scale studios/city/regional/national
 # partners, suppliers and brands. Optional & additive: existing partners default to "city".
 ALLOWED_PARTNER_TYPES = {"studio", "city", "regional", "national", "supplier", "brand", "specialist"}
 ALLOWED_COVERAGE = {"city", "regional", "national"}
+
+# Per-partner commission / working model (editable from Admin). Flexible by design:
+# different partners may work on a % of value, an annual subscription, a flat fee, or custom terms.
+ALLOWED_COMMISSION_MODELS = {"percentage", "subscription", "fee", "custom"}
+ALLOWED_COMMISSION_BASES = {"project_value", "benefit"}
+DEFAULT_COMMISSION = {"model": "percentage", "rate": 5.0, "basis": "project_value", "notes": None}
+
+
+def _clean_commission(c) -> dict:
+    """Normalize + validate a partner commission config. Falls back to defaults."""
+    if not isinstance(c, dict):
+        return dict(DEFAULT_COMMISSION)
+    model = c.get("model") if c.get("model") in ALLOWED_COMMISSION_MODELS else "percentage"
+    basis = c.get("basis") if c.get("basis") in ALLOWED_COMMISSION_BASES else ("project_value" if model == "percentage" else None)
+    rate = c.get("rate")
+    try:
+        rate = round(float(rate), 2) if rate is not None else None
+    except (TypeError, ValueError):
+        rate = None
+    return {"model": model, "rate": rate, "basis": basis, "notes": (c.get("notes") or None)}
 
 ONBOARDING_STEPS = [
     "Prezentare oficială",
@@ -75,6 +126,70 @@ ONBOARDING_STEPS = [
 def _require_super(user: dict) -> None:
     if not is_super_admin(user):
         raise HTTPException(403, "Doar super admin poate gestiona City Partners.")
+
+
+# ── Partner portal sub-users, roles & notifications (reusable) ──────────────
+PARTNER_SUB_ROLES = {"viewer", "operator"}
+PARTNER_ROLE_LABELS = {"owner": "Administrator partener", "operator": "Operator", "viewer": "Vizualizare"}
+
+
+def _user_id(user: dict) -> str:
+    return str(user.get("id") or user.get("_id") or "")
+
+
+def _app_base_url() -> str:
+    return (os.environ.get("FRONTEND_PUBLIC_URL") or os.environ.get("APP_PUBLIC_URL") or "").rstrip("/")
+
+
+def _partner_role(user: dict, partner: dict) -> str:
+    uid = _user_id(user)
+    if partner.get("linked_user_id") and str(partner.get("linked_user_id")) == uid:
+        return "owner"
+    for pu in (partner.get("portal_users") or []):
+        if str(pu.get("user_id")) == uid:
+            return pu.get("role") or "viewer"
+    return user.get("partner_sub_role") or "viewer"
+
+
+async def _portal_user_emails(partner: dict) -> list:
+    emails = []
+    lid = partner.get("linked_user_id")
+    if lid:
+        try:
+            owner = await db.users.find_one({"_id": ObjectId(str(lid))})
+            if owner and owner.get("email"):
+                emails.append(owner["email"])
+        except Exception:  # noqa: BLE001
+            pass
+    for pu in (partner.get("portal_users") or []):
+        if pu.get("email") and pu.get("active", True):
+            emails.append(pu["email"])
+    return list(dict.fromkeys(emails))
+
+
+async def _notify_partner(partner: dict, *, title: str, body: str, lead_id=None) -> None:
+    """Record an in-app notification for a partner's portal users and email them."""
+    now = datetime.now(timezone.utc).isoformat()
+    await db.partner_notifications.insert_one({
+        "partner_id": partner["_id"],
+        "title": title,
+        "body": body,
+        "lead_id": str(lead_id) if lead_id else None,
+        "read_by": [],
+        "created_at": now,
+    })
+    if partner.get("portal_access_enabled") is not True:
+        return
+    emails = await _portal_user_emails(partner)
+    if not emails:
+        return
+    try:
+        from email_service import send_template, tpl_partner_lead_notification
+        portal_url = f"{_app_base_url()}/partners/portal"
+        for em in emails:
+            await send_template(tpl_partner_lead_notification, partner.get("company"), title, body, portal_url, to=em, fire_and_forget=True)
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Partner lead email failed: {e}")
 
 
 def _serialize(doc: dict) -> dict:
@@ -93,6 +208,30 @@ def _serialize(doc: dict) -> dict:
         "portfolio_type": doc.get("portfolio_type"),
         "started_at": doc.get("started_at"),
         "status": doc.get("status") or "lead",
+        "public_visible": (doc.get("status") == "active"),
+        "collaboration_agreed": bool(doc.get("collaboration_agreed")),
+        # Portal access kill-switch (explicit admin action). None = never set (legacy).
+        "portal_access_enabled": (None if doc.get("portal_access_enabled") is None else bool(doc.get("portal_access_enabled"))),
+        # ── Prospect / supplier origin & commercial profile (City nZEB) — optional ──
+        "website": doc.get("website"),
+        "contact_role": doc.get("contact_role"),
+        "country": doc.get("country"),
+        "target_client_type": doc.get("target_client_type"),
+        "capacity_note": doc.get("capacity_note"),
+        "applications": doc.get("applications") or [],
+        "next_action": doc.get("next_action"),
+        "info_source": doc.get("info_source"),
+        "origin_confirmed": bool(doc.get("origin_confirmed")),
+        "coverage_confirmed": bool(doc.get("coverage_confirmed")),
+        # Forward-looking collaboration indicators — prepared, never auto-filled.
+        "collaboration_metrics": doc.get("collaboration_metrics") or {
+            "invitable_clients": None,
+            "requests_generated": None,
+            "requests_taken": None,
+            "conversions": None,
+            "can_recommend_complementary": None,
+            "network_contribution": None,
+        },
         "onboarding_step": doc.get("onboarding_step") or 0,
         "onboarding_complete": bool(doc.get("onboarding_complete")),
         "territory_protected": bool(doc.get("territory_protected")),
@@ -101,12 +240,15 @@ def _serialize(doc: dict) -> dict:
         "partner_type": doc.get("partner_type") or "city",
         "coverage": doc.get("coverage") or "city",
         "region": doc.get("region"),
+        "categories": doc.get("categories") or [],
+        "zones": doc.get("zones") or [],
         "services": doc.get("services") or [],
         "design_stages": doc.get("design_stages") or [],
         "brands": doc.get("brands") or [],
         "materials": doc.get("materials") or [],
         "projects": doc.get("projects") or [],
         "notes": doc.get("notes"),
+        "commission": _clean_commission(doc.get("commission")),
         "created_at": doc.get("created_at"),
         "updated_at": doc.get("updated_at"),
     }
@@ -126,6 +268,7 @@ def _serialize_lead(d: dict) -> dict:
         "stage": d.get("stage") or "introduced",
         "conversion_date": d.get("conversion_date"),
         "revenue_generated": d.get("revenue_generated") or 0,
+        "lost_reason": d.get("lost_reason"),
         "notes": d.get("notes"),
         "created_at": d.get("created_at"),
         "updated_at": d.get("updated_at"),
@@ -137,10 +280,10 @@ def _serialize_lead(d: dict) -> dict:
 # ─────────────────────────────────────────────────────────────────────────────
 class PartnerCreate(BaseModel):
     company: str = Field(min_length=2, max_length=200)
-    contact_name: str = Field(min_length=2, max_length=120)
-    contact_email: EmailStr
+    contact_name: Optional[str] = None
+    contact_email: Optional[EmailStr] = None
     contact_phone: Optional[str] = None
-    city: str = Field(min_length=2, max_length=80)
+    city: Optional[str] = None
     county: Optional[str] = None
     units_managed: Optional[int] = 0
     growth_rate: Optional[str] = None
@@ -150,11 +293,27 @@ class PartnerCreate(BaseModel):
     partner_type: Optional[str] = None
     coverage: Optional[str] = None
     region: Optional[str] = None
+    categories: Optional[list] = None
+    zones: Optional[list] = None
     services: Optional[list] = None
     design_stages: Optional[list] = None
     brands: Optional[list] = None
     materials: Optional[list] = None
     notes: Optional[str] = None
+    # Prospect / supplier origin & commercial profile (optional, unconfirmed-friendly)
+    website: Optional[str] = None
+    contact_role: Optional[str] = None
+    country: Optional[str] = None
+    target_client_type: Optional[str] = None
+    capacity_note: Optional[str] = None
+    applications: Optional[list] = None
+    next_action: Optional[str] = None
+    info_source: Optional[str] = None
+    collaboration_agreed: Optional[bool] = None
+    origin_confirmed: Optional[bool] = None
+    coverage_confirmed: Optional[bool] = None
+    collaboration_metrics: Optional[dict] = None
+    commission: Optional[dict] = None
 
 
 class PartnerPatch(BaseModel):
@@ -173,15 +332,45 @@ class PartnerPatch(BaseModel):
     partner_type: Optional[str] = None
     coverage: Optional[str] = None
     region: Optional[str] = None
+    categories: Optional[list] = None
+    zones: Optional[list] = None
     services: Optional[list] = None
     design_stages: Optional[list] = None
     brands: Optional[list] = None
     materials: Optional[list] = None
     notes: Optional[str] = None
+    website: Optional[str] = None
+    contact_role: Optional[str] = None
+    country: Optional[str] = None
+    target_client_type: Optional[str] = None
+    capacity_note: Optional[str] = None
+    applications: Optional[list] = None
+    next_action: Optional[str] = None
+    info_source: Optional[str] = None
+    collaboration_agreed: Optional[bool] = None
+    origin_confirmed: Optional[bool] = None
+    coverage_confirmed: Optional[bool] = None
+    collaboration_metrics: Optional[dict] = None
+    commission: Optional[dict] = None
 
 
 class OnboardingStepUpdate(BaseModel):
     step: int = Field(ge=0, le=len(ONBOARDING_STEPS))
+
+
+class PortalAccessUpdate(BaseModel):
+    enabled: bool
+
+
+class PartnerUserCreate(BaseModel):
+    email: EmailStr
+    name: Optional[str] = None
+    role: str = "viewer"
+
+
+class AcceptInviteBody(BaseModel):
+    token: str
+    password: str = Field(min_length=8, max_length=128)
 
 
 class LeadCreate(BaseModel):
@@ -201,6 +390,7 @@ class LeadPatch(BaseModel):
     stage: Optional[str] = None
     conversion_date: Optional[str] = None
     revenue_generated: Optional[float] = None
+    lost_reason: Optional[str] = None
     notes: Optional[str] = None
 
 
@@ -211,17 +401,60 @@ class LeadPatch(BaseModel):
 async def list_partners(
     status: Optional[str] = None,
     city: Optional[str] = None,
+    category: Optional[str] = None,
+    country: Optional[str] = None,
+    zone: Optional[str] = None,
     user=Depends(get_current_user),
 ):
     _require_super(user)
     q = {}
     if status and status != "all":
-        q["status"] = status
+        if status == "prospects":
+            q["status"] = {"$in": sorted(PROSPECT_STATUSES)}
+        else:
+            q["status"] = status
     if city:
-        q["city"] = {"$regex": f"^{city}$", "$options": "i"}
+        q["city"] = {"$regex": f"^{re.escape(city)}$", "$options": "i"}
+    if category:
+        q["categories"] = {"$regex": f"{re.escape(category)}", "$options": "i"}
+    if country:
+        q["country"] = {"$regex": f"^{re.escape(country)}$", "$options": "i"}
+    if zone:
+        q["zones"] = {"$regex": f"{re.escape(zone)}", "$options": "i"}
     cur = db.city_partners.find(q).sort("created_at", -1)
     items = [_serialize(d) async for d in cur]
     return {"items": items, "count": len(items)}
+
+
+@admin_router.get("/meta")
+async def partner_meta(user=Depends(get_current_user)):
+    """Shared taxonomy for the City Partners / City nZEB registry: commercial statuses,
+    nZEB categories, partner types and coverage levels. Single source for admin filters."""
+    _require_super(user)
+    from coverage_mapping import zones_list
+    return {
+        "statuses": COMMERCIAL_STATUS_META,
+        "prospect_statuses": sorted(PROSPECT_STATUSES),
+        "nzeb_categories": NZEB_CATEGORIES,
+        "partner_types": sorted(ALLOWED_PARTNER_TYPES),
+        "coverage_levels": sorted(ALLOWED_COVERAGE),
+        "client_coverage_zones": zones_list(),
+        "commission_models": sorted(ALLOWED_COMMISSION_MODELS),
+        "commission_bases": sorted(ALLOWED_COMMISSION_BASES),
+    }
+
+
+@admin_router.get("/coverage-overview")
+async def coverage_overview(county: str = "Cluj", user=Depends(get_current_user)):
+    """Per client-profile zone: which ACTIVE City Partners cover it (via nZEB categories).
+    Read-only correlation for Admin — no data writes, no prospect auto-publishing."""
+    _require_super(user)
+    from coverage_mapping import zones_list, match_partners_for_zone
+    out = []
+    for z in zones_list():
+        partners = await match_partners_for_zone(z["zone"], county)
+        out.append({**z, "partner_count": len(partners), "partners": partners})
+    return {"county": county, "zones": out}
 
 
 @admin_router.post("")
@@ -233,14 +466,16 @@ async def create_partner(payload: PartnerCreate, user=Depends(get_current_user))
         raise HTTPException(400, f"partner_type invalid; permis: {sorted(ALLOWED_PARTNER_TYPES)}")
     if payload.coverage and payload.coverage not in ALLOWED_COVERAGE:
         raise HTTPException(400, f"coverage invalid; permis: {sorted(ALLOWED_COVERAGE)}")
-    existing = await db.city_partners.find_one({"contact_email": payload.contact_email.lower()})
-    if existing:
-        raise HTTPException(409, f"Există deja partener cu emailul {payload.contact_email}.")
+    email = payload.contact_email.lower() if payload.contact_email else None
+    if email:
+        existing = await db.city_partners.find_one({"contact_email": email})
+        if existing:
+            raise HTTPException(409, f"Există deja partener cu emailul {payload.contact_email}.")
     now = datetime.now(timezone.utc).isoformat()
     doc = {
         "company": payload.company,
         "contact_name": payload.contact_name,
-        "contact_email": payload.contact_email.lower(),
+        "contact_email": email,
         "contact_phone": payload.contact_phone,
         "city": payload.city,
         "county": payload.county,
@@ -256,12 +491,28 @@ async def create_partner(payload: PartnerCreate, user=Depends(get_current_user))
         "partner_type": payload.partner_type or "city",
         "coverage": payload.coverage or "city",
         "region": payload.region,
+        "categories": payload.categories or [],
+        "zones": payload.zones or [],
         "services": payload.services or [],
         "design_stages": payload.design_stages or [],
         "brands": payload.brands or [],
         "materials": payload.materials or [],
         "projects": [],
         "notes": payload.notes,
+        # Prospect / supplier origin & commercial profile (optional)
+        "website": payload.website,
+        "contact_role": payload.contact_role,
+        "country": payload.country,
+        "target_client_type": payload.target_client_type,
+        "capacity_note": payload.capacity_note,
+        "applications": payload.applications or [],
+        "next_action": payload.next_action,
+        "info_source": payload.info_source,
+        "collaboration_agreed": bool(payload.collaboration_agreed),
+        "origin_confirmed": bool(payload.origin_confirmed),
+        "coverage_confirmed": bool(payload.coverage_confirmed),
+        "collaboration_metrics": payload.collaboration_metrics or {},
+        "commission": _clean_commission(payload.commission),
         "created_at": now,
         "updated_at": now,
         "created_by": user.get("email"),
@@ -379,6 +630,8 @@ async def patch_partner(partner_id: str, payload: PartnerPatch, user=Depends(get
         raise HTTPException(400, "coverage invalid")
     if "contact_email" in update:
         update["contact_email"] = str(update["contact_email"]).lower()
+    if "commission" in update:
+        update["commission"] = _clean_commission(update["commission"])
     update["updated_at"] = datetime.now(timezone.utc).isoformat()
     res = await db.city_partners.find_one_and_update({"_id": oid}, {"$set": update}, return_document=True)
     if not res:
@@ -446,14 +699,18 @@ async def create_partner_login(partner_id: str, user=Depends(get_current_user)):
         if existing_user:
             return {"ok": True, "already_exists": True, "user_id": str(existing_user["_id"]), "email": existing_user["email"]}
 
-    email = (p.get("contact_email") or "").lower()
+    email = (p.get("contact_email") or "").strip().lower()
+    if not email:
+        raise HTTPException(400, "Partenerul nu are un email de contact valid. Adaugă-l înainte de a crea contul.")
     existing = await db.users.find_one({"email": email})
     if existing:
-        # Just link it
+        if existing.get("role") not in (None, "city_partner"):
+            raise HTTPException(400, f"Există deja un cont cu acest email și alt rol ({existing.get('role')}).")
         await db.city_partners.update_one(
             {"_id": oid},
-            {"$set": {"linked_user_id": str(existing["_id"]), "updated_at": datetime.now(timezone.utc).isoformat()}},
+            {"$set": {"linked_user_id": str(existing["_id"]), "portal_access_enabled": True, "updated_at": datetime.now(timezone.utc).isoformat()}},
         )
+        await db.users.update_one({"_id": existing["_id"]}, {"$set": {"role": "city_partner", "partner_id": str(p["_id"])}})
         return {"ok": True, "linked_existing": True, "user_id": str(existing["_id"]), "email": email}
 
     temp_password = secrets.token_urlsafe(12).replace("_", "X").replace("-", "Y")[:14] + "!1A"
@@ -473,9 +730,167 @@ async def create_partner_login(partner_id: str, user=Depends(get_current_user)):
     ures = await db.users.insert_one(new_user)
     await db.city_partners.update_one(
         {"_id": oid},
-        {"$set": {"linked_user_id": str(ures.inserted_id), "updated_at": datetime.now(timezone.utc).isoformat()}},
+        {"$set": {"linked_user_id": str(ures.inserted_id), "portal_access_enabled": True, "updated_at": datetime.now(timezone.utc).isoformat()}},
     )
     return {"ok": True, "created": True, "user_id": str(ures.inserted_id), "email": email, "temp_password": temp_password}
+
+
+@admin_router.post("/{partner_id}/portal-access")
+async def set_portal_access(partner_id: str, payload: PortalAccessUpdate, user=Depends(get_current_user)):
+    """Enable / suspend partner portal access. Explicit admin action only (section 3)."""
+    _require_super(user)
+    try:
+        oid = ObjectId(partner_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    p = await db.city_partners.find_one({"_id": oid})
+    if not p:
+        raise HTTPException(404, "Partener inexistent.")
+    if payload.enabled and not p.get("linked_user_id") and not (p.get("portal_users")):
+        raise HTTPException(400, "Creează întâi un cont de portal pentru acest partener.")
+    res = await db.city_partners.find_one_and_update(
+        {"_id": oid},
+        {"$set": {"portal_access_enabled": payload.enabled, "updated_at": datetime.now(timezone.utc).isoformat()}},
+        return_document=True,
+    )
+    return _serialize(res)
+
+
+@admin_router.get("/{partner_id}/users")
+async def list_partner_users(partner_id: str, user=Depends(get_current_user)):
+    _require_super(user)
+    try:
+        oid = ObjectId(partner_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    p = await db.city_partners.find_one({"_id": oid})
+    if not p:
+        raise HTTPException(404, "Partener inexistent.")
+    items = []
+    lid = p.get("linked_user_id")
+    if lid:
+        try:
+            owner = await db.users.find_one({"_id": ObjectId(str(lid))})
+        except Exception:
+            owner = None
+        if owner:
+            items.append({"user_id": str(owner["_id"]), "email": owner.get("email"), "name": owner.get("name"), "role": "owner", "active": True, "invited": False, "accepted": True})
+    for pu in (p.get("portal_users") or []):
+        items.append({"user_id": str(pu.get("user_id")), "email": pu.get("email"), "name": pu.get("name"), "role": pu.get("role") or "viewer", "active": pu.get("active", True), "invited": bool(pu.get("invited")), "accepted": bool(pu.get("accepted"))})
+    return {"items": items, "count": len(items), "portal_access_enabled": p.get("portal_access_enabled"), "roles": sorted(PARTNER_SUB_ROLES)}
+
+
+@admin_router.post("/{partner_id}/users")
+async def add_partner_user(partner_id: str, payload: PartnerUserCreate, user=Depends(get_current_user)):
+    _require_super(user)
+    if payload.role not in PARTNER_SUB_ROLES:
+        raise HTTPException(400, "Rol invalid. Folosește 'viewer' sau 'operator'.")
+    try:
+        oid = ObjectId(partner_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    p = await db.city_partners.find_one({"_id": oid})
+    if not p:
+        raise HTTPException(404, "Partener inexistent.")
+    email = payload.email.strip().lower()
+    existing = await db.users.find_one({"email": email})
+    if existing and existing.get("role") not in (None, "city_partner"):
+        raise HTTPException(400, f"Există deja un cont cu acest email și alt rol ({existing.get('role')}).")
+    if existing and existing.get("partner_id") and str(existing.get("partner_id")) != str(p["_id"]):
+        raise HTTPException(400, "Acest email este deja asociat altui partener. Elimină-l mai întâi din celălalt partener.")
+    now = datetime.now(timezone.utc).isoformat()
+    temp_password = None
+    if existing:
+        uid = existing["_id"]
+        await db.users.update_one({"_id": uid}, {"$set": {"role": "city_partner", "partner_id": str(p["_id"]), "partner_sub_role": payload.role}})
+    else:
+        temp_password = secrets.token_urlsafe(12).replace("_", "X").replace("-", "Y")[:14] + "!1A"
+        ures = await db.users.insert_one({
+            "email": email,
+            "password_hash": bcrypt.hash(temp_password),
+            "name": payload.name or p.get("company"),
+            "role": "city_partner",
+            "verified_email": True,
+            "terms_accepted": True,
+            "privacy_policy_accepted": True,
+            "created_at": now,
+            "partner_id": str(p["_id"]),
+            "partner_sub_role": payload.role,
+            "must_set_password": True,
+        })
+        uid = ures.inserted_id
+    await db.city_partners.update_one({"_id": oid}, {"$pull": {"portal_users": {"user_id": str(uid)}}})
+    await db.city_partners.update_one({"_id": oid}, {
+        "$push": {"portal_users": {"user_id": str(uid), "email": email, "name": payload.name or (existing or {}).get("name"), "role": payload.role, "active": True, "invited": False, "accepted": bool(existing), "added_at": now}},
+        "$set": {"updated_at": now},
+    })
+    return {"ok": True, "user_id": str(uid), "email": email, "role": payload.role, "temp_password": temp_password}
+
+
+@admin_router.post("/{partner_id}/users/{user_id}/invite")
+async def invite_partner_user(partner_id: str, user_id: str, user=Depends(get_current_user)):
+    _require_super(user)
+    try:
+        oid = ObjectId(partner_id)
+        uoid = ObjectId(user_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    p = await db.city_partners.find_one({"_id": oid})
+    if not p:
+        raise HTTPException(404, "Partener inexistent.")
+    target = await db.users.find_one({"_id": uoid})
+    if not target or str(target.get("partner_id")) != str(p["_id"]):
+        raise HTTPException(404, "Utilizatorul nu aparține acestui partener.")
+    if not target.get("email"):
+        raise HTTPException(400, "Utilizatorul nu are email.")
+    # Invalidate earlier unused invites so only the newest link works.
+    await db.partner_invites.update_many({"user_id": str(uoid), "used": False}, {"$set": {"used": True}})
+    token = secrets.token_urlsafe(32)
+    now = datetime.now(timezone.utc)
+    await db.partner_invites.insert_one({
+        "token": token, "user_id": str(uoid), "partner_id": str(p["_id"]),
+        "email": target.get("email"), "created_at": now.isoformat(),
+        "expires_at": (now + timedelta(days=7)).isoformat(), "used": False,
+    })
+    await db.city_partners.update_one({"_id": oid, "portal_users.user_id": str(uoid)}, {"$set": {"portal_users.$.invited": True}})
+    invite_url = f"{_app_base_url()}/partners/accept-invite?token={token}"
+    role_label = PARTNER_ROLE_LABELS.get(target.get("partner_sub_role") or "viewer", "Vizualizare")
+    email_sent = False
+    try:
+        from email_service import send_template, tpl_partner_invite
+        sent = await send_template(tpl_partner_invite, p.get("company"), invite_url, role_label, to=target["email"], fire_and_forget=False)
+        email_sent = bool(sent and sent.get("ok"))
+    except Exception as e:  # noqa: BLE001
+        logger.warning(f"Invite email failed: {e}")
+    return {"ok": True, "invite_url": invite_url, "email_sent": email_sent}
+
+
+@admin_router.delete("/{partner_id}/users/{user_id}")
+async def remove_partner_user(partner_id: str, user_id: str, user=Depends(get_current_user)):
+    _require_super(user)
+    try:
+        oid = ObjectId(partner_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    p = await db.city_partners.find_one({"_id": oid})
+    if not p:
+        raise HTTPException(404, "Partener inexistent.")
+    if str(p.get("linked_user_id") or "") == str(user_id):
+        raise HTTPException(400, "Contul principal nu poate fi eliminat. Folosește suspendarea accesului la portal.")
+    in_users = any(str(pu.get("user_id")) == str(user_id) for pu in (p.get("portal_users") or []))
+    try:
+        tgt = await db.users.find_one({"_id": ObjectId(user_id)})
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    belongs = in_users or (tgt and str(tgt.get("partner_id") or "") == str(p["_id"]))
+    if not belongs:
+        raise HTTPException(404, "Utilizatorul nu aparține acestui partener.")
+    now = datetime.now(timezone.utc).isoformat()
+    await db.city_partners.update_one({"_id": oid}, {"$pull": {"portal_users": {"user_id": str(user_id)}}, "$set": {"updated_at": now}})
+    if tgt:
+        await db.users.update_one({"_id": tgt["_id"]}, {"$unset": {"partner_id": "", "partner_sub_role": ""}})
+    await db.partner_invites.update_many({"user_id": str(user_id), "used": False}, {"$set": {"used": True}})
+    return {"ok": True}
 
 
 # ─── Leads (admin side) ────────────────────────────────────────────────────
@@ -523,6 +938,7 @@ async def create_lead(partner_id: str, payload: LeadCreate, user=Depends(get_cur
     doc["_id"] = res.inserted_id
     from leads_store import sync_lead
     await sync_lead("city_partner", doc)
+    await _notify_partner(partner, title=f"Lead nou: {payload.lead_name}", body=f"Un lead nou ți-a fost repartizat (status: {payload.stage}).", lead_id=res.inserted_id)
     return _serialize_lead(doc)
 
 
@@ -539,6 +955,8 @@ async def patch_lead(lead_id: str, payload: LeadPatch, user=Depends(get_current_
             raise HTTPException(400, "stage invalid")
         if update["stage"] == "converted" and not update.get("conversion_date"):
             update["conversion_date"] = datetime.now(timezone.utc).isoformat()
+        if update["stage"] != "lost":
+            update["lost_reason"] = None
     if "lead_email" in update:
         update["lead_email"] = str(update["lead_email"]).lower()
     update["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -547,6 +965,10 @@ async def patch_lead(lead_id: str, payload: LeadPatch, user=Depends(get_current_
         raise HTTPException(404, "Lead inexistent.")
     from leads_store import sync_lead
     await sync_lead("city_partner", res)
+    if "stage" in update:
+        partner = await db.city_partners.find_one({"_id": res.get("partner_id")})
+        if partner:
+            await _notify_partner(partner, title=f"Status actualizat: {res.get('lead_name')}", body=f"Statusul cererii este acum: {update['stage']}.", lead_id=res["_id"])
     return _serialize_lead(res)
 
 
@@ -568,6 +990,8 @@ async def _require_partner(user: dict) -> dict:
         raise HTTPException(404, "Partener inexistent.")
     if p.get("status") == "terminated":
         raise HTTPException(403, "Colaborarea a fost încheiată.")
+    if p.get("portal_access_enabled") is False:
+        raise HTTPException(403, "Accesul la portal este suspendat de administrator.")
     return p
 
 
@@ -592,6 +1016,8 @@ async def partner_my_leads(user=Depends(get_current_user)):
 @partner_router.post("/leads")
 async def partner_add_lead(payload: LeadCreate, user=Depends(get_current_user)):
     p = await _require_partner(user)
+    if _partner_role(user, p) == "viewer":
+        raise HTTPException(403, "Rol de vizualizare: nu poți adăuga cereri.")
     if payload.stage not in ALLOWED_LEAD_STAGES:
         raise HTTPException(400, "stage invalid")
     now = datetime.now(timezone.utc).isoformat()
@@ -615,6 +1041,97 @@ async def partner_add_lead(payload: LeadCreate, user=Depends(get_current_user)):
     from leads_store import sync_lead
     await sync_lead("city_partner", doc)
     return _serialize_lead(doc)
+
+
+@partner_router.patch("/leads/{lead_id}")
+async def partner_update_lead(lead_id: str, payload: LeadPatch, user=Depends(get_current_user)):
+    """Operator/owner can update their OWN leads. Viewer is read-only. Strict isolation."""
+    p = await _require_partner(user)
+    if _partner_role(user, p) == "viewer":
+        raise HTTPException(403, "Rol de vizualizare: nu poți modifica cereri.")
+    try:
+        oid = ObjectId(lead_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    lead = await db.city_partner_leads.find_one({"_id": oid})
+    if not lead or str(lead.get("partner_id")) != str(p["_id"]):
+        raise HTTPException(404, "Cerere inexistentă.")
+    update = {k: v for k, v in payload.dict(exclude_unset=True).items() if v is not None}
+    if "stage" in update:
+        if update["stage"] not in ALLOWED_LEAD_STAGES:
+            raise HTTPException(400, "stage invalid")
+        if update["stage"] == "converted" and not update.get("conversion_date"):
+            update["conversion_date"] = datetime.now(timezone.utc).isoformat()
+        if update["stage"] != "lost":
+            update["lost_reason"] = None
+    if "lead_email" in update:
+        update["lead_email"] = str(update["lead_email"]).lower()
+    update["updated_at"] = datetime.now(timezone.utc).isoformat()
+    res = await db.city_partner_leads.find_one_and_update({"_id": oid}, {"$set": update}, return_document=True)
+    from leads_store import sync_lead
+    await sync_lead("city_partner", res)
+    return _serialize_lead(res)
+
+
+@partner_router.get("/notifications")
+async def partner_list_notifications(user=Depends(get_current_user)):
+    p = await _require_partner(user)
+    uid = _user_id(user)
+    items, unread = [], 0
+    async for d in db.partner_notifications.find({"partner_id": p["_id"]}).sort("created_at", -1).limit(50):
+        read = uid in [str(x) for x in (d.get("read_by") or [])]
+        if not read:
+            unread += 1
+        items.append({"id": str(d["_id"]), "title": d.get("title"), "body": d.get("body"), "lead_id": d.get("lead_id"), "created_at": d.get("created_at"), "read": read})
+    return {"items": items, "unread": unread}
+
+
+@partner_router.post("/notifications/{note_id}/read")
+async def partner_mark_notification_read(note_id: str, user=Depends(get_current_user)):
+    p = await _require_partner(user)
+    try:
+        oid = ObjectId(note_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    await db.partner_notifications.update_one({"_id": oid, "partner_id": p["_id"]}, {"$addToSet": {"read_by": _user_id(user)}})
+    return {"ok": True}
+
+
+@partner_router.get("/invite/{token}")
+async def partner_invite_info(token: str):
+    """PUBLIC — validate an invite token (no auth)."""
+    inv = await db.partner_invites.find_one({"token": token})
+    if not inv or inv.get("used"):
+        return {"valid": False, "reason": "used_or_missing"}
+    if inv.get("expires_at") and inv["expires_at"] < datetime.now(timezone.utc).isoformat():
+        return {"valid": False, "reason": "expired"}
+    partner = None
+    try:
+        partner = await db.city_partners.find_one({"_id": ObjectId(inv["partner_id"])})
+    except Exception:
+        pass
+    return {"valid": True, "email": inv.get("email"), "partner_company": partner.get("company") if partner else None}
+
+
+@partner_router.post("/accept-invite")
+async def partner_accept_invite(payload: AcceptInviteBody):
+    """PUBLIC — set password from an invite token (no auth)."""
+    inv = await db.partner_invites.find_one({"token": payload.token})
+    if not inv or inv.get("used"):
+        raise HTTPException(400, "Invitație invalidă sau deja folosită.")
+    if inv.get("expires_at") and inv["expires_at"] < datetime.now(timezone.utc).isoformat():
+        raise HTTPException(400, "Invitația a expirat.")
+    try:
+        uid = ObjectId(inv["user_id"])
+    except Exception:
+        raise HTTPException(400, "Invitație coruptă.")
+    await db.users.update_one({"_id": uid}, {"$set": {"password_hash": bcrypt.hash(payload.password), "verified_email": True}, "$unset": {"must_set_password": ""}})
+    await db.partner_invites.update_one({"_id": inv["_id"]}, {"$set": {"used": True, "used_at": datetime.now(timezone.utc).isoformat()}})
+    try:
+        await db.city_partners.update_one({"_id": ObjectId(inv["partner_id"]), "portal_users.user_id": inv["user_id"]}, {"$set": {"portal_users.$.accepted": True}})
+    except Exception:
+        pass
+    return {"ok": True}
 
 
 @partner_router.get("/stats")
@@ -646,6 +1163,113 @@ async def partner_my_stats(user=Depends(get_current_user)):
         "revenue_generated": revenue,
         "conversion_rate": conv_rate,
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# PARTNER PORTAL — consolidated view (/partners/portal) + DEMO preview
+# Reuses leads, products (catalog) and partner_agreements. No parallel system.
+# ─────────────────────────────────────────────────────────────────────────────
+def _compute_portal_stats(leads: list) -> dict:
+    by_stage = {st: 0 for st in ALLOWED_LEAD_STAGES}
+    revenue = 0
+    for l in leads:
+        st = l.get("stage") or "introduced"
+        by_stage[st] = by_stage.get(st, 0) + 1
+        revenue += l.get("revenue_generated") or 0
+    total = len(leads)
+    conv = by_stage.get("converted", 0)
+    return {
+        "leads_total": total,
+        "leads_by_stage": by_stage,
+        "revenue_generated": revenue,
+        "conversion_rate": round(conv / total * 100, 1) if total else 0,
+    }
+
+
+async def _assemble_portal(p: dict, user_name, user_email) -> dict:
+    pid = p["_id"]
+    leads = [_serialize_lead(d) async for d in db.city_partner_leads.find({"partner_id": pid}).sort("created_at", -1)]
+    catalog = [_serialize_product(d) async for d in db.city_partner_products.find({"partner_id": pid}).sort("created_at", -1)]
+    agreement = None
+    agr = await db.partner_agreements.find_one({"partner_id": pid, "status": {"$ne": "terminated"}})
+    if agr:
+        try:
+            from strategic_partners import _serialize_agreement
+            agreement = _serialize_agreement(agr)
+        except Exception:  # noqa: BLE001
+            agreement = None
+    return {
+        "demo": False,
+        "partner": _serialize(p),
+        "stats": _compute_portal_stats(leads),
+        "leads": leads,
+        "catalog": catalog,
+        "agreement": agreement,
+        "user": {"name": user_name, "email": user_email},
+    }
+
+
+def _demo_portal(p: dict, user: dict) -> dict:
+    now = datetime.now(timezone.utc)
+
+    def _iso(days):
+        return (now - timedelta(days=days)).isoformat()
+
+    cats = p.get("categories") or ["Servicii"]
+    leads = [
+        {"id": "demo-1", "partner_id": str(p["_id"]), "lead_name": "DEMO — Asociația Primăverii nr. 12", "lead_email": "demo1@exemplu.ro", "lead_phone": None, "source": "recomandare", "introduced_at": _iso(2), "stage": "introduced", "conversion_date": None, "revenue_generated": 0, "lost_reason": None, "notes": "Date demonstrative", "created_at": _iso(2), "updated_at": _iso(2)},
+        {"id": "demo-2", "partner_id": str(p["_id"]), "lead_name": "DEMO — Dezvoltator Rezidențial Nord", "lead_email": "demo2@exemplu.ro", "lead_phone": None, "source": "eveniment local", "introduced_at": _iso(9), "stage": "contacted", "conversion_date": None, "revenue_generated": 0, "lost_reason": None, "notes": "Date demonstrative", "created_at": _iso(9), "updated_at": _iso(5)},
+        {"id": "demo-3", "partner_id": str(p["_id"]), "lead_name": "DEMO — Primăria Reghin (proiect pilot)", "lead_email": "demo3@exemplu.ro", "lead_phone": None, "source": "parteneriat", "introduced_at": _iso(21), "stage": "onboarded", "conversion_date": None, "revenue_generated": 0, "lost_reason": None, "notes": "Date demonstrative", "created_at": _iso(21), "updated_at": _iso(7)},
+        {"id": "demo-4", "partner_id": str(p["_id"]), "lead_name": "DEMO — Ansamblu Case Verzi", "lead_email": "demo4@exemplu.ro", "lead_phone": None, "source": "recomandare", "introduced_at": _iso(40), "stage": "converted", "conversion_date": _iso(12), "revenue_generated": 18500, "lost_reason": None, "notes": "Date demonstrative", "created_at": _iso(40), "updated_at": _iso(12)},
+        {"id": "demo-5", "partner_id": str(p["_id"]), "lead_name": "DEMO — Client indecis", "lead_email": None, "lead_phone": None, "source": "website", "introduced_at": _iso(30), "stage": "lost", "conversion_date": None, "revenue_generated": 0, "lost_reason": "Buget indisponibil (DEMO)", "notes": "Date demonstrative", "created_at": _iso(30), "updated_at": _iso(15)},
+    ]
+    catalog = [
+        {"id": "demo-p1", "name": f"DEMO — {cats[0]}", "brand": p.get("company"), "category": cats[0], "unit": "buc", "price_min": 1200, "price_max": 2400, "currency": "RON", "partner_id": str(p["_id"]), "partner_name": p.get("company"), "url": None, "tags": ["demo"], "active": True, "created_at": _iso(60), "updated_at": _iso(60)},
+        {"id": "demo-p2", "name": f"DEMO — {(cats[1] if len(cats) > 1 else 'Serviciu complementar')}", "brand": p.get("company"), "category": (cats[1] if len(cats) > 1 else None), "unit": "mp", "price_min": 85, "price_max": 140, "currency": "RON", "partner_id": str(p["_id"]), "partner_name": p.get("company"), "url": None, "tags": ["demo"], "active": True, "created_at": _iso(60), "updated_at": _iso(60)},
+    ]
+    agreement = {
+        "id": "demo-agr", "kind": "city", "partner_id": str(p["_id"]), "partner_name": p.get("company"),
+        "categories": cats, "territory_cities": ([p.get("city")] if p.get("city") else []),
+        "territory_counties": ([p.get("county")] if p.get("county") else []), "territory_regions": [],
+        "coverage": p.get("coverage") or "city", "segment": None, "period_from": None, "period_to": None,
+        "exclusivity": False, "commission_terms": "DEMO — 8% din valoarea proiectelor convertite", "status": "demo",
+        "notes": "Acord demonstrativ, neobligatoriu. Valorile sunt sintetice.", "approved_by": None,
+        "acknowledged_conflicts": [], "created_at": _iso(60), "updated_at": _iso(60),
+    }
+    return {
+        "demo": True,
+        "partner": _serialize(p),
+        "stats": _compute_portal_stats(leads),
+        "leads": leads,
+        "catalog": catalog,
+        "agreement": agreement,
+        "user": {"name": user.get("name"), "email": user.get("email")},
+        "role": "owner",
+        "notifications_unread": 0,
+    }
+
+
+@partner_router.get("/portal")
+async def partner_portal(user=Depends(get_current_user)):
+    p = await _require_partner(user)
+    data = await _assemble_portal(p, user.get("name"), user.get("email"))
+    data["role"] = _partner_role(user, p)
+    data["notifications_unread"] = await db.partner_notifications.count_documents({"partner_id": p["_id"], "read_by": {"$ne": _user_id(user)}})
+    return data
+
+
+@partner_router.get("/portal/demo")
+async def partner_portal_demo(partner_id: str, user=Depends(get_current_user)):
+    """Super-admin preview of the portal with synthetic DEMO data — no access granted."""
+    _require_super(user)
+    try:
+        oid = ObjectId(partner_id)
+    except Exception:
+        raise HTTPException(400, "ID invalid.")
+    p = await db.city_partners.find_one({"_id": oid})
+    if not p:
+        raise HTTPException(404, "Partener inexistent.")
+    return _demo_portal(p, user)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -880,3 +1504,25 @@ async def delete_product(product_id: str, user=Depends(get_current_user)):
     if res.deleted_count == 0:
         raise HTTPException(404, "Produs inexistent.")
     return {"ok": True, "deleted": True}
+
+
+
+# ════════════ Coverage correlation (client zones ↔ City Partners) ════════════
+@coverage_router.get("/coverage/zones")
+async def coverage_zones(user=Depends(get_current_user)):
+    """Zonele din profilul clientului + categoriile nZEB corelate. Read-only."""
+    from coverage_mapping import zones_list
+    return {"zones": zones_list()}
+
+
+@coverage_router.get("/coverage/match")
+async def coverage_match(zone: str, county: str = "Cluj", user=Depends(get_current_user)):
+    """Sugestie: City Partners ACTIVI care acoperă o zonă de client în județul dat.
+    Doar sugestie informativă — fără atribuire automată și fără comision pe simplă
+    solicitare. Include linkul de recomandare (pregătire atribuire)."""
+    from coverage_mapping import match_partners_for_zone, CLIENT_ZONES
+    if zone not in CLIENT_ZONES:
+        raise HTTPException(400, f"Zonă necunoscută. Permise: {sorted(CLIENT_ZONES)}")
+    partners = await match_partners_for_zone(zone, county)
+    return {"zone": zone, "label": CLIENT_ZONES[zone], "county": county,
+            "partner_count": len(partners), "partners": partners}

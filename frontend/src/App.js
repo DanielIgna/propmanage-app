@@ -53,6 +53,9 @@ const SpecialistLocalPage = lazy(() => import("./views/SpecialistLocalPage"));
 const BlogIndex = lazy(() => import("./views/BlogIndex"));
 const ArticlePage = lazy(() => import("./views/ArticlePage"));
 const IrenesWorldPage = lazy(() => import("./views/IrenesWorldPage"));
+const ServiciiOverview = lazy(() => import("./views/ServiciiOverview"));
+const PartnerPortal = lazy(() => import("./views/partner/PartnerPortal"));
+const AcceptInvitePage = lazy(() => import("./views/partner/AcceptInvitePage"));
 const PublicDemoPage = lazy(() => import("./views/PublicDemoPage").then(m => ({ default: m.PublicDemoPage })));
 const AdminAuthHealthPage = lazy(() => import("./views/admin/AdminAuthHealthPage").then(m => ({ default: m.AdminAuthHealthPage })));
 const SchedulerJobsPage = lazy(() => import("./views/admin/SchedulerJobsPage").then(m => ({ default: m.SchedulerJobsPage })));
@@ -220,6 +223,7 @@ import { LandingPage } from "./landing/LandingPage";
 const ExplainThisMount = () => {
   const { user } = useAuth();
   if (!user) return null;
+  if (user.role === "city_partner") return null;
   return <ExplainThis role={user.role} />;
 };
 
@@ -259,6 +263,11 @@ function App() {
               <Route path="/pentru-specialisti/:trade" element={<AcquisitionPage />} />
               <Route path="/pentru-designeri" element={<AcquisitionPage />} />
               <Route path="/franchise_admin" element={<FranchiseDashboard />} />
+              <Route path="/despre-noi" element={<Navigate to="/de-ce-noi" replace />} />
+              <Route path="/servicii" element={<ServiciiOverview />} />
+              <Route path="/mobilier" element={<Navigate to="/servicii/mobilier" replace />} />
+              <Route path="/partners/portal" element={<PartnerPortal />} />
+              <Route path="/partners/accept-invite" element={<AcceptInvitePage />} />
               <Route path="/servicii/design-interior" element={<Navigate to="/design-interior" replace />} />
               <Route path="/demo" element={<PublicDemoPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />

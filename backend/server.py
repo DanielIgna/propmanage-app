@@ -293,9 +293,15 @@ async def _startup_impl():
         logger.warning(f"Autonomy autopilot bootstrap failed: {e}")
     # CIP-A: seed nomenclator construcții + gate inițial de vizibilitate (idempotent)
     try:
-        from construction.taxonomy import seed_construction_taxonomy, refresh_category_visibility
+        from construction.taxonomy import seed_construction_taxonomy, refresh_category_visibility, sync_taxonomy_additions
         await seed_construction_taxonomy()
+        await sync_taxonomy_additions()
         await refresh_category_visibility()
+        try:
+            from db import db as _db
+            await _db.suggested_services.create_index("normalized", unique=True)
+        except Exception as _e:
+            logger.warning(f"[suggested_services] index ensure failed: {_e}")
     except Exception as e:
         logger.warning(f"Construction taxonomy bootstrap failed: {e}")
     # CIP-B: seed Price Observatory cu date orientative (idempotent)

@@ -16,6 +16,48 @@ Orchestrator pur Document↔Property peste 9C. Fără persistare, fără endpoin
 
 ---
 
+
+## 2026-06 · City Partners — Registru PROSPECTARE + City nZEB — PREVIEW/BUILT
+Extindere aditivă, nedistructivă a modulului existent City Partners (colecția `city_partners`) pentru prospectarea rețelei de furnizori/producători nZEB. FĂRĂ registru paralel, FĂRĂ deploy, FĂRĂ conturi create pentru furnizori, FĂRĂ publicare ca partener activ. Testat: iteration_231 — frontend 95% (toate fluxurile cerute pass, 0 erori consolă); backend verificat e2e prin curl.
+
+**Statusuri comerciale** — `city_partners.py` extinde `ALLOWED_STATUS` cu `prospect, contacted, discussion, negotiation, agreed, rejected` (legacy `lead/onboarding/active/paused/terminated` păstrate). `COMMERCIAL_STATUS_META` marchează `public=True` doar pentru `active`. Serializarea întoarce `public_visible` (True doar la status=active) → un prospect NU e afișat ca partener verificat/activ (chip „nepublic" în listă + detaliu).
+
+**Profil furnizor (opțional, unconfirmed-friendly)** — câmpuri noi în model + serialize + create/patch: `website, contact_role, country, target_client_type, capacity_note, applications[], next_action, info_source, collaboration_agreed, origin_confirmed, coverage_confirmed, collaboration_metrics{}`. `contact_name`/`contact_email` devin OPȚIONALE (prospect fără date de contact se poate crea). Indicatorii de colaborare sunt pregătiți (schema) dar NU auto-populați.
+
+**Categorii City nZEB** — taxonomie reutilizabilă actualizată (8 categorii: Ventilație și recuperare de căldură, Audit și consultanță energetică, Tâmplărie și anvelopa clădirii, Izolații și renovări, HVAC și instalații, Pompe de căldură, Fotovoltaice și stocare, Alte soluții). Sincronizată și în `strategic_partners.py` `NZEB_CATEGORIES` + `GET /api/admin/city-partners/meta`.
+
+**Filtre admin** — `GET /api/admin/city-partners` acceptă `status` (inclusiv `prospects`), `city`, `category` (membership, case-insensitive), `country` (origine), `zone` (teritoriu comercial). UI: taburi status + dropdown categorii + input origine + input teritoriu + Resetează. Furnizorii cu servicii suprapuse se păstrează toți, diferențiați prin origine/teritoriu/categorii/capacitate/status (fără dedup, fără exclusivitate).
+
+**Primul profil DEMO** — `backend/seed_freshr_prospect.py` (idempotent, upsert pe company+website) înregistrează Fresh-r ca Prospect/Necontactat: website fresh-r.com, contact Jelle van Kraaij (Business Development & R&D), jelle@fresh-r.eu, +31 85 226 15 20, categorie „Ventilație și recuperare de căldură", aplicații renovare/modernizare/construcții noi, origine & acoperire RO neconfirmate, collaboration_agreed=false. NU s-a trimis mesaj, NU s-a creat cont.
+
+**UI corectitudine (din iteration_231)** — detaliu partener afișează badge status + „nepublic"; butonul „Creează cont CITY_PARTNER" e gated (doar status agreed/active/onboarding), altfel mesaj explicativ; marker „origine neconfirmată" când country gol; `load()` curăță eroarea la refetch; tab „Discuție" adăugat.
+
+## 2026-06 · Strategic City Partnership + City nZEB (P0→P2) — PREVIEW/BUILT
+Implementare controlată, aditivă, nedistructivă peste sistemele existente City Partners + Marketplace Partners. FĂRĂ sistem al 3-lea de parteneri, FĂRĂ ștergere date, FĂRĂ activare automată exclusivitate, FĂRĂ deploy. Toată logica comercială nouă e TRANSVERSALĂ și referă `{kind, partner_id}`. Testat: iteration_230 — backend 24/24 pytest pass, frontend 100% fluxuri cerute; +7 fix-uri de corectitudine verificate prin curl.
+
+**P0-1 Profil partener (City)** — câmpuri opționale `partner_type, coverage, categories[], zones[], services[]` expuse în `CityPartnersPage` (formular) + afișate în `CityPartnerDetailPage` (card). Legacy partners fără aceste câmpuri funcționează (default `city`/`city`, liste goale). Backend: `city_partners.py` (model L153-158/177-183, validare ALLOWED_PARTNER_TYPES/ALLOWED_COVERAGE).
+
+**P0-2 lost_reason** — PATCH lead City + Marketplace acceptă `lost_reason`; se golește automat când stage ≠ lost. UI City: prompt obligatoriu la trecerea în „lost", afișat sub lead. (Marketplace: suportat API, UI per-lead inexistent → backlog.)
+
+**P0-3 Funnel real** — `GET /api/admin/strategic-partners/funnel`: invitați→conturi activate (match lead.email↔users.email, fără duplicare)→conversii, per partener + totaluri. Tab „Funnel".
+
+**P1-4/5/6 Acorduri transversale** — colecție `partner_agreements` {kind, partner_id, categories, territory_*, coverage, segment, period_*, exclusivity, status, commission_terms}. CRUD admin super-admin. Detectare conflict exclusivitate (categorie∩ ∧ teritoriu∩ ∧ perioadă∩) → HTTP 409 + aprobare explicită (`acknowledge_conflicts` → approved_by). Exclude agreements ale propriului partener și ale partenerilor terminated. Tab „Acorduri" cu formular + conflict box.
+
+**P1-7 Comisioane eligibile** — `GET /commissions-report`: calcul din regulile marketplace configurate (percent/per_sale/per_lead/fixed/subscription) × conversii/venit real. Doar estimare, fără plăți. Tab „Comisioane".
+
+**P2-8 Taxonomie nZEB** — `GET /taxonomy`: categorii + grup `nZEB` (audit energetic, consultanță, tâmplărie, izolații, HVAC, pompe căldură, fotovoltaice, renovări). Fără colecție paralelă.
+
+**P2-9 Rutare cereri** — `POST /route-request`: scor pe acord activ (live în perioadă) + exclusivitate + categorie profil + teritoriu + capacitate; păstrează istoric în `partner_route_history`; exclude parteneri terminated/acorduri expirate. Sugestie, nu auto-assign. Tab „Rutare cereri".
+
+**Fix-uri corectitudine (post-test)**: rutare/conflict respectă perioada acordului; refuz creare acord pt partener terminated; PATCH nu re-ridică 409 pt conflicte deja aprobate / câmpuri neconflictuale; validare period_to≥period_from; dropdown parteneri exclude terminated; `re.escape` pe filtrul city.
+
+**Fișiere**: `backend/routes/strategic_partners.py` (+~600 linii), `city_partners.py`, `marketplace_partners.py`; `frontend/.../StrategicPartnersDashboard.jsx` (tab-uri), `partnerTabs.jsx` (nou), `CityPartnersPage.jsx`, `CityPartnerDetailPage.jsx`. Teste: `backend/tests/test_strategic_partnership_p0_p2_iter230.py`.
+
+**Backlog**: UI lost_reason marketplace per-lead; UI editare acord (PATCH); date picker shadcn în loc de input nativ; split `strategic_partners.py` (>700 linii) + aggregation pentru funnel/comisioane la scară; TTL/index pe `partner_route_history`.
+
+---
+
+
 ## 2026-06 · HartaBlocuri Phase 1 — Contextul clădirii + Admin Import Center + Typology prep — PREVIEW/BUILT
 Continuare a integrării HartaBlocuri (aditiv, nedistructiv). Testat: iteration_222 — backend 8/8, frontend 100%.
 
@@ -257,3 +299,29 @@ Integrare aditivă a bazei externe HartaBlocuri Cluj în entitatea `buildings` e
 **Teste preview:** 0 task exceptions; scheduler pornit complet în background; admin login 200; /api/health = ok (db ok); fără regresii (erorile Resend sunt pre-existente, demo emails).
 **NESCHIMBAT:** memorie (rămâne 512Mi), replici (2), Health Score, HartaBlocuri, geocoding, DB.
 **Status:** DOAR în Preview. NEPUBLICAT — necesită Publish/Deploy cu confirmarea userului pentru Production.
+
+## 2026-06 — City Partners ↔ Client Zones coverage correlation (additive, non-destructive)
+Scope corectat de user: NU extinde taxonomia A–G, NU modifica Design Interior (17 etape), NU schimba home page / payload cont client. Doar legături + extindere zone nZEB corelate cu City Partners.
+
+Implementat:
+- `/app/backend/coverage_mapping.py` (NOU): mapare zone profil client (House Health: air/thermal/humidity/electric/radon/structural/docs) ↔ categorii nZEB existente; helpers `nzeb_categories_for_zone`, `partner_covers_zone`, `match_partners_for_zone` (doar parteneri `status=active`, filtrat pe county=Cluj), `resolve_referring_partner` (reutilizează referral existent: client.referrer_id == partner.linked_user_id).
+- `routes/city_partners.py`: `coverage_router` nou — `GET /api/city-partners/coverage/zones`, `GET /api/city-partners/coverage/match?zone=&county=Cluj` (read-only, include `referral_url=/register?ref=<linked_user_id>`); `admin_router` + `GET /api/admin/city-partners/coverage-overview` (per zonă: count + parteneri activi).
+- `routes/house_health_recommendations.py`: la publish→marketplace request adaugă ADITIV `coverage_zone` + `referred_partner_id/name` (category/taxonomy_node_id/subcategory/comisioane NESCHIMBATE).
+- `routes/requests.py`: create_request stampează aditiv `referred_partner_id/name` (pregătire atribuire prin link, reutilizând referrer_id).
+- Frontend `pages/admin/CityPartnersPage.jsx`: panou read-only „Acoperire zone client (Cluj)” (CoveragePanel) — count + parteneri + indicator link per zonă.
+
+Neatins: NZEB_CATEGORIES (toate zonele mapează pe categorii existente — nicio categorie nouă necesară), reguli comision/procente, flux referral existent, taxonomie construcții, Design Interior, home, cont client.
+
+Verificare: endpoint-uri 200 (zones=7, match ok, admin coverage-overview=7 zone); logica de matching + referral verificată end-to-end cu partener tranzitoriu activ Cluj (șters după test); fără erori backend; pagina admin încarcă cu stats intacte (fără regresie).
+
+## 2026-06 — Atribuire la vânzare (referred_partner) + model de comision editabil per partener
+User: comision eligibil DOAR la serviciu vândut; revenue=0 la vânzare (Admin confirmă valoarea reală); comision 5% implicit dar EDITABIL per partener (procent/fee/abonament/custom), după modul de lucru agreat.
+
+Implementat (aditiv, reutilizează mecanismul existent `city_partner_leads`):
+- `routes/city_partners.py`: config comision pe partener — `ALLOWED_COMMISSION_MODELS` {percentage,fee,subscription,custom}, `ALLOWED_COMMISSION_BASES` {project_value,benefit}, `DEFAULT_COMMISSION` (percentage 5% project_value), helper `_clean_commission`. Adăugat `commission` în `_serialize`, `PartnerCreate`, `PartnerPatch`, `create_partner`, validare în `patch_partner`, + `commission_models`/`commission_bases` în `/meta`.
+- `routes/marketplace_offers.py` (la accept ofertă = serviciu vândut): dacă cererea are `referred_partner_id`, creează/actualizează un lead `city_partner_leads` stage=`converted`, `revenue_generated=0` (Admin confirmă), `commission_status=eligible`, `origin_request_id` (idempotent, 1 lead/cerere), partner_id ca ObjectId (apare în list_leads); stampează pe cerere `referred_partner_commission_status=eligible` + `referred_partner_lead_id`; sync prin `leads_store.sync_lead`. Non-blocking (try/except). Niciun procent fix aplicat automat — suma urmează modelul editabil al partenerului.
+- Frontend `pages/admin/CityPartnersPage.jsx`: secțiune „Comision & mod de lucru (editabil per partener)" în formular (model/rate/bază/note), implicit 5%.
+
+Respectă regulile: comision doar la vânzare (nu pe simpla solicitare), revenue 0 (fără umflare rapoarte), fără procente hardcodate, fără sistem paralel. NEATINS: reguli/dashboard existente HH, flux referral, taxonomie, Design Interior, home, cont client.
+
+Verificare: meta + create/patch comision OK (percentage 7.5%→fee 1500 RON); hook de atribuire validat end-to-end cu scenariu tranzitoriu (lead converted, revenue 0, eligible, partner_id ObjectId, flags pe cerere, idempotent, sync_lead) — curățat după test; formular afișat corect (screenshot). NOTĂ: hook-ul a fost validat prin replicare fidelă a blocului, nu printr-un flux HTTP complet de accept-ofertă.

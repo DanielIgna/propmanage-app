@@ -4,6 +4,8 @@ from typing import Optional
 from fastapi import APIRouter
 
 from db import db
+from seo_gate import PUBLIC_SPECIALIST_EXCLUDE
+from privacy import public_person_name
 # (models import * removed — no symbols from models are used in this file)
 
 logger = logging.getLogger(__name__)
@@ -29,7 +31,8 @@ async def public_marketplace(
       - city:     expands to ALL zones inside that city (uses regions collection).
       - style:    matches at least one portfolio item with that style.
     """
-    q = {"role": "specialist", "deleted": {"$ne": True}, "medic_suspended": {"$ne": True}}
+    q = {"role": "specialist", "deleted": {"$ne": True}, "medic_suspended": {"$ne": True},
+         **PUBLIC_SPECIALIST_EXCLUDE}
     if category:
         q["$or"] = [{"specialty": category}, {"service_categories": category}]
     if verified_only:
@@ -215,7 +218,7 @@ async def public_marketplace(
 
     return [{
         "id": str(d["_id"]),
-        "name": d.get("name"),
+        "name": public_person_name(d),
         "picture": d.get("picture"),
         "avatar": d.get("avatar"),
         "specialty": d.get("specialty"),
@@ -235,7 +238,7 @@ async def public_marketplace(
 @router.get("/marketplace/filters")
 async def marketplace_filters(category: Optional[str] = None):
     """Returns available zones + styles for filter dropdowns (scoped by category if provided)."""
-    spec_query = {"role": "specialist", "deleted": {"$ne": True}}
+    spec_query = {"role": "specialist", "deleted": {"$ne": True}, **PUBLIC_SPECIALIST_EXCLUDE}
     if category:
         spec_query["$or"] = [{"specialty": category}, {"service_categories": category}]
     zones = await db.users.distinct("coverage_zones", spec_query)
@@ -244,9 +247,9 @@ async def marketplace_filters(category: Optional[str] = None):
     portfolio_query = {}
     if category:
         portfolio_query["category"] = category
-        # Restrict styles to portfolios of specialists in scope
-        spec_ids = await db.users.distinct("_id", spec_query)
-        portfolio_query["specialist_id"] = {"$in": [str(s) for s in spec_ids]}
+    # Always restrict styles to portfolios of public (non-test) specialists in scope
+    spec_ids = await db.users.distinct("_id", spec_query)
+    portfolio_query["specialist_id"] = {"$in": [str(s) for s in spec_ids]}
     styles = await db.portfolio.distinct("style", portfolio_query)
     styles = sorted([s for s in styles if s])
 
