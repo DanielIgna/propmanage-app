@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import axios from "axios";
 import { supabase } from "./lib/supabase";
+import { RADACINI_ORIGIN } from "./apps/radacini/config";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 axios.defaults.withCredentials = true;
@@ -72,12 +73,15 @@ export const AuthProvider = ({ children }) => {
       return;
     }
     // No session hint (never logged in on this browser) → skip /me probe entirely.
-    if (!localStorage.getItem("pm_session_hint")) {
+    // Pe subdomeniul Rădăcini hint-ul din localStorage lipsește (alt origin), dar cookie-ul comun .propmanage.ro poate exista → sondăm /me.
+    const onRadacini = RADACINI_ORIGIN && window.location.origin === RADACINI_ORIGIN;
+    if (!onRadacini && !localStorage.getItem("pm_session_hint")) {
       setUser(false);
       return;
     }
     axios.get(`${API}/auth/me`)
       .then(r => {
+        try { localStorage.setItem("pm_session_hint", "1"); } catch { /* storage indisponibil */ }
         setUser(r.data);
         import("@/lib/analytics").then(({ identify }) => identify(r.data?.id, r.data?.role)).catch(() => {});
       })
