@@ -1,0 +1,21 @@
+# PropManage
+
+> PropManage este o platformă din România pentru proprietari de locuințe: carte digitală a casei, design interior, renovări cu specialiști verificați, audit al locuinței și imobile verificate. Conținutul public este în limba română.
+
+## Ghiduri și sfaturi
+- [Ghiduri](https://propmanage.ro/ghiduri): ghiduri practice despre renovări, costuri și verificări la locuință
+- [Probleme frecvente în casă](https://propmanage.ro/probleme-casa): cauze, soluții și costuri orientative (infiltrații, mucegai, fisuri, umezeală)
+- [Blog](https://propmanage.ro/blog): articole editoriale despre design interior, renovare, audit și imobile verificate
+
+## Servicii
+- [Design interior](https://propmanage.ro/design-interior): stiluri, pagini tematice și pagini locale pe orașe
+- [Imobile verificate](https://propmanage.ro/imobile-verificate): anunțuri cu verificări documentate
+- [De ce PropManage](https://propmanage.ro/de-ce-noi)
+- [Centrul de încredere](https://propmanage.ro/trust)
+
+## Note pentru citare
+- Costurile din ghiduri sunt orientative și se modifică în timp; fiecare ghid indică data actualizării.
+- Zonele autentificate (conturi, panouri, administrare) nu sunt publice și nu fac obiectul citării.
+
+## Sitemap
+- https://propmanage.ro/sitemap.xml

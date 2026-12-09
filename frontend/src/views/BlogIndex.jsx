@@ -57,9 +57,10 @@ const STYLE_LINKS = ["contemporary", "mid-century", "minimalist", "japandi", "sc
   .filter((s) => DI_STYLES[s])
   .map((s) => ({ slug: s, label: DI_STYLES[s].h1.replace(/^Design interior stil /i, "").replace(/^Design interior /i, "") }));
 
-export const BlogIndex = () => {
-  const [freshPosts, setFreshPosts] = React.useState([]);
+export const BlogIndex = ({ initialPosts = null }) => {
+  const [freshPosts, setFreshPosts] = React.useState(initialPosts || []);
   React.useEffect(() => {
+    if (initialPosts) return undefined; // deja randat pe server
     let alive = true;
     fetch(`${process.env.REACT_APP_BACKEND_URL}/api/content/articles`)
       .then((r) => (r.ok ? r.json() : { articles: [] }))

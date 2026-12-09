@@ -83,7 +83,8 @@ export const useSEO = ({ title, description, canonical, ogImage, jsonLd, noindex
 
     // Inject JSON-LD into <head> with a marker attribute so we can remove it on cleanup.
     let scriptEl = null;
-    if (jsonLd) {
+    // Dacă serverul a emis deja JSON-LD pentru pagină (script[data-ssr-jsonld]), nu-l dublăm.
+    if (jsonLd && !document.head.ownerDocument.querySelector('script[data-ssr-jsonld]')) {
       scriptEl = document.createElement("script");
       scriptEl.type = "application/ld+json";
       scriptEl.dataset.dynamicSeo = "true";

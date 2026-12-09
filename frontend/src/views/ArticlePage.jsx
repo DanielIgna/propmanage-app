@@ -19,12 +19,13 @@ const renderInline = (text) => {
   );
 };
 
-export const ArticlePage = () => {
+export const ArticlePage = ({ initialArticle = null }) => {
   const { slug } = useParams();
-  const [article, setArticle] = useState(null);
-  const [state, setState] = useState("loading");
+  const [article, setArticle] = useState(initialArticle);
+  const [state, setState] = useState(initialArticle ? "ok" : "loading");
 
   useEffect(() => {
+    if (initialArticle && initialArticle.slug === slug) return undefined; // deja randat pe server
     let alive = true;
     fetch(`${API}/api/content/articles/${slug}`)
       .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))

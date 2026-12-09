@@ -5,6 +5,8 @@
 
 import { DI_PAGES, DI_STYLES, DI_LOCAL_CITIES } from "@/data/designInterior";
 import { getLocalContent } from "@/data/designInteriorLocal";
+import { getGhidBySlug } from "@/data/ghiduri";
+import { getProblemaBySlug } from "@/data/problemeCasa";
 
 const SITE_URL = "https://propmanage.ro";
 const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:8001").replace(/\/$/, "");
@@ -162,6 +164,52 @@ export async function metadataForPath(slug) {
   if (style || di) {
     // Unknown slug: the SPA redirects to /design-interior.
     return build({ path: "/design-interior", noindex: true });
+  }
+
+  // Ghiduri, probleme și blog: titlu/descriere unice per pagină (aceleași valori ca useSEO din view-uri).
+  if (path === "/ghiduri") {
+    return build({
+      path,
+      title: "Ghiduri PropManage · Sfaturi, costuri și verificări pentru renovări 2026",
+      description: "Ghiduri practice scrise de experți: cât costă renovări, cum verifici un instalator, ce vopsea alegi, cum funcționează escrow. Articole actualizate 2026.",
+    });
+  }
+  const ghid = path.match(/^\/ghiduri\/([^/]+)$/);
+  if (ghid) {
+    const g = getGhidBySlug(ghid[1]);
+    return g ? build({ path, title: g.title, description: g.description }) : build({ path: "/ghiduri", noindex: true });
+  }
+  if (path === "/probleme-casa") {
+    return build({
+      path,
+      title: "Probleme frecvente în casă: cauze, soluții și costuri 2026 | PropManage",
+      description: "De la infiltrații și mucegai la fisuri și umezeală — ghiduri clare cu cauzele reale ale problemelor casei tale, soluțiile corecte, costul orientativ și când chemi un specialist verificat.",
+    });
+  }
+  const prob = path.match(/^\/probleme-casa\/([^/]+)$/);
+  if (prob) {
+    const p = getProblemaBySlug(prob[1]);
+    return p ? build({ path, title: p.title, description: p.description }) : build({ path: "/probleme-casa", noindex: true });
+  }
+  if (path === "/blog") {
+    return build({
+      path,
+      title: "Blog PropManage · Design interior, renovare, audit și imobile verificate 2026",
+      description: "Articole editoriale PropManage: design interior și stiluri, renovare și costuri, audit și evaluare locuință, imobile verificate și lucrări cu specialiști verificați. Actualizat 2026.",
+    });
+  }
+  const post = path.match(/^\/blog\/([^/]+)$/);
+  if (post) {
+    const a = await getJson(`/api/content/articles/${encodeURIComponent(post[1])}`);
+    if (a?.title) {
+      return build({
+        path,
+        title: `${a.title} | Blog PropManage`,
+        description: (a.meta_description || a.excerpt || "").replace(/\s+/g, " ").slice(0, 160) || undefined,
+        ogImage: a.cover_image || a.image || undefined,
+      });
+    }
+    return build({ path: "/blog", noindex: true });
   }
 
   // Other public pages set their final title client-side; the canonical must still be their own URL.
