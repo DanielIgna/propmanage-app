@@ -12,7 +12,8 @@ name: Dashboard Smoke Test
 # Configure in repo settings → Variables:
 #   - SMOKE_BASE_URL (obligatoriu, fără valoare implicită; ex. URL-ul de preview Vercel)
 #   - SMOKE_ADMIN_EMAIL (default: admin@propmanage.io)
-#   - SMOKE_ADMIN_PASSWORD (secret, required for impersonation)
+# Configure in repo settings → Secrets:
+#   - SMOKE_ADMIN_PASSWORD (obligatoriu pentru login/impersonare; fără el, testul se sare cu mesaj clar)
 
 on:
   pull_request:
@@ -42,12 +43,25 @@ jobs:
           pip install playwright
           playwright install --with-deps chromium
 
+      - name: Verifică secretul SMOKE_ADMIN_PASSWORD
+        id: smoke_secret
+        env:
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
+        run: |
+          if [ -z "$SMOKE_ADMIN_PASSWORD" ]; then
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Secretul SMOKE_ADMIN_PASSWORD lipsește: pasul de login/smoke test este SĂRIT. Adaugă-l în Settings → Secrets and variables → Actions."
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run dashboard smoke test
+        if: steps.smoke_secret.outputs.present == 'true'
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
           SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL }}
           SMOKE_ADMIN_EMAIL: ${{ vars.SMOKE_ADMIN_EMAIL || 'admin@propmanage.io' }}
-          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD || 'Admin123!' }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
         run: python backend/tests/test_dashboards_smoke.py
 
       - name: Upload artifacts on failure
