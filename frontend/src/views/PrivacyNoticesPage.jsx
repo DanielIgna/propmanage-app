@@ -3,6 +3,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Download, ArrowLeft, Building2, Wrench, Eye, Briefcase, FileSignature } from "lucide-react";
+import { useSEO } from "../hooks/useSEO";
 import { API } from "./DashShared";
 
 const NOTICES = [
@@ -69,6 +70,10 @@ const NOTICES = [
 ];
 
 export const PrivacyNoticesPage = () => {
+  useSEO({
+    title: "Note de informare privind datele · PropManage",
+    description: "Note GDPR specifice pe rol (proprietar, specialist, partener) privind prelucrarea datelor pe platforma PropManage.",
+  });
   return (
     <div className="min-h-screen bg-stone-950 text-stone-100">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">

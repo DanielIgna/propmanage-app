@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useLocation, Link } from "react-router-dom";
+import { useSEO } from "../hooks/useSEO";
 import axios from "axios";
 import { Building2, MapPin, ArrowRight, Info, ExternalLink, Search, Layers, Home, ShieldCheck } from "lucide-react";
 import { PmMarkersMap } from "../components/PmMap";
@@ -73,6 +74,10 @@ const FallbackMap = ({ areas }) => (
 
 // ── /blocuri — Map + cluster explorer ───────────────────────────────────────
 export const BlocuriExplorer = () => {
+  useSEO({
+    title: "Harta blocurilor din Cluj — eră, regim, cartiere · PropManage",
+    description: "Explorează contextul blocurilor din Cluj: distribuție pe eră de construcție, regim de înălțime și cartiere. Date agregate, orientative.",
+  });
   const [cfg, setCfg] = useState(null);
   const [areas, setAreas] = useState([]);
   const [total, setTotal] = useState(0);
@@ -226,6 +231,12 @@ export const BlocuriCluster = () => {
     axios.get(`${API}/public/blocuri/cluster?slug=${encodeURIComponent(loc.pathname)}`)
       .then(r => setC(r.data.cluster)).catch(() => setErr(true));
   }, [loc.pathname]);
+
+  useSEO({
+    title: c?.content?.h1 ? `${c.content.h1} · PropManage` : "Blocuri · PropManage",
+    description: c?.content?.intro || "Context agregat despre blocurile dintr-o zonă: eră, regim și tipologie. Date externe, orientative.",
+    noindex: err,
+  });
 
   if (err) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center" data-testid="blocuri-cluster-404">Categorie indisponibilă.</div>;
   if (!c) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center">Se încarcă…</div>;

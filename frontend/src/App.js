@@ -8,6 +8,7 @@ import {
   Activity, Layers, Cpu, Award, MessageSquare, Camera, Bell, Plus, Minus, Languages, LogIn, LogOut, LayoutDashboard, ShieldCheck
 } from "lucide-react";
 import { AuthProvider, useAuth } from "./auth";
+import { NotFoundPage } from "./views/NotFoundPage";
 import { ServiceGate } from "./components/ServiceGate";
 import { Toaster } from "sonner";
 import { EntitlementToast } from "./components/EntitlementToast";
@@ -417,7 +418,7 @@ function App() {
               <Route path="/projects/:id" element={<ProjectWorkspace />} />
               <Route path="/payment-success" element={<PaymentSuccess />} />
               {radaciniRoutes()}
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
               </Suspense>
             <NotOnRadacini>

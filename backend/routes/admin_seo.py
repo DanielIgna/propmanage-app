@@ -628,7 +628,7 @@ async def seo_sitemap_validate(user: dict = Depends(require_role("admin"))):
 
     # 1) index XML well-formed
     try:
-        ET.fromstring(build_sitemap_index_xml())
+        ET.fromstring(await build_sitemap_index_xml())
         checks.append({"name": "Index XML valid", "ok": True, "detail": f"{len(_CHILD_SITEMAPS)} sitemap-uri copil"})
     except Exception as e:
         checks.append({"name": "Index XML valid", "ok": False, "detail": str(e)})

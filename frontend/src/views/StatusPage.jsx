@@ -2,6 +2,7 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
+import { useSEO } from "../hooks/useSEO";
 import { ArrowLeft, Activity, CheckCircle2, AlertTriangle, XCircle, RefreshCw, TrendingUp, AlertOctagon, Clock } from "lucide-react";
 import { API } from "./DashShared";
 
@@ -146,6 +147,10 @@ const UptimeSparkline = ({ history }) => {
 };
 
 export const StatusPage = () => {
+  useSEO({
+    title: "Status platformă · PropManage",
+    description: "Starea în timp real a serviciilor PropManage: disponibilitate, incidente și istoric de uptime.",
+  });
   const [data, setData] = useState(null);
   const [history, setHistory] = useState(null);
   const [incidents, setIncidents] = useState(null);

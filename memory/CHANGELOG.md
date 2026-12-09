@@ -325,3 +325,81 @@ Implementat (aditiv, reutilizează mecanismul existent `city_partner_leads`):
 Respectă regulile: comision doar la vânzare (nu pe simpla solicitare), revenue 0 (fără umflare rapoarte), fără procente hardcodate, fără sistem paralel. NEATINS: reguli/dashboard existente HH, flux referral, taxonomie, Design Interior, home, cont client.
 
 Verificare: meta + create/patch comision OK (percentage 7.5%→fee 1500 RON); hook de atribuire validat end-to-end cu scenariu tranzitoriu (lead converted, revenue 0, eligible, partner_id ObjectId, flags pe cerere, idempotent, sync_lead) — curățat după test; formular afișat corect (screenshot). NOTĂ: hook-ul a fost validat prin replicare fidelă a blocului, nu printr-un flux HTTP complet de accept-ofertă.
+
+## 2026-06 — Performance RCA & fixes (memorie/CPU în producție)
+Simptome producție (24h): memorie ~100% constant, CPU vârfuri 100%, răspuns până la 10s, erori până la 29% în vârfuri.
+
+RCA la nivel de cod (fără leak în backend):
+- Mongo client = singleton (motor); cache-uri în memorie toate mărginite (TTL + size cap / single-entry / GC la 5 min); NICIUN browser headless/puppeteer/playwright/prerender în backend; scheduler = APScheduler cron (nu acumulează). Backend uvicorn RSS în preview ~26MB. `_SEO_ORG_CACHE` mărginit (max 3 chei); `rate_limit._hits` GC la 5 min.
+- HOTSPOT real găsit: `GET /api/public/blocuri/map` scana TOATĂ colecția `buildings` fără limit + rula `build_truth_layer` per doc, la fiecare request, fără cache → scan complet + CPU per doc (vârfuri CPU/memorie sub trafic public/boți).
+
+Fix-uri (routes/hartablocuri.py, routes/marketplace.py, server.py, rate_limit.py):
+- Cache TTL in-process (1h) pe harta blocuri, keyed pe city/era/typology, dict mărginit (clear la >200 chei) + invalidare la import admin.
+- Single-flight (`asyncio.Lock`) pe scanul la rece → o singură randare simultană (evită thundering herd la expirare) — „limitează câte randări rulează simultan".
+- Index `buildings.city` + `verified_estate_listings (status, published_at)` la startup (idempotent).
+- Headere `Cache-Control: public` pe endpoint-urile publice (blocuri/map 1h, cities 5m, marketplace/specialists 2m) pentru CDN. NOTĂ: ingress-ul de PREVIEW suprascrie cu `no-store` (verificat: la nivel aplicație pe localhost:8001 headerul e corect `public, max-age=3600`); onorarea la CDN e config de producție.
+- Rate-limit extins să acopere `/api/marketplace/` (pe lângă /api/public, /api/p, /api/track, /api/go).
+- Rute verificate ca deja paginate/indexate: /imobile-verificate (verified_estate skip/limit), /buildings/cities (cache 5m), search (limit 12). Marketplace specialists limitat la 100.
+
+Before/after (măsurabil în preview):
+- /api/public/blocuri/map: rece ~0.53s (scan complet) → cached ~0.12s; burst 10 paralele serializat ~0.37s. Scanul rulează acum cel mult o dată/oră per combinație de filtre.
+- Backend RSS: ~26MB (lean, fără leak).
+
+Producție (asincron): dispatch deployer-debug pentru faptele vizibile doar în producție — memorie per-proces în pod, corelare CPU↔rute/User-Agent în ferestrele de vârf, existența unui prerender la edge, și dacă CDN-ul cache-uiește static + /api/public/*. Recomandarea de resurse mai mari se dă DOAR dacă, fără leak, consumul normal depășește 75% (necesită utilizarea steady-state din producție).
+
+Privacy (retest din iterația 234): FIX verificat — `/api/specialists/{id}/trust-score` acum anonimizează ("Lucian F..") + 404 pe profilele demo.
+
+### Confirmare RCA din producție (deployer-debug) + fix suplimentar
+Diagnosticul de producție a CONFIRMAT: fără memory leak. Cauze confirmate:
+1. CPU: /api/public/blocuri/map = scan complet necachat + per-doc transform pe limită 0.25 vCPU (tier_0); Cloudflare NU cache-uiește (cf-cache-status: DYNAMIC, origin fără Cache-Control). Fix-urile mele NU sunt încă în producție (imaginea prod e veche, fără index city).
+2. Memorie: un singur worker uvicorn (litellm + ~20 joburi APScheduler) lângă plafonul 512Mi → pod OOMKilled (exit 137) la 2026-11-25T01:30Z. Fără node/mongod/headless în pod. HPA dezactivat (fără autoscale).
+3. Erori: 503 la probe + reporniri OOM + `RuntimeError: No response returned` în _demo_activity_middleware la deconectarea clientului.
+Prerender la edge ACTIV (crawler_enabled=true) dar pe infra platformei, nu în pod. Corelarea UA↔rută necesită logurile edge Cloudflare (indisponibile agentului).
+
+Fix suplimentar (server.py:_demo_activity_middleware): prindem `RuntimeError: "No response returned."` + request.is_disconnected() → răspuns 204 în loc de eroare ASGI (reduce rata de erori la deconectări sub încărcare).
+
+ACȚIUNI RĂMASE: (a) REDEPLOY ca fix-urile (cache hartă + index city + Cache-Control + rate-limit + middleware) să ajungă în producție → taie CPU-ul la vârf; (b) după deploy, dacă memoria rămâne ~100% la baseline (fără leak), urcă la tier_1 (plafonul 512Mi e constrângerea care cauzează OOM); (c) Platformă: Cloudflare să onoreze Cache-Control public → DYNAMIC va deveni HIT după deploy.
+
+## 2026-06 — SEO / indexare Google propmanage.ro (fără schimbare de design)
+Problemă: după prerender, multe rute publice păstrau head-ul homepage-ului (title/description/canonical/og:url); /login,/register indexabile; soft-404 (rute inexistente → redirect la home, HTTP 200); profiluri /specialists fantomă în sitemap; sitemap-uri goale în index.
+
+Fix-uri cod (controlabile din aplicație):
+- `hooks/useSEO.js`: helper `canonicalFor()` (absolut propmanage.ro, fără slash final exceptând homepage); canonical + og:url setate MEREU la URL-ul curent; robots=index,follow explicit când nu e noindex (curăță noindex rezidual).
+- `lib/useDynamicSEO.js`: acceptă acum și obiect de config (nu doar pageKey string) — a reparat `/devino-francizat` care cădea pe titlul homepage; setează mereu canonical+og:url self.
+- Adăugat `useSEO` (title/description unice) pe paginile fără SEO: DigitalTwin, Privacy, PrivacyNotices, Terms, Status, BlocuriExplorer, BlocuriCluster (title din date reale + noindex pe 404), Login+Register (noindex,nofollow). EstateBrowse/Franchise reparate automat prin fix-ul useDynamicSEO.
+- `public/index.html`: eliminat `<meta name="googlebot" content="index,follow">` (sursa conflictului noindex vs googlebot pe profiluri).
+- `App.js`: catch-all `path="*"` → `NotFoundPage` (noindex, canonical self, UI 404) în loc de redirect la homepage (elimină soft-404 client-side). Nou: `pages/NotFoundPage.jsx`.
+- Backend `routes/public.py`: scos /login,/register din `_STATIC_PAGES`; `build_sitemap_index_xml` async — exclude din index ORICE sitemap copil gol (marketplace/estate/specialists); `_specialist_entries` acum aplică `PUBLIC_SPECIALIST_EXCLUDE` în query + proiectează name/email/markeri demo (BUG: înainte proiecția nu avea name/email → conturile demo scăpau în sitemap deși profilul lor dă 404). `admin_seo.py` + callers actualizați pentru await.
+
+Verificat (headless, client-side head): /privacy, /terms, /digital-twin, /devino-francizat, /imobile-verificate, /blocuri/cluj/cluj-napoca au title+description+canonical+og:url proprii & index; /login noindex,nofollow + canonical self; rută inexistentă → NotFound noindex (nu homepage); /specialists inexistent → 404; sitemap fără login/register, fără copii goi, fără specialiști demo. Paginile deja corecte (/cartea-casei, /preturi, homepage) rămân intacte.
+
+RĂMASE la nivel EDGE/CDN/platformă (nu controlabile din cod):
+- HTTP 404 STATUS real pentru rute inexistente (acum e 200 cu pagină noindex — SPA servit de Cloudflare).
+- 301 pentru slash final (/cartea-casei/ → /cartea-casei).
+- Prerender: nu salva snapshot cât pagina e pe „Se încarcă…" (crește timeout / honor network-idle / prerenderReady). Head-ul e acum corect; rămâne doar timing-ul prerender-ului platformei.
+Acestea necesită reguli la edge Cloudflare / config prerender.
+
+## 2026-06 — Reducere frecvență joburi automate (economie resurse)
+La cererea userului, rărit joburile APScheduler frecvente (cele zilnice/săptămânale — digest-uri, backup la 03:30, rapoarte — rămân neschimbate, rulează off-peak). server.py:
+- preset_schedules: 1 min → 15 min (1440→96/zi)
+- orchestrator_retry_tick: 5 min → 30 min (288→48)
+- specialist_followup: 15 min → orar (96→24)
+- health_ping: 15 min → 30 min; auth_health_alert: 15 min → orar; onboarding_email_dispatch: 15 min → orar
+- ai_sessions_sync: 30 min → 2h; smoke_test_monitor: 30 min → 6h
+- lead_followup / auto_match / automation_rules / audit_sentinel: orar → la 3h
+- low_risk_autopilot: 2h → 6h; autonomy_operational_loop: 3h → 6h
+Total execuții programate/zi: ~2600 → ~320 (≈8× mai puține). Backend pornește curat, health 200.
+NOTĂ: schimbarea intră în PRODUCȚIE doar după redeploy.
+
+## 2026-06 — Scheduler Control Center + alertă resurse + joburi oprite acum
+La cererea userului ("oprește job-urile pentru moment, le reactivez eu"):
+- `scheduler_control.py` (NOU): control DB-backed (`db.scheduler_control`) peste APScheduler live — pause/resume global + per-job + reschedule prin cron 5-field (CronTrigger.from_crontab). Listener EVENT_JOB_ADDED oprește și joburile adăugate dinamic (ex. twin_sched_*). Default la prima pornire: `paused_all=True` (joburile pornesc OPRITE). Esențiale (daily_mongodb_backup, resource_monitor) rulează mereu.
+- `resource_monitor.py` (NOU): job esențial (la 15 min) care verifică memorie/CPU (psutil) și trimite email la ADMIN_EMAILS peste prag (RESOURCE_ALERT_MEM_PCT/CPU_PCT, default 90%), throttle 1/oră/metrică.
+- `routes/scheduler_admin.py` (NOU): GET /api/admin/scheduler/state, POST pause-all / resume-all / job/{id} (paused + cron). Register în register.py.
+- server.py: adăugat job resource_monitor + set_scheduler + load_and_apply după scheduler.start().
+- Frontend `pages/admin/SchedulerControlPage.jsx` (NOU, rută /admin/scheduler + link nav "Rulări automate"): pornește/oprește toate, toggle per job, editare cron per job, badge esențial, banner de pauză.
+- requirements.txt: +psutil==7.2.2.
+
+Verificat: la pornire paused_all=True → doar 2 esențiale rulează (din 76); resume-all → 76/76; editare cron (health_ping → la 4h) + persistă; cron invalid → 400; pause-all → înapoi la 2. Panou randează corect. Frontend compilează (doar warning preexistent mediapipe).
+
+Redeploy lansat (intent=deploy): include și fix-urile de performanță + SEO + rărirea joburilor. În producție joburile pornesc OPRITE (by design) — userul le reactivează din /admin/scheduler.

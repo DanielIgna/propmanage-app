@@ -158,8 +158,16 @@ app.middleware("http")(rate_limit_middleware)
 async def _demo_activity_middleware(request, call_next):
     """Log every API call made by demo sub-admins (fire-and-forget)."""
     import time as _t
+    from starlette.responses import Response as _Response
     start = _t.time()
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except RuntimeError as exc:
+        # Client disconnected mid-response (slow response under load): Starlette raises
+        # "No response returned." — swallow it instead of surfacing a 500/ASGI error.
+        if str(exc) == "No response returned." and await request.is_disconnected():
+            return _Response(status_code=204)
+        raise
     try:
         # Only act on /api/* paths
         if request.url.path.startswith("/api/"):
@@ -300,8 +308,12 @@ async def _startup_impl():
         try:
             from db import db as _db
             await _db.suggested_services.create_index("normalized", unique=True)
+            # Perf: public /blocuri search + map filter by city (TD perf Iun 2026).
+            await _db.buildings.create_index("city")
+            # Perf: public /imobile-verificate listing (status + recent first).
+            await _db.verified_estate_listings.create_index([("status", 1), ("published_at", -1)])
         except Exception as _e:
-            logger.warning(f"[suggested_services] index ensure failed: {_e}")
+            logger.warning(f"[startup] index ensure failed: {_e}")
     except Exception as e:
         logger.warning(f"Construction taxonomy bootstrap failed: {e}")
     # CIP-B: seed Price Observatory cu date orientative (idempotent)
@@ -332,7 +344,7 @@ async def _startup_impl():
     if not scheduler.running:
         scheduler.add_job(
             _lead_followup_tick,
-            CronTrigger(minute=25, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(hour="*/3", minute=25, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="lead_followup_hourly",
             replace_existing=True,
             misfire_grace_time=1800,
@@ -340,7 +352,7 @@ async def _startup_impl():
         # Faza 3 — specialist_entry follow-up (reminder 1h + nurture 24h). Rulează la fiecare 15 min.
         scheduler.add_job(
             _specialist_followup_tick,
-            CronTrigger(minute="*/15", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(minute=18, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="specialist_followup_15min",
             replace_existing=True,
             misfire_grace_time=900,
@@ -436,7 +448,7 @@ async def _startup_impl():
         # Self-Driving Automations — țintă 90%+ autonomie
         scheduler.add_job(
             low_risk_autopilot_tick,
-            CronTrigger(hour="*/2", minute=10, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(hour="*/6", minute=10, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="sd_low_risk_autopilot",
             replace_existing=True,
             misfire_grace_time=1800,
@@ -460,7 +472,7 @@ async def _startup_impl():
             from autonomy.loop import run_loop_tick as _op_loop_tick
             scheduler.add_job(
                 lambda: _op_loop_tick(triggered_by="scheduler"),
-                CronTrigger(hour="*/3", minute=35, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+                CronTrigger(hour="*/6", minute=35, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
                 id="autonomy_operational_loop",
                 replace_existing=True,
                 misfire_grace_time=1800,
@@ -477,7 +489,7 @@ async def _startup_impl():
         from ai_session_store import sync_all as ai_sessions_sync
         scheduler.add_job(
             ai_sessions_sync,
-            CronTrigger(minute="*/30", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(hour="*/2", minute=30, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="ai_sessions_sync",
             replace_existing=True,
             misfire_grace_time=900,
@@ -528,7 +540,7 @@ async def _startup_impl():
         # per `auto_match_schedule` config (enabled + interval_hours).
         scheduler.add_job(
             run_auto_match_cron_tick,
-            CronTrigger(minute=23, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(hour="*/3", minute=23, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="auto_match_cron_tick",
             replace_existing=True,
             misfire_grace_time=600,
@@ -592,7 +604,7 @@ async def _startup_impl():
         from routes.automation_center import run_due_rules
         scheduler.add_job(
             run_due_rules,
-            CronTrigger(minute=12, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(hour="*/3", minute=12, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="automation_rules_tick",
             replace_existing=True,
             misfire_grace_time=1800,
@@ -608,7 +620,7 @@ async def _startup_impl():
         from routes.audit_sentinel import run_sentinel_scan
         scheduler.add_job(
             run_sentinel_scan,
-            CronTrigger(minute=40, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(hour="*/3", minute=40, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="audit_sentinel_hourly",
             replace_existing=True,
             misfire_grace_time=1800,
@@ -622,7 +634,7 @@ async def _startup_impl():
         )
         scheduler.add_job(
             run_due_preset_schedules,
-            CronTrigger(minute="*", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(minute="*/15", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="preset_schedules",
             replace_existing=True,
             misfire_grace_time=60,
@@ -658,7 +670,7 @@ async def _startup_impl():
         # Google OAuth early-warning: check every 15 min, alert if success rate < 80% in last hour
         scheduler.add_job(
             run_auth_health_alert_check,
-            CronTrigger(minute="*/15", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(minute=50, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="auth_health_alert",
             replace_existing=True,
             misfire_grace_time=900,
@@ -697,7 +709,7 @@ async def _startup_impl():
             logger.warning(f"IT Sprint Digest schedule failed: {e}")
         scheduler.add_job(
             record_health_ping,
-            CronTrigger(minute="*/15", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(minute="*/30", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="health_ping",
             replace_existing=True,
             misfire_grace_time=900,
@@ -718,7 +730,7 @@ async def _startup_impl():
         # Smoke Test auto-monitor — runs every 30 min, alerts admins on failure
         scheduler.add_job(
             run_smoke_test_monitor_tick,
-            CronTrigger(minute="*/30", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(hour="*/6", minute=30, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="smoke_test_monitor",
             replace_existing=True,
             misfire_grace_time=600,
@@ -726,7 +738,7 @@ async def _startup_impl():
         # Autonomy Orchestrator — retry queue tick (Webhook Retry Guardian), every 5 min
         scheduler.add_job(
             orchestrator_retry_tick,
-            CronTrigger(minute="*/5", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(minute="*/30", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="orchestrator_retry_tick",
             replace_existing=True,
             misfire_grace_time=300,
@@ -868,7 +880,7 @@ async def _startup_impl():
         # Specialist onboarding email drip — every 15 minutes
         scheduler.add_job(
             run_onboarding_dispatch_job,
-            CronTrigger(minute="*/15", timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
+            CronTrigger(minute=50, timezone=pytz.timezone(BUCHAREST_TZ_NAME)),
             id="onboarding_email_dispatch",
             replace_existing=True,
             misfire_grace_time=900,

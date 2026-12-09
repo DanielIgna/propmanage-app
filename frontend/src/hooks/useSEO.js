@@ -14,6 +14,24 @@
 
 import { useEffect } from "react";
 
+const SITE_ORIGIN = "https://propmanage.ro";
+
+// Normalize any path/URL to the canonical absolute URL on propmanage.ro.
+// No trailing slash except the homepage. Falls back to the current pathname.
+export const canonicalFor = (input) => {
+  let path;
+  if (input && /^https?:\/\//i.test(input)) {
+    try { path = new URL(input).pathname; } catch { path = "/"; }
+  } else if (input && input.startsWith("/")) {
+    path = input;
+  } else {
+    path = (typeof window !== "undefined" ? window.location.pathname : "/");
+  }
+  if (path.length > 1) path = path.replace(/\/+$/, "");
+  if (!path) path = "/";
+  return path === "/" ? `${SITE_ORIGIN}/` : `${SITE_ORIGIN}${path}`;
+};
+
 const ensureMeta = (selector, attr, name, value) => {
   if (value == null) return;
   let el = document.head.querySelector(selector);
@@ -46,16 +64,21 @@ export const useSEO = ({ title, description, canonical, ogImage, jsonLd, noindex
     ensureMeta('meta[property="og:description"]', "property", "og:description", description);
     ensureMeta('meta[name="twitter:title"]', "name",    "twitter:title",   title);
     ensureMeta('meta[name="twitter:description"]', "name", "twitter:description", description);
-    if (canonical) {
-      ensureLink("canonical", canonical);
-      ensureMeta('meta[property="og:url"]', "property", "og:url", canonical);
-    }
+    // Canonical + og:url ALWAYS point to the current public URL (never the homepage,
+    // except on the homepage itself). Provided `canonical` is normalized; otherwise
+    // we derive it from the current pathname.
+    const canon = canonicalFor(canonical);
+    ensureLink("canonical", canon);
+    ensureMeta('meta[property="og:url"]', "property", "og:url", canon);
     if (ogImage) {
       ensureMeta('meta[property="og:image"]', "property", "og:image", ogImage);
       ensureMeta('meta[name="twitter:image"]', "name", "twitter:image", ogImage);
     }
     if (noindex) {
       ensureMeta('meta[name="robots"]', "name", "robots", "noindex, nofollow");
+    } else {
+      // Clear any stale noindex from a previously-visited route.
+      ensureMeta('meta[name="robots"]', "name", "robots", "index, follow, max-image-preview:large");
     }
 
     // Inject JSON-LD into <head> with a marker attribute so we can remove it on cleanup.

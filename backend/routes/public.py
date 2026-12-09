@@ -624,8 +624,6 @@ _STATIC_PAGES = [
     ("/checklist-cumparare", "0.9",  "weekly"),
     ("/imobile-verificate",  "0.9",  "daily"),
     ("/digital-twin",        "0.7",  "monthly"),
-    ("/login",               "0.4",  "monthly"),
-    ("/register",            "0.5",  "monthly"),
     ("/privacy",             "0.3",  "yearly"),
     ("/privacy/notices",     "0.3",  "yearly"),
     ("/terms",               "0.3",  "yearly"),
@@ -692,10 +690,11 @@ async def _specialist_entries(now_iso: str) -> list:
     """Only verified, non-deleted profiles that pass the profile gate (specialty + trust signal)."""
     entries = []
     cursor = db.users.find(
-        {"role": "specialist", "verified": True, "deleted": {"$ne": True}},
+        {"role": "specialist", "verified": True, "deleted": {"$ne": True}, **PUBLIC_SPECIALIST_EXCLUDE},
         {"_id": 1, "updated_at": 1, "created_at": 1, "specialty": 1, "specialties": 1,
          "services": 1, "service_categories": 1, "reviews_count": 1, "review_count": 1,
-         "rating": 1, "bio": 1, "about": 1, "portfolio": 1, "verified": 1, "deleted": 1},
+         "rating": 1, "bio": 1, "about": 1, "portfolio": 1, "verified": 1, "deleted": 1,
+         "name": 1, "email": 1, "is_demo_account": 1, "_seed_tag": 1, "_tier_demo": 1},
     ).limit(5000)
     async for u in cursor:
         if is_test_account(u) or not specialist_is_indexable(u):
@@ -786,12 +785,23 @@ async def build_sitemap_xml() -> str:
     return _wrap_urlset(entries)
 
 
-def build_sitemap_index_xml() -> str:
-    """Sitemap-index served at the clean root https://propmanage.ro/sitemap.xml."""
+async def build_sitemap_index_xml() -> str:
+    """Sitemap-index served at the clean root https://propmanage.ro/sitemap.xml.
+    Empty child sitemaps (e.g. marketplace/estate while thin) are omitted so Google
+    never sees an empty <urlset> referenced from the index."""
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # Include a dynamic child only if it currently has ≥1 URL (avoid empty <urlset>).
+    dynamic_checks = {
+        "sitemap-marketplace.xml": await _marketplace_entries(now_iso),
+        "sitemap-specialists.xml": await _specialist_entries(now_iso),
+        "sitemap-design.xml": await _design_entries(now_iso),
+        "sitemap-estate.xml": await _estate_entries(now_iso),
+        "sitemap-blocuri.xml": await _blocuri_entries(now_iso),
+    }
+    names = [n for n in _CHILD_SITEMAPS if n not in dynamic_checks or dynamic_checks[n]]
     items = [
         f"  <sitemap>\n    <loc>{_SITE_URL}/{name}</loc>\n    <lastmod>{now_iso}</lastmod>\n  </sitemap>"
-        for name in _CHILD_SITEMAPS
+        for name in names
     ]
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -812,7 +822,7 @@ async def public_sitemap():
 
 @router.get("/public/sitemap-index.xml")
 async def public_sitemap_index():
-    return FastResponse(content=build_sitemap_index_xml(), media_type="application/xml")
+    return FastResponse(content=await build_sitemap_index_xml(), media_type="application/xml")
 
 
 @router.get("/public/sitemap-static.xml")
@@ -880,7 +890,7 @@ async def write_sitemap_file() -> str:
     except Exception:
         pass
     files = {
-        "sitemap.xml": build_sitemap_index_xml(),
+        "sitemap.xml": await build_sitemap_index_xml(),
         "sitemap-static.xml": _wrap_urlset(_static_entries(now_iso)),
         "sitemap-content.xml": _wrap_urlset(content_entries),
         "sitemap-marketplace.xml": _wrap_urlset(await _marketplace_entries(now_iso)),
