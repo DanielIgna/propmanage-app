@@ -45,6 +45,7 @@ def synthetic_config():
     }
     cfg["energy_price_eur_per_kwh"] = {"electricity": 0.25, "natural_gas": 0.08, "district_heating": 0.09, "biomass": 0.05}
     cfg["carbon_price_scenario_eur_per_t"] = 45
+    cfg["county_zone"] = {c: zones[i % len(zones)] for i, c in enumerate(ee.COUNTIES)}
     return cfg
 
 
@@ -66,6 +67,19 @@ def test_configuratia_reala_nu_e_completata_si_motorul_refuza():
 
 def test_configuratia_sintetica_e_completa():
     assert ee.missing_values(synthetic_config()) == []
+
+
+def test_judet_fara_zona_e_valoare_lipsa():
+    cfg = synthetic_config()
+    cfg["county_zone"].pop("cluj")
+    assert ee.missing_values(cfg) == ["county_zone.cluj"]
+
+
+def test_zona_dedusa_din_judet():
+    cfg = synthetic_config()
+    raw = {k: v for k, v in BASE.items() if k != "climate_zone"}
+    r = ee.estimate({**raw, "county": " Cluj "}, cfg)
+    assert r["inputs"]["climate_zone"] == cfg["county_zone"]["cluj"]
 
 
 def test_rezultat_cu_interval_clasa_si_disclaimer():

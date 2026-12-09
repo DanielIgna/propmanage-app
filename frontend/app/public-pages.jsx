@@ -4,6 +4,7 @@ import { SsrShell } from "./ssr-shell";
 import WhyUsPage from "@/views/WhyUsPage";
 import TrustCenterPage from "@/views/TrustCenterPage";
 import PricingPage from "@/views/PricingPage";
+import EnergyClassCalculatorPage from "@/views/growth/EnergyClassCalculatorPage";
 import { PrivacyPage, TermsPage, CookiePolicyPage } from "@/views/LegalPages";
 
 // Simple public SPA pages rendered on the server (no route params, no server data).
@@ -14,6 +15,7 @@ const PAGES = {
   "/terms": TermsPage,
   "/cookies": CookiePolicyPage,
   "/pricing": PricingPage, // initialData = { items: planuri publice }
+  "/calculator-clasa-energetica": EnergyClassCalculatorPage, // initialData = opțiuni + ready
 };
 
 export function PublicPageClient({ path, cms, initialData = null }) {

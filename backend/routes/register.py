@@ -181,6 +181,7 @@ from routes.property_intelligence import router as property_intelligence_router
 from routes.resend_diagnostics import router as resend_diagnostics_router
 from routes.first_revenue import router as first_revenue_router
 from routes.lead_magnets import router as lead_magnets_router
+from routes.energy_estimate_public import router as energy_estimate_public_router
 from routes.operations_center import router as operations_center_router
 from routes.enterprise_health import router as enterprise_health_router
 from routes.ceo_briefing import router as ceo_briefing_router
@@ -382,6 +383,7 @@ ALL_ROUTERS = (
     resend_diagnostics_router,
     first_revenue_router,
     lead_magnets_router,
+    energy_estimate_public_router,
     operations_center_router,
     enterprise_health_router,
     ceo_briefing_router,

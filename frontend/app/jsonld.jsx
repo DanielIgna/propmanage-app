@@ -2,6 +2,7 @@
 // useSEO sare peste injectare când găsește script[data-ssr-jsonld].
 import { getGhidBySlug } from "@/data/ghiduri";
 import { getProblemaBySlug } from "@/data/problemeCasa";
+import { CALC_PATH, CALC_TITLE, CALC_DESCRIPTION, CALC_FAQ } from "@/data/calculatorEnergetic";
 
 const SITE = "https://propmanage.ro";
 const org = { "@type": "Organization", name: "PropManage", url: SITE };
@@ -52,6 +53,18 @@ export function jsonLdForPath(path, data = {}) {
     return wrap([
       { "@type": "Blog", name: "Blog PropManage", url: `${SITE}/blog`, inLanguage: "ro-RO", publisher: org },
       crumbs([["Acasă", "/"], ["Blog", "/blog"]]),
+    ]);
+  }
+  if (path === CALC_PATH) {
+    return wrap([
+      {
+        "@type": "WebApplication", name: CALC_TITLE.split(" | ")[0], description: CALC_DESCRIPTION,
+        url: `${SITE}${CALC_PATH}`, applicationCategory: "UtilitiesApplication", operatingSystem: "Web",
+        inLanguage: "ro-RO", isAccessibleForFree: true, publisher: org,
+        offers: { "@type": "Offer", price: "0", priceCurrency: "RON" },
+      },
+      faq(CALC_FAQ),
+      crumbs([["Acasă", "/"], ["Calculator clasă energetică", CALC_PATH]]),
     ]);
   }
   if (path === "/ghiduri") return wrap([crumbs([["Acasă", "/"], ["Ghiduri", "/ghiduri"]])]);

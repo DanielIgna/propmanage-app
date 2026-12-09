@@ -7,6 +7,7 @@ import { DI_PAGES, DI_STYLES, DI_LOCAL_CITIES } from "@/data/designInterior";
 import { getLocalContent } from "@/data/designInteriorLocal";
 import { getGhidBySlug } from "@/data/ghiduri";
 import { getProblemaBySlug } from "@/data/problemeCasa";
+import { CALC_PATH, CALC_TITLE, CALC_DESCRIPTION } from "@/data/calculatorEnergetic";
 
 const SITE_URL = "https://propmanage.ro";
 const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:8001").replace(/\/$/, "");
@@ -209,6 +210,11 @@ export async function metadataForPath(slug) {
       });
     }
     return build({ path: "/blog", noindex: true });
+  }
+  if (path === CALC_PATH) {
+    // noindex cât timp metodologia nu e validată de auditor (activare automată când /options zice ready).
+    const opts = await getJson("/api/public/energy-estimate/options");
+    return build({ path, title: CALC_TITLE, description: CALC_DESCRIPTION, noindex: opts?.ready !== true });
   }
 
   // Other public pages set their final title client-side; the canonical must still be their own URL.

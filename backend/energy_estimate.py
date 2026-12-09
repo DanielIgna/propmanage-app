@@ -42,8 +42,21 @@ def load_config(path: Path | str = CONFIG_PATH) -> dict:
         return json.load(f)
 
 
+COUNTIES = {
+    "alba": "Alba", "arad": "Arad", "arges": "Argeș", "bacau": "Bacău", "bihor": "Bihor",
+    "bistrita-nasaud": "Bistrița-Năsăud", "botosani": "Botoșani", "braila": "Brăila", "brasov": "Brașov",
+    "bucuresti": "București", "buzau": "Buzău", "calarasi": "Călărași", "caras-severin": "Caraș-Severin",
+    "cluj": "Cluj", "constanta": "Constanța", "covasna": "Covasna", "dambovita": "Dâmbovița", "dolj": "Dolj",
+    "galati": "Galați", "giurgiu": "Giurgiu", "gorj": "Gorj", "harghita": "Harghita", "hunedoara": "Hunedoara",
+    "ialomita": "Ialomița", "iasi": "Iași", "ilfov": "Ilfov", "maramures": "Maramureș", "mehedinti": "Mehedinți",
+    "mures": "Mureș", "neamt": "Neamț", "olt": "Olt", "prahova": "Prahova", "salaj": "Sălaj",
+    "satu-mare": "Satu Mare", "sibiu": "Sibiu", "suceava": "Suceava", "teleorman": "Teleorman", "timis": "Timiș",
+    "tulcea": "Tulcea", "valcea": "Vâlcea", "vaslui": "Vaslui", "vrancea": "Vrancea",
+}
+
+
 def missing_values(cfg: dict) -> list[str]:
-    """Căile (a.b.c) cu valoare null din secțiunile numerice ale configurației."""
+    """Căile (a.b.c) cu valoare null din secțiunile numerice + județele fără zonă climatică."""
     skip = {"_note", "validated_by", "validated_at", "source_refs", "county_zone", "measures"}
     out: list[str] = []
 
@@ -57,7 +70,13 @@ def missing_values(cfg: dict) -> list[str]:
     for key, val in cfg.items():
         if key not in skip:
             walk(val, key)
+    zones = cfg.get("county_zone") or {}
+    out += [f"county_zone.{c}" for c in COUNTIES if zones.get(c) not in cfg["climate_zones"]]
     return out
+
+
+def is_ready(cfg: dict | None = None) -> bool:
+    return not missing_values(cfg or load_config())
 
 
 # ------------------------------------------------------------------ intrări
