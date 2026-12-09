@@ -391,12 +391,12 @@ class TestNotifications:
         assert "PropManage" not in subject and "PropManage" not in html
         assert pushed and pushed[0][0] == UID and pushed[0][1].startswith("Rădăcini: ")
 
-    def test_no_base_url_omits_link_and_rejects_external_links(self, modules, monkeypatch):
+    def test_default_base_url_and_rejects_external_links(self, modules, monkeypatch):
         _, notif = modules
         for var in ("RADACINI_PUBLIC_URL", "APP_PUBLIC_URL", "FRONTEND_PUBLIC_URL", "FRONTEND_URL"):
             monkeypatch.delenv(var, raising=False)
-        html, _ = notif.build_email("T", "M", "/radacini/x")
-        assert "href" not in html
+        html, plain = notif.build_email("T", "M", "/radacini/x")
+        assert "https://radacini.propmanage.ro/radacini/x" in html and "https://radacini.propmanage.ro/radacini/x" in plain
         monkeypatch.setenv("RADACINI_PUBLIC_URL", "https://radacini.example.test")
         for bad in ("https://evil.example", "//evil.example", 'javascript:alert(1)', '/x" onclick="y', None):
             assert "href" not in notif.build_email("T", "M", bad)[0], bad

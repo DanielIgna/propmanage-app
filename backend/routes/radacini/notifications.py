@@ -15,8 +15,9 @@ from .bridge import db, send_email, send_web_push
 log = logging.getLogger(__name__)
 
 SUBJECT_PREFIX = "Rădăcini: "
-# Prima variabilă setată (și validă) dă baza linkurilor din email. Fără niciuna, emailul pleacă fără link
-# (nu inventăm un domeniu). `RADACINI_PUBLIC_URL` permite un domeniu propriu pentru Rădăcini.
+# Prima variabilă setată (și validă) dă baza linkurilor din email; fără niciuna, se folosește adresa publică
+# implicită a Rădăcinilor. `RADACINI_PUBLIC_URL` permite un alt domeniu (staging, preview).
+DEFAULT_PUBLIC_URL = "https://radacini.propmanage.ro"
 _BASE_URL_VARS = ("RADACINI_PUBLIC_URL", "APP_PUBLIC_URL", "FRONTEND_PUBLIC_URL", "FRONTEND_URL")
 _PUSH_TASKS: set = set()  # referințe tari: asyncio ține doar referințe slabe la task-uri
 
@@ -26,7 +27,7 @@ def public_base_url() -> Optional[str]:
         value = (os.environ.get(var) or "").strip().rstrip("/")
         if value.startswith(("http://", "https://")):
             return value
-    return None
+    return DEFAULT_PUBLIC_URL
 
 
 def internal_path(link: Optional[str]) -> Optional[str]:
