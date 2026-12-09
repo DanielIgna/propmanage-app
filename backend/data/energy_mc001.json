@@ -1,0 +1,356 @@
+{
+ "_note": "Structura pentru estimarea orientativa a clasei energetice. TOATE valorile null se transcriu din Mc 001/2022 si se valideaza de un auditor energetic atestat. Nu se inventeaza. Cat timp exista null, motorul refuza calculul (MethodologyNotReady).",
+ "method_version": "mc001-2022-draft",
+ "status": "draft_unvalidated",
+ "validated_by": null,
+ "validated_at": null,
+ "source_refs": [],
+ "dwelling_types": [
+  "apartment",
+  "house",
+  "duplex"
+ ],
+ "year_bands": [
+  "pre1960",
+  "1960_1977",
+  "1978_1989",
+  "1990_2005",
+  "2006_2015",
+  "post2015"
+ ],
+ "climate_zones": [
+  "I",
+  "II",
+  "III",
+  "IV",
+  "V"
+ ],
+ "classes": [
+  "A+",
+  "A",
+  "B",
+  "C",
+  "D",
+  "E",
+  "F",
+  "G"
+ ],
+ "county_zone": {},
+ "reference_heat_need_kwh_m2": {
+  "apartment": {
+   "pre1960": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1960_1977": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1978_1989": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1990_2005": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "2006_2015": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "post2015": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   }
+  },
+  "house": {
+   "pre1960": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1960_1977": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1978_1989": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1990_2005": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "2006_2015": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "post2015": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   }
+  },
+  "duplex": {
+   "pre1960": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1960_1977": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1978_1989": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "1990_2005": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "2006_2015": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   },
+   "post2015": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   }
+  }
+ },
+ "reference_dhw_need_kwh_m2": {
+  "apartment": null,
+  "house": null,
+  "duplex": null
+ },
+ "envelope_factors": {
+  "wall_insulation": {
+   "none": null,
+   "partial": null,
+   "full": null
+  },
+  "windows": {
+   "old_wood": null,
+   "pvc_double": null,
+   "pvc_triple": null
+  },
+  "roof": {
+   "not_applicable": null,
+   "uninsulated": null,
+   "insulated": null
+  }
+ },
+ "heating_systems": {
+  "district_heating": {
+   "carrier": "district_heating",
+   "efficiency": null
+  },
+  "gas_boiler": {
+   "carrier": "natural_gas",
+   "efficiency": null
+  },
+  "gas_condensing": {
+   "carrier": "natural_gas",
+   "efficiency": null
+  },
+  "heat_pump": {
+   "carrier": "electricity",
+   "efficiency": null
+  },
+  "wood": {
+   "carrier": "biomass",
+   "efficiency": null
+  },
+  "electric_direct": {
+   "carrier": "electricity",
+   "efficiency": null
+  }
+ },
+ "dhw_systems": {
+  "same_as_heating": {},
+  "electric_boiler": {
+   "carrier": "electricity",
+   "efficiency": null
+  },
+  "solar": {
+   "carrier": "electricity",
+   "efficiency": null,
+   "solar_fraction": null
+  }
+ },
+ "primary_energy_factor": {
+  "electricity": null,
+  "natural_gas": null,
+  "district_heating": null,
+  "biomass": null
+ },
+ "co2_factor_kg_per_kwh": {
+  "electricity": null,
+  "natural_gas": null,
+  "district_heating": null,
+  "biomass": null
+ },
+ "pv_yield_kwh_per_kwp": {
+  "I": null,
+  "II": null,
+  "III": null,
+  "IV": null,
+  "V": null
+ },
+ "pv_self_consumption_share": null,
+ "uncertainty_pct": null,
+ "class_upper_bounds_primary_kwh_m2": {
+  "I": {
+   "A+": null,
+   "A": null,
+   "B": null,
+   "C": null,
+   "D": null,
+   "E": null,
+   "F": null
+  },
+  "II": {
+   "A+": null,
+   "A": null,
+   "B": null,
+   "C": null,
+   "D": null,
+   "E": null,
+   "F": null
+  },
+  "III": {
+   "A+": null,
+   "A": null,
+   "B": null,
+   "C": null,
+   "D": null,
+   "E": null,
+   "F": null
+  },
+  "IV": {
+   "A+": null,
+   "A": null,
+   "B": null,
+   "C": null,
+   "D": null,
+   "E": null,
+   "F": null
+  },
+  "V": {
+   "A+": null,
+   "A": null,
+   "B": null,
+   "C": null,
+   "D": null,
+   "E": null,
+   "F": null
+  }
+ },
+ "energy_price_eur_per_kwh": {
+  "electricity": null,
+  "natural_gas": null,
+  "district_heating": null,
+  "biomass": null
+ },
+ "carbon_price_scenario_eur_per_t": null,
+ "measures": [
+  {
+   "id": "wall_insulation",
+   "label": "Izolatie pereti exteriori",
+   "set": {
+    "wall_insulation": "full"
+   },
+   "cost_ref": null
+  },
+  {
+   "id": "windows",
+   "label": "Ferestre PVC tripan",
+   "set": {
+    "windows": "pvc_triple"
+   },
+   "cost_ref": null
+  },
+  {
+   "id": "roof",
+   "label": "Izolatie acoperis/planseu",
+   "set": {
+    "roof": "insulated"
+   },
+   "cost_ref": null,
+   "only_if": {
+    "roof": "uninsulated"
+   }
+  },
+  {
+   "id": "heat_pump",
+   "label": "Pompa de caldura",
+   "set": {
+    "heating": "heat_pump"
+   },
+   "cost_ref": null
+  },
+  {
+   "id": "pv",
+   "label": "Panouri fotovoltaice 3 kWp",
+   "set": {
+    "pv_kwp": 3
+   },
+   "cost_ref": null,
+   "only_if": {
+    "pv_kwp": 0
+   }
+  }
+ ]
+}
