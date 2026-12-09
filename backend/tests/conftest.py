@@ -22,8 +22,31 @@ try:
 except IsolationGateError as exc:
     raise pytest.UsageError(str(exc)) from exc
 
-from tests.test_config import OWNER_ADMIN_PASSWORD  # noqa: E402
 import os  # noqa: E402
+
+
+def _refuse_real_supabase() -> None:
+    """Oprește sesiunea dacă SUPABASE_URL (din mediu sau din backend/.env) indică *.supabase.co.
+
+    Serverul de test încarcă backend/.env cu load_dotenv (fără override): o variabilă DEJA setată, chiar goală,
+    are prioritate. Rulează testele cu SUPABASE_URL= SUPABASE_SECRET_KEY= SUPABASE_PUBLISHABLE_KEY= (goale, nu `env -u`)
+    atât pentru pytest, cât și pentru uvicorn-ul de test.
+    """
+    from dotenv import dotenv_values
+
+    url = os.environ.get("SUPABASE_URL")
+    if url is None:  # nesetată în mediu -> serverul ar citi-o din .env
+        url = (dotenv_values(Path(__file__).resolve().parent.parent / ".env").get("SUPABASE_URL") or "")
+    if ".supabase.co" in url.lower() or ".supabase.in" in url.lower():
+        raise pytest.UsageError(
+            "SUPABASE_URL indică un proiect Supabase real: testele ar crea conturi în Auth și fișiere în Storage. "
+            "Rulează cu SUPABASE_URL=, SUPABASE_SECRET_KEY=, SUPABASE_PUBLISHABLE_KEY= (goale) sau cu mock-uri."
+        )
+
+
+_refuse_real_supabase()
+
+from tests.test_config import OWNER_ADMIN_PASSWORD  # noqa: E402
 
 BASE_URL = os.environ["REACT_APP_BACKEND_URL"].rstrip("/")
 API = f"{BASE_URL}/api"
