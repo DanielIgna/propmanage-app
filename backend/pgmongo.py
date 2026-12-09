@@ -764,9 +764,17 @@ class PgCollection:
             rows = await conn.fetch("select indexname, indexdef from pg_indexes where schemaname = $2 "
                                     "and tablename = $1 and indexdef like '%(data -> %'", self.name, self.database.schema)
         for r in rows:
-            m = re.search(r"\(data -> '([^']+)'::text\)", r["indexdef"])
-            if m:
-                info[r["indexname"]] = {"v": 2, "key": [(m.group(1), 1)], "unique": "UNIQUE" in r["indexdef"]}
+            idef = r["indexdef"]
+            head, _, where = idef.partition(" WHERE ")
+            keys = re.findall(r"\(data -> '([^']+)'::text\)", head)
+            if keys:
+                nm = r["indexname"]
+                if nm.startswith(f"{self.name}__"):
+                    nm = nm[len(self.name) + 2:]
+                entry = {"v": 2, "key": [(k, 1) for k in keys], "unique": "UNIQUE" in idef}
+                if where and "data ? '" in where:
+                    entry["sparse"] = True
+                info[nm] = entry
         return info
 
     async def drop(self):
