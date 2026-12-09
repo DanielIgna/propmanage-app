@@ -2,7 +2,6 @@
 //   1. SUPABASE flow: `?code=...&sb=1` → exchangeCodeForSession → POST /api/auth/supabase/oauth
 //   2. DIRECT flow (own Google Cloud project): `?code=...` query param → POST /api/auth/google/callback
 // The button in Auth.jsx picks the flow (NEXT_PUBLIC_SUPABASE_GOOGLE, else NEXT_PUBLIC_GOOGLE_CLIENT_ID).
-// REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS BEYOND WHAT'S BELOW.
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";

@@ -230,14 +230,14 @@ export const AdminAuthHealthPage = () => {
             <div className="text-3xl font-serif mt-2">{lat.p95 != null ? `${lat.p95}ms` : "—"}</div>
             <div className="text-[10px] text-stone-500 mt-1">P50: {lat.p50 ?? "—"}ms · P99: {lat.p99 ?? "—"}ms</div>
           </div>
-          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5" data-testid="kpi-5xx" title="Erori 5xx primite de la upstream Emergent OAuth — pot indica probleme la providerul de autentificare">
+          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5" data-testid="kpi-5xx" title="Erori 5xx primite de la providerul OAuth (Google/Supabase) — pot indica probleme la providerul de autentificare">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-stone-500"><AlertTriangle className="w-3 h-3" /> Upstream 5xx</div>
             <div className={`text-3xl font-serif mt-2 ${data.upstream_5xx_count > 0 ? "text-orange-300" : "text-stone-300"}`}>{data.upstream_5xx_count}</div>
             <div className="text-[10px] text-stone-500 mt-1">
-              <span className={data.upstream_5xx_count_1h > 0 ? "text-orange-400" : ""}>{data.upstream_5xx_count_1h || 0} în ultima oră</span> · Emergent OAuth
+              <span className={data.upstream_5xx_count_1h > 0 ? "text-orange-400" : ""}>{data.upstream_5xx_count_1h || 0} în ultima oră</span> · OAuth
             </div>
           </div>
-          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5" data-testid="kpi-gateway" title="Gateway errors (502/504/520-524) observate de browser-ul utilizatorilor — indică probleme la Kubernetes ingress / Cloudflare pe propmanage.ro, NU la upstream Emergent">
+          <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-5" data-testid="kpi-gateway" title="Gateway errors (502/504/520-524) observate de browser-ul utilizatorilor — indică probleme la Kubernetes ingress / Cloudflare pe propmanage.ro, NU la providerul OAuth">
             <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-stone-500"><AlertTriangle className="w-3 h-3" /> Gateway errs</div>
             <div className={`text-3xl font-serif mt-2 ${data.gateway_errors_count > 0 ? "text-red-300" : "text-stone-300"}`}>{data.gateway_errors_count || 0}</div>
             <div className="text-[10px] text-stone-500 mt-1">
@@ -256,7 +256,7 @@ export const AdminAuthHealthPage = () => {
               </div>
               <p className="text-stone-400 text-xs leading-relaxed">
                 Utilizatorii primesc 502/504/520-524 înainte ca request-ul să ajungă la backend.
-                <strong className="text-red-300"> Problema NU e la Emergent OAuth — e la ingress-ul tău Kubernetes sau la Cloudflare pe propmanage.ro.</strong>
+                <strong className="text-red-300"> Problema NU e la providerul OAuth — e la proxy/CDN (Vercel, Cloudflare) pentru propmanage.ro.</strong>
                 {" "}Acțiuni: verifică <code className="text-stone-300 bg-white/5 px-1 rounded">kubectl get pods</code>, restartează backend pod dacă e crash-loop, sau verifică status.cloudflare.com.
               </p>
             </div>
@@ -284,7 +284,7 @@ export const AdminAuthHealthPage = () => {
         {data.recent_upstream_5xx?.length > 0 && (
           <div className="rounded-2xl bg-orange-500/5 border border-orange-500/20 p-5" data-testid="upstream-5xx-list">
             <h2 className="text-sm font-medium text-orange-300 mb-3 flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4" /> Erori Emergent OAuth 5xx (ultimele 10)
+              <AlertTriangle className="w-4 h-4" /> Erori OAuth 5xx (ultimele 10)
             </h2>
             <table className="w-full text-xs">
               <thead className="text-stone-500 uppercase text-[10px]">

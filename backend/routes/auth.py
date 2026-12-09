@@ -1143,12 +1143,12 @@ class GoogleCallbackIn(BaseModel):
 
 @router.post("/auth/google/callback")
 async def google_direct_callback(payload: GoogleCallbackIn, response: Response, request: Request):
-    """Direct Google OAuth flow — uses our own Google Cloud project (not Emergent).
+    """Direct Google OAuth flow — uses our own Google Cloud project.
 
     Frontend sends the `code` returned by Google + the exact redirect_uri that
     was used. Backend exchanges code → access_token at Google, fetches user
     profile at Google's userinfo endpoint, then creates/updates the user and
-    issues the same JWT cookies as the Emergent flow. Downstream user model
+    issues the same JWT cookies as the Supabase flow. Downstream user model
     identical (google_auth=True, avatar_source='google', etc.).
     """
     started_at = datetime.now(timezone.utc)
@@ -1217,7 +1217,7 @@ async def google_direct_callback(payload: GoogleCallbackIn, response: Response, 
     name = profile.get("name") or ""
     picture = profile.get("picture") or ""
 
-    # Step 3: upsert user (identical logic to Emergent flow)
+    # Step 3: upsert user (same logic as the Supabase flow)
     existing = await db.users.find_one({"email": email})
     if existing:
         patch = {"picture": picture, "name": name, "google_auth": True}
@@ -1256,9 +1256,9 @@ async def google_direct_callback(payload: GoogleCallbackIn, response: Response, 
     return serialize_doc(user)
 
 
-# ============= GOOGLE OAUTH (Emergent-managed) =============
+# ============= GOOGLE OAUTH (direct + Supabase) =============
 async def _upsert_google_user(email: str, name: str, picture: str, supabase_id: Optional[str] = None) -> dict:
-    """Find-or-create the Mongo user for a Google identity (shared by Emergent + Supabase flows)."""
+    """Find-or-create the Mongo user for a Google identity (shared by direct + Supabase flows)."""
     existing = await db.users.find_one({"email": email})
     if existing:
         # Always refresh stored Google picture so the user can "Refresh from Google"
@@ -1391,7 +1391,7 @@ def _aggregate_auth_health(events: List[dict], hours: int, raw_limit: int) -> di
             })
         # Gateway errors come from frontend beacon (502/504/520-524) — these
         # never reached the backend retry loop, so they signal ingress / Cloudflare /
-        # K8s proxy issues, NOT upstream Emergent issues.
+        # K8s proxy issues, NOT upstream provider issues.
         fs = ev.get("final_status")
         if outcome == "gateway_error" and isinstance(fs, int) and fs in (502, 504) or (isinstance(fs, int) and 520 <= fs <= 524 and outcome == "gateway_error"):
             gateway_errors.append({
