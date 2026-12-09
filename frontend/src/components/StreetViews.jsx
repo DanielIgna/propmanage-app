@@ -6,7 +6,8 @@ const EMBED_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY || "";
 
 export const streetLinks = (lat, lng) => ({
   streetView: `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`,
-  mapillary: `https://www.mapillary.com/app/?lat=${lat}&lng=${lng}&z=18`,
+  // focus=map: rămâne pe hartă la bloc (fără, Mapillary sare la cea mai apropiată poză, poate pe altă stradă)
+  mapillary: `https://www.mapillary.com/app/?lat=${lat}&lng=${lng}&z=18&focus=map`,
   satellite: `https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lng}&zoom=19&basemap=satellite`,
 });
 
@@ -41,7 +42,7 @@ export default function StreetViews({ lat, lng }) {
             src={`https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(EMBED_KEY)}&location=${lat},${lng}&fov=80`} />
         </div>
       )}
-      <div className="mt-2 text-[11px] text-stone-500">Imagini de la Google / Mapillary (comunitate, CC BY-SA); pot fi mai vechi decât starea actuală a blocului.</div>
+      <div className="mt-2 text-[11px] text-stone-500">Se deschid la poziția blocului. Imaginile de stradă (Google / Mapillary, comunitate, CC BY-SA) sunt cele mai apropiate disponibile — dacă strada nu e acoperită, pot fi de pe o stradă vecină sau mai vechi.</div>
     </div>
   );
 }
