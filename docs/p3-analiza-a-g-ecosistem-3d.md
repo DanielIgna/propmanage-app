@@ -138,7 +138,7 @@ Bloc (hartă 3D, tipologie)
 | Lot | Conținut | Risc |
 |---|---|---|
 | **L1** ✅ | Redefinit: literele A–G rămân. Fiecare capitol are trei blocuri: „Verifică singur”, „Ce cere legea” (Legea 372/2005 art. 21/22/24/36, EPBD, ETS2, autorizații, părți comune) și „Cum te ajutăm” (marketplace, audit/CPE, calculator, Imobile verificate, ghiduri). Pașaportul de renovare este marcat corect ca neobligatoriu încă în RO. Fișiere: `houseHealthAxis.js`, `HouseMapV3.jsx`. §2.2–2.3 (Scor/Trust fără litere) rămân opționale | mic |
-| **L2** | §2.4–2.5: câmpul „Certificat energetic” în Dosarul tehnic + completeness | mediu (model de date JSONB) |
+| **L2** ✅ | Fișa CPE: câmp JSONB `energy_certificate` pe proprietate (clasă, energie primară, CO2, dată emitere, cod unic, număr, auditor, sursă `cpe_document`/`declarat`); GET/PUT/DELETE `/api/properties/{id}/energy-certificate` (proprietar/admin); valabilitate 10 ani calculată pe server (valabil / expiră curând / expirat / necunoscut); precompletare din faptele extrase din documentul CPE; rezumat în completeness (scorul neschimbat); card „Certificat energetic” în Dosar tehnic; capitolul C arată clasa oficială și valabilitatea. Fișiere: `backend/energy_certificate.py`, `backend/routes/energy_certificate.py`, `EnergyCertificateCard.jsx`, `HouseMapV3.jsx` | mediu (model de date JSONB) |
 | **L3** | §3: nota `EPBD_STATUS_2026-12.md` + marcaje în documentele KC | foarte mic |
 | **L4** | §4.1–4.4: calculator pornit din bloc + întrebarea despre poziția apartamentului (valorile rămân `null` până la validarea auditorului) | mediu |
 | **L5** | §5: prototip hartă 3D pe un cartier (noindex) | mediu, dependență nouă |

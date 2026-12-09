@@ -21,6 +21,7 @@ from event_bus import emit
 from routes.property_dna import _load_property_for
 from storage_client import get_object, put_object
 import storage_service
+import energy_certificate as _ec
 
 router = APIRouter(prefix="/api", tags=["property_documents"])
 
@@ -184,6 +185,8 @@ async def _completeness(prop_id: str, prop: dict) -> dict:
         "declared_unverified_count": declared_unverified_n,
         "score_basis": "accepted_documentation",
         "trust_boundary": "uploaded_ne_verified",
+        # Rezumat CPE (nu intră în scor): clasa oficială + valabilitate, pentru capitolul C.
+        "energy_certificate": _ec.summary(prop.get("energy_certificate")),
     }
 
 

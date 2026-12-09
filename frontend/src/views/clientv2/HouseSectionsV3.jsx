@@ -14,6 +14,7 @@ import { CARTEA_CASEI_DISCLAIMER } from "../../lib/houseHealthAxis";
 import { UploadSheet, VaultSheet, DocSheet, MemoryCelebration } from "./DocumentVault";
 import { PassportCard } from "./PassportCard";
 import { PropertyTechnicalRecord } from "./PropertyTechnicalRecord";
+import { EnergyCertificateCard } from "./EnergyCertificateCard";
 import { MaintenanceCalendar } from "../../components/MaintenanceCalendar";
 import { BuildingHub } from "../../components/BuildingHub";
 import { StorageUsageCard } from "../../components/StorageUsageCard";
@@ -171,6 +172,7 @@ export const SectionDosar = ({ d, prop }) => {
           {d.attrs.map(a => <AttrRow key={a.key} a={a} propId={prop.id} source={source} onSaved={d.reload} />)}
         </div>
       </Card>
+      <EnergyCertificateCard propId={prop.id} onSaved={d.reload} />
       {/* Dosarul complet: clădire (HartaBlocuri), diagnostice, sisteme, istoric, pregătire tranzacție (PDF) */}
       <PropertyTechnicalRecord propId={prop.id} />
     </div>

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { ChevronRight, Check, HelpCircle, Scale } from "lucide-react";
 import { HOUSE_HEALTH_AXIS, STATE_META, AXIS_NOT_ENERGY_CLASS, AXIS_DISCLAIMER, AXIS_LAW_CHECKED_AT, deriveChapterState, chapterForNextStep } from "../../lib/houseHealthAxis";
 import { Card, Chip, Overline, Primary, Sheet, Bar, Ghost } from "./ui3";
+import { CPE_STATUS, fmtIsoDate } from "./EnergyCertificateCard";
 
 export const PLAIN = {
   A: ["Identitate", "Ce este casa mea?"],
@@ -23,6 +24,32 @@ const chapterProgress = (c, compl) => {
   const by = {}; (compl?.items || []).forEach(i => { by[i.id] = i; });
   let e = 0, m = 0; c.items.forEach(id => { if (by[id]) { e += by[id].earned || 0; m += by[id].max || 0; } });
   return { e, m, pct: m ? Math.round((e / m) * 100) : 0, items: c.items.filter(id => by[id]).map(id => by[id]) };
+};
+
+// Capitolul C: clasa OFICIALĂ (din fișa CPE) + valabilitate. Litera capitolului nu e clasa energetică.
+const ChapterCpe = ({ cpe, onGo }) => {
+  const present = cpe?.present && cpe?.energy_class;
+  const st = CPE_STATUS[cpe?.status] || CPE_STATUS.necunoscut;
+  const warn = !cpe?.present || cpe.status === "expirat" || cpe.status === "expira_curand";
+  return (
+    <div className="mt-4 rounded-2xl border border-slate-100 p-4" data-testid="v3-chapter-cpe">
+      <div className="flex items-center justify-between gap-2">
+        <Overline>Clasa energetică oficială (CPE)</Overline>
+        {cpe?.present && <Chip tone={st.tone}>{st.label}</Chip>}
+      </div>
+      <p className="mt-1 text-sm font-bold text-slate-900">
+        {present ? `Clasa ${cpe.energy_class}` : "Clasă necunoscută"}
+        {cpe?.valid_until && <span className="font-normal text-slate-500"> · valabil până la {fmtIsoDate(cpe.valid_until)}</span>}
+      </p>
+      {warn && (
+        <p className="mt-1.5 text-xs text-amber-700 leading-snug">
+          {cpe?.status === "expirat" ? "Certificatul a expirat. " : cpe?.status === "expira_curand" ? "Certificatul expiră curând. " : "Nu ai încă datele certificatului. "}
+          CPE-ul e obligatoriu la vânzare sau închiriere.
+        </p>
+      )}
+      <Ghost className="mt-2" onClick={() => onGo("dosar")} tid="v3-chapter-cpe-go">{cpe?.present ? "Vezi certificatul" : "Adaugă certificatul"} <ChevronRight className="w-4 h-4" /></Ghost>
+    </div>
+  );
 };
 
 const ChapterSheet = ({ c, compl, onClose, onGo }) => {
@@ -56,6 +83,7 @@ const ChapterSheet = ({ c, compl, onClose, onGo }) => {
           })}
         </div>
       </div>
+      {c.code === "C" && <ChapterCpe cpe={compl?.energy_certificate} onGo={onGo} />}
       <div className="mt-4 rounded-2xl bg-[#F6FEE7] border border-[#D2F2DC] p-4">
         <Overline className="!text-[#166534]">Următorul pas</Overline>
         <p className="mt-1 text-sm font-bold text-slate-900">{c.nextHint}</p>
