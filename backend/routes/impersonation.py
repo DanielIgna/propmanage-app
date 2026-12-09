@@ -26,6 +26,8 @@ from pydantic import BaseModel, Field
 
 from db import db
 from core_utils import (
+    clear_cookie,
+    cookie_domain,
     create_impersonation_token, serialize_doc,
 )
 from deps import _user_from_token, get_current_user, require_role
@@ -208,12 +210,12 @@ async def start_impersonation(
     response.set_cookie(
         ADMIN_STASH_COOKIE, current_token,
         httponly=True, secure=_COOKIE_SECURE, samesite=_COOKIE_SAMESITE,
-        max_age=IMPERSONATION_TTL_SECONDS, path=COOKIE_PATH,
+        max_age=IMPERSONATION_TTL_SECONDS, path=COOKIE_PATH, domain=cookie_domain(),
     )
     response.set_cookie(
         ACCESS_COOKIE, imp_token,
         httponly=True, secure=_COOKIE_SECURE, samesite=_COOKIE_SAMESITE,
-        max_age=IMPERSONATION_TTL_SECONDS, path=COOKIE_PATH,
+        max_age=IMPERSONATION_TTL_SECONDS, path=COOKIE_PATH, domain=cookie_domain(),
     )
 
     return {
@@ -285,9 +287,9 @@ async def stop_impersonation(
     response.set_cookie(
         ACCESS_COOKIE, admin_token,
         httponly=True, secure=_COOKIE_SECURE, samesite=_COOKIE_SAMESITE,
-        max_age=86400, path=COOKIE_PATH,
+        max_age=86400, path=COOKIE_PATH, domain=cookie_domain(),
     )
-    response.delete_cookie(ADMIN_STASH_COOKIE, path=COOKIE_PATH)
+    clear_cookie(response, ADMIN_STASH_COOKIE)
 
     return {"ok": True, "log_id": log_id, "duration_seconds": duration, "redirect_to": "/admin"}
 

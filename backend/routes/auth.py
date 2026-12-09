@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 
 from db import db
 from core_utils import (
+    clear_cookie,
     hash_password, verify_password, create_access_token, create_refresh_token,
     serialize_doc, set_auth_cookies, JWT_SECRET, JWT_ALGORITHM,
 )
@@ -116,7 +117,7 @@ async def _start_session(response: Response, user: dict, password: str) -> dict:
 def _set_supabase_cookie(response: Response, access: str):
     # Same flags as set_auth_cookies; keeps cookie-only requests (downloads, <img>) authenticated.
     set_auth_cookies(response, access, "")
-    response.delete_cookie("refresh_token", path="/")
+    clear_cookie(response, "refresh_token")
 
 
 @router.post("/auth/register")
@@ -321,7 +322,7 @@ async def login(data: LoginIn, request: Request, response: Response):
     # auto-resumes a previous "View as User" session. Without this, an admin
     # who closed the browser mid-impersonation would re-open the app and still
     # see the red "Vizionezi ca …" banner from the past session.
-    response.delete_cookie("admin_access_token", path="/")
+    clear_cookie(response, "admin_access_token")
     out = serialize_doc(user)
     out["supabase_session"] = sb_session
     return out
@@ -348,10 +349,10 @@ async def supabase_session_cookie(request: Request, response: Response):
 
 @router.post("/auth/logout")
 async def logout(response: Response):
-    response.delete_cookie("access_token", path="/")
-    response.delete_cookie("refresh_token", path="/")
+    clear_cookie(response, "access_token")
+    clear_cookie(response, "refresh_token")
     # Also clear any stashed admin token (impersonation safety)
-    response.delete_cookie("admin_access_token", path="/")
+    clear_cookie(response, "admin_access_token")
     return {"ok": True}
 
 
@@ -886,8 +887,8 @@ async def account_delete(data: AccountDeleteIn, response: Response, user: dict =
     )
     if db_user.get("supabase_id"):
         await supabase_auth.delete_user(db_user["supabase_id"])
-    response.delete_cookie("access_token", path="/")
-    response.delete_cookie("refresh_token", path="/")
+    clear_cookie(response, "access_token")
+    clear_cookie(response, "refresh_token")
     return {"ok": True, "message": "Cont șters. Datele asociate au fost anonimizate conform GDPR."}
 
 
@@ -1323,7 +1324,7 @@ async def supabase_oauth_login(request: Request, response: Response):
     user = await _enforce_admin_role(user)
     await db.users.update_one({"_id": user["_id"]}, {"$set": {"last_seen": datetime.now(timezone.utc).isoformat()}})
     _set_supabase_cookie(response, token)
-    response.delete_cookie("admin_access_token", path="/")
+    clear_cookie(response, "admin_access_token")
     return serialize_doc(user)
 
 

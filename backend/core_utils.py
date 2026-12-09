@@ -78,6 +78,21 @@ def serialize_doc(doc):
     return doc
 
 
+def cookie_domain():
+    """COOKIE_DOMAIN (ex. `.propmanage.ro`) face sesiunea comună pentru propmanage.ro și radacini.propmanage.ro.
+    Gol/nesetat = cookie host-only (comportamentul vechi). Citit la fiecare apel (testabil)."""
+    return (os.environ.get("COOKIE_DOMAIN") or "").strip() or None
+
+
+def clear_cookie(response: Response, name: str):
+    """Șterge un cookie cu ACELAȘI domain cu care a fost setat (altfel browserul îl păstrează).
+    Cu COOKIE_DOMAIN setat șterge și varianta host-only veche, rămasă din sesiuni dinainte de SSO."""
+    dom = cookie_domain()
+    if dom:
+        response.delete_cookie(name, path="/", domain=dom)
+    response.delete_cookie(name, path="/")
+
+
 def set_auth_cookies(response: Response, access: str, refresh: str):
     """Set httpOnly auth cookies.
 
@@ -94,8 +109,8 @@ def set_auth_cookies(response: Response, access: str, refresh: str):
         samesite = "none"
     secure_env = (os.environ.get("COOKIE_SECURE") or "true").lower()
     secure = secure_env != "false" or samesite == "none"  # SameSite=None REQUIRES Secure
-    response.set_cookie("access_token", access, httponly=True, secure=secure, samesite=samesite, max_age=86400, path="/")
-    response.set_cookie("refresh_token", refresh, httponly=True, secure=secure, samesite=samesite, max_age=604800, path="/")
+    response.set_cookie("access_token", access, httponly=True, secure=secure, samesite=samesite, max_age=86400, path="/", domain=cookie_domain())
+    response.set_cookie("refresh_token", refresh, httponly=True, secure=secure, samesite=samesite, max_age=604800, path="/", domain=cookie_domain())
 
 
 def effective_role(user: dict) -> str:
