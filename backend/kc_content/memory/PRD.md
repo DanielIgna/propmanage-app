@@ -1,3 +1,5 @@
+> **Notă 2026-12-09:** afirmațiile despre EPBD, CPE și ETS2 din acest document pot fi depășite. Sursa la zi: `memory/audits/EPBD_STATUS_2026-12.md`.
+
 ## 🔗 CONTENT FACTORY — GSC unified with existing integration (fix) (25 sept 2026)
 
 **Problemă (Production)**: tab-ul GSC = CONNECTED cu date reale, dar Content Factory afișa „GSC unavailable". **Cauză**: `detect_opportunities`/performance verificau `cfg.get("connected")`, cheie inexistentă în `_gsc_config()` (care returnează `{property, auth_type, refresh_token/json, ...}`). Tab-ul GSC testează conectivitatea prin `cfg.get("property")`.
@@ -1005,7 +1007,7 @@ Extinderea A→G în restul călătoriei + fix-ul auto-vindecător pentru drift-
 
 **Reutilizare (zero duplicare)**: House Health, Completeness, Maturity L0-L5, PVI, PTR, Digital Twin, Journey L1→L7 — TOATE neatinse. A→G („harta casei") e separat de Journey L1→L7 („evoluția") — roluri diferite, confirmate de Fondator.
 
-**Legal**: disclaimer afișat pe homepage + în client — „PropManage House Health A→G este un cadru de produs… nu înlocuiește certificatul de performanță energetică, documentația tehnică sau diagnosticele obligatorii prin lege. Inspirat din Legea 372/2005 (mod. Legea 238/2024) + Directiva (UE) 2024/1275 (EPBD); DPE A-G FR doar ca exemplu internațional." NU se implementează notă generală A-G; `hh_scores.classification` rămâne separat.
+**Legal**: disclaimer afișat pe homepage + în client — „PropManage House Health A→G este un cadru de produs… nu înlocuiește certificatul de performanță energetică, documentația tehnică sau diagnosticele obligatorii prin lege. Inspirat din Legea 372/2005 (mod. Legea 238/2024) + Directiva (UE) 2024/1275 (EPBD); DPE A-G FR doar ca exemplu internațional." NU se implementează notă generală A-G _[învechit — vezi EPBD_STATUS_2026-12]_; `hh_scores.classification` rămâne separat.
 
 **Verificare (self-test țintit, Regula 12 — fără forensic/security audit)**: homepage randează 7 carduri A-G + disclaimer + CTA ✅ · client property tab: card A→G cu 7 capitole, stări reale (A/E=Documentat, F/G=Verificat, B/C/D=Lipsă), highlight „Ești la capitolul E · Următorul pas" ✅ · deep-link B→Cartea casei ✅ · deep-link D→House Health sheet (87/100) ✅ · disclaimer toggle ✅. `webpack compiled` fără erori.
 

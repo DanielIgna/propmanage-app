@@ -1,5 +1,7 @@
 # ROMANIA PROPERTY TRANSACTION — REGULATORY & TECHNICAL DOCUMENTATION AUDIT
 
+> **Notă 2026-12-09:** afirmațiile despre EPBD, CPE și ETS2 din acest document pot fi depășite. Sursa la zi: `memory/audits/EPBD_STATUS_2026-12.md`.
+
 **Artifact Type**: DOCUMENT
 **Version**: v1.0
 **Date**: 2026-02-06
@@ -102,7 +104,7 @@ Sursele oficiale identificate [SRC: notariatstoica.ro + storia.ro + uniuneanotar
 - **Format**: original prezentat la autentificare notarială
 - **Sancțiune**: sub sancțiunea nulității tranzacției [SRC 1]
 
-**Directive UE alineare**: EPBD (Energy Performance Buildings Directive) — RO va aplica cerințe mai stricte 2027-2030 (previzibil).
+**Directive UE alineare**: EPBD (Energy Performance Buildings Directive) — RO va aplica cerințe mai stricte 2027-2030 (previzibil). _[învechit — vezi EPBD_STATUS_2026-12]_
 
 ### 4.2 Cartea Tehnică a Construcției — Legea 10/1995 + HG 273/1994
 
@@ -173,7 +175,7 @@ Sursele oficiale identificate [SRC: notariatstoica.ro + storia.ro + uniuneanotar
 | Model tranzacție notar | ⚠️ Anexă DDT | ✅ Notar verifică individual fiecare document | ⚠️ RO **fragmentat** |
 | Dossier unified | ✅ DDT | ❌ NU există | ⚠️ **GAP RO** |
 | Sancțiuni tranzacție | Diverse | ✅ Nulitate tranzacție (CPE); amenzi ISC (carte tehnică) | ⚠️ **DIFERIT** |
-| Digital opposabilitate | ✅ DPE post 2021 | ⚠️ CPE format hârtie predominant | ⚠️ RO **behind** |
+| Digital opposabilitate | ✅ DPE post 2021 | ⚠️ CPE format hârtie predominant _[învechit — vezi EPBD_STATUS_2026-12]_ | ⚠️ RO **behind** |
 
 **Insight cheie**:
 - RO are **elemente similare** (CPE, gaz verification, cartea tehnică)

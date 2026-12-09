@@ -1,5 +1,7 @@
 # P3 — Ghiduri plătite EPBD/CO2 și calculator de clasă energetică (plan, fără cod)
 
+> **Notă 2026-12-09:** afirmațiile despre EPBD, CPE și ETS2 din acest document pot fi depășite. Sursa la zi: `memory/audits/EPBD_STATUS_2026-12.md`.
+
 Stare: propunere. Nimic din ce e mai jos nu e implementat. Deciziile marcate **[Decizie]** sunt de business și se iau de Daniel.
 
 > Notă juridică: datele legislative de mai jos sunt rezumate de lucru. Înainte de orice text public se verifică la sursă (EUR-Lex, MDLPA, Monitorul Oficial), cu data verificării trecută în ghid.
@@ -7,12 +9,12 @@ Stare: propunere. Nimic din ce e mai jos nu e implementat. Deciziile marcate **[
 ## 1. De ce acum
 
 - **Directiva EPBD reformată (UE) 2024/1275** trebuie transpusă de statele membre până în **mai 2026**. Pentru proprietarii de locuințe aduce:
-  - o scară A–G armonizată pentru certificatul energetic (A = clădire cu emisii zero, G = cele mai slabe ~15% din fondul național);
+  - o scară A–G armonizată pentru certificatul energetic (A = clădire cu emisii zero, G = cele mai slabe ~15% din fondul național); _[învechit — vezi EPBD_STATUS_2026-12]_
   - pașaportul de renovare;
   - ținte naționale de reducere a consumului mediu al locuințelor (aprox. 16% până în 2030 și 20–22% până în 2035; cea mai mare parte a reducerii vine din clădirile cele mai slabe);
   - eliminarea treptată a subvențiilor pentru centralele pe combustibili fosili;
   - jurnalul digital al clădirii (*digital building logbook*).
-- **ETS2**, prețul carbonului pentru combustibilii folosiți la încălzire, a fost amânat spre 2028 (de confirmat la zi). Efectul: costul încălzirii cu gaz crește pentru clasele slabe, iar „cât mă costă clasa F” devine o întrebare reală și căutată.
+- **ETS2**, prețul carbonului pentru combustibilii folosiți la încălzire, a fost amânat spre 2028 (de confirmat la zi). _[învechit — vezi EPBD_STATUS_2026-12]_ Efectul: costul încălzirii cu gaz crește pentru clasele slabe, iar „cât mă costă clasa F” devine o întrebare reală și căutată.
 - **Cadrul din România:**
   - Legea 372/2005 privind performanța energetică a clădirilor (cu modificările de transpunere);
   - metodologia **Mc 001/2022**;
