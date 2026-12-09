@@ -125,6 +125,18 @@ async def list_active_plans(user=Depends(get_current_user)):
     return {"items": items, "count": len(items)}
 
 
+_PUBLIC_PLAN_FIELDS = ("slug", "name", "description", "price_eur", "currency", "billing_period", "trial_days", "features", "sort_order")
+
+
+@public_router.get("/plans/public")
+async def list_public_plans():
+    """Planuri active pentru pagina publică /pricing (fără cont). Doar câmpuri de afișare, fără ID-uri Stripe/comisioane."""
+    items = []
+    async for p in db.hh_plans.find({"active": True}, {"_id": 0}).sort("sort_order", 1):
+        items.append({k: p.get(k) for k in _PUBLIC_PLAN_FIELDS})
+    return {"items": items, "count": len(items)}
+
+
 # ============================== PLANS — ADMIN ===============================
 @admin_router.get("/plans")
 async def admin_list_plans(user=Depends(require_role("admin"))):

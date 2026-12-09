@@ -3,6 +3,7 @@
 import { SsrShell } from "./ssr-shell";
 import WhyUsPage from "@/views/WhyUsPage";
 import TrustCenterPage from "@/views/TrustCenterPage";
+import PricingPage from "@/views/PricingPage";
 import { PrivacyPage, TermsPage, CookiePolicyPage } from "@/views/LegalPages";
 
 // Simple public SPA pages rendered on the server (no route params, no server data).
@@ -12,6 +13,7 @@ const PAGES = {
   "/privacy": PrivacyPage,
   "/terms": TermsPage,
   "/cookies": CookiePolicyPage,
+  "/pricing": PricingPage, // initialData = { items: planuri publice }
 };
 
 export function PublicPageClient({ path, cms, initialData = null }) {

@@ -71,10 +71,12 @@ class TestPublicSiteMenu:
         for x in ["imobile_verificate", "design_interior", "specialisti"]:
             assert x in child_ids
 
-    def test_public_proprietari_has_4_children(self, public_client):
+    def test_public_proprietari_has_6_children(self, public_client):
         r = public_client.get(f"{API}/public/site-menu", timeout=15)
         prop = next(it for it in r.json()["items"] if it["id"] == "proprietari")
-        assert len(prop["children"]) == 4
+        assert len(prop["children"]) == 6
+        hrefs = {c["href"] for c in prop["children"]}
+        assert {"/pricing", "/scorul-casei", "/preturi"} <= hrefs
 
     def test_public_companie_has_3_children(self, public_client):
         r = public_client.get(f"{API}/public/site-menu", timeout=15)

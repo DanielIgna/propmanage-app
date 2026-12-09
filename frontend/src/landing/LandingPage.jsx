@@ -1048,7 +1048,7 @@ const BusinessModelInner = ({ showUnitEconomics }) => {
     { icon: Coins, name: "Lead Fees", desc: "Specialiști plătesc 40-50 RON per lead acceptat.", n: "01" },
     { icon: TrendingUp, name: "Service Commissions", desc: "3% comision pe fiecare tranzacție escrow.", n: "02" },
     { icon: Sparkles, name: "Activare Wallet", desc: "750€ licență pe viață pentru utilizatorii premium.", n: "03" },
-    { icon: Activity, name: "Abonament (în pregătire)", desc: "59€/lună pentru planuri complete de mentenanță.", n: "04" },
+    { icon: Activity, name: "Abonament House Health", desc: "De la 9€/lună (Basic 9€ · Pro 29€ · Premium 79€) pentru planuri de mentenanță.", n: "04", href: "/pricing" },
   ];
 
   return (
@@ -1081,6 +1081,11 @@ const BusinessModelInner = ({ showUnitEconomics }) => {
               </div>
               <h3 className="font-serif text-2xl mb-2">{s.name}</h3>
               <p className="text-sm text-stone-400 leading-relaxed">{s.desc}</p>
+              {s.href && (
+                <Link to={s.href} className="mt-3 inline-block text-xs font-bold text-[#d4ff3a] hover:underline" data-testid="business-pricing-link">
+                  Vezi planurile →
+                </Link>
+              )}
             </motion.div>
           ))}
         </div>
@@ -1380,6 +1385,7 @@ const Footer = () => {
             <Link to="/marketplace" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-explore-marketplace">Marketplace specialiști</Link>
             <Link to="/scorul-casei" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-explore-audit">Scorul Casei</Link>
             <Link to="/preturi" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-explore-preturi">Prețuri lucrări</Link>
+            <Link to="/pricing" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-explore-pricing">Prețuri abonament</Link>
           </div>
         </div>
         <div className="border-t border-white/5 pt-6 pb-2" data-testid="footer-join">

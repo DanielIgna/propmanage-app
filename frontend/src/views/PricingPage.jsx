@@ -3,19 +3,20 @@
  *
  * Afișează DINAMIC planurile din `hh_plans` (admin-managed = SSOT).
  * Fără prețuri/feature-uri hardcodate — totul vine din:
- *   - GET  /api/house-health/plans           (planuri active, sortate)
+ *   - GET  /api/house-health/plans/public    (planuri active, public, fără cont; pe server vin ca initialPlans)
  *   - GET  /api/me/entitlements              (tier curent)
  *   - POST /api/house-health/checkout-session {plan_slug, origin_url}  (Stripe)
  *
  * Diferențiere vizuală între tiere: PRO = recomandat, PREMIUM = stil premium.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Check, Sparkles, Loader2, ShieldCheck, ArrowLeft, Lock, Crown, Gem } from "lucide-react";
 import { API } from "./DashShared";
 import { useEntitlements, clearEntitlementCache } from "../hooks/useEntitlements";
-import { formatApiError } from "../auth";
+import { formatApiError, useAuth } from "../auth";
+import { PaymentsWaitlist } from "../components/PaymentsWaitlist";
 
 const FREE_FEATURES = [
   "Adaugă proprietatea și profilul de bază",
@@ -25,6 +26,9 @@ const FREE_FEATURES = [
 
 // slug plan → rang (pentru „ai deja acces")
 const SLUG_RANK = { basic: 1, pro: 2, premium: 3 };
+export const sortPlans = (items) =>
+  (items || []).filter((p) => SLUG_RANK[p.slug]).sort((a, b) => (SLUG_RANK[a.slug] || 99) - (SLUG_RANK[b.slug] || 99));
+
 const TIER_RANK = { FREE: 0, CLIENT_BASIC: 1, CLIENT_PRO: 2, CLIENT_PREMIUM: 3 };
 
 // stil vizual per slug
@@ -121,39 +125,44 @@ const PlanCard = ({ plan, entitlements, entLoading, busySlug, onCheckout }) => {
   );
 };
 
-const PricingPage = () => {
+const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null }) => {
+  const initialPlans = initialPlansProp || initialData?.items || null;
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAnon = user === false;
   const { entitlements, loading: entLoading, refresh } = useEntitlements();
-  const [plans, setPlans] = useState(null);
+  const [plans, setPlans] = useState(() => (initialPlans ? sortPlans(initialPlans) : null));
   const [busySlug, setBusySlug] = useState(null);
   const [error, setError] = useState(null);
+  const [waitlistSlug, setWaitlistSlug] = useState(null); // plăți indisponibile sau vizitator fără cont
+  const waitlistRef = useRef(null);
+
+  useEffect(() => {
+    if (waitlistSlug && waitlistRef.current) waitlistRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [waitlistSlug]);
 
   useEffect(() => {
     if (window.location.search.includes("session_id")) refresh();
   }, [refresh]);
 
   useEffect(() => {
+    if (initialPlans) return; // venite de pe server
     axios
-      .get(`${API}/house-health/plans`)
-      .then((r) => {
-        const items = (r.data?.items || []).filter((p) => SLUG_RANK[p.slug]);
-        items.sort((a, b) => (SLUG_RANK[a.slug] || 99) - (SLUG_RANK[b.slug] || 99));
-        setPlans(items);
-      })
+      .get(`${API}/house-health/plans/public`)
+      .then((r) => setPlans(sortPlans(r.data?.items)))
       .catch((e) => {
-        const status = e?.response?.status;
-        if (status === 401 || status === 403) {
-          navigate("/login?next=/pricing");
-          return;
-        }
         setError(formatApiError(e));
         setPlans([]);
       });
-  }, [navigate]);
+  }, [initialPlans]);
 
   const isFree = (entitlements?.tier || "FREE") === "FREE";
 
   const startCheckout = async (slug) => {
+    if (isAnon) {
+      setWaitlistSlug(slug);
+      return;
+    }
     setBusySlug(slug);
     setError(null);
     try {
@@ -169,6 +178,10 @@ const PricingPage = () => {
       const status = e?.response?.status;
       if (status === 401 || status === 403) {
         navigate("/login?next=/pricing");
+        return;
+      }
+      if (status === 503) {
+        setWaitlistSlug(slug); // Stripe oprit: lista de așteptare
         return;
       }
       setError(formatApiError(e));
@@ -226,7 +239,12 @@ const PricingPage = () => {
               </li>
             ))}
           </ul>
-          {isFree ? (
+          {!user ? (
+            <Link to="/register" data-testid="pricing-free-cta"
+              className="mt-6 w-full inline-flex items-center justify-center px-6 py-3 rounded-full border-2 border-slate-900 text-sm font-black text-slate-900 hover:bg-slate-900 hover:text-white">
+              Începe gratuit
+            </Link>
+          ) : isFree ? (
             <div className="mt-6 rounded-xl bg-slate-100 px-4 py-2.5 text-center text-[11px] font-bold text-slate-600" data-testid="pricing-free-current">
               Planul tău actual
             </div>
@@ -244,10 +262,29 @@ const PricingPage = () => {
           </div>
         ) : (
           plans.map((plan) => (
-            <PlanCard key={plan.slug} plan={plan} entitlements={entitlements} entLoading={entLoading} busySlug={busySlug} onCheckout={startCheckout} />
+            <PlanCard key={plan.slug} plan={plan} entitlements={entitlements} entLoading={entLoading && !isAnon} busySlug={busySlug} onCheckout={startCheckout} />
           ))
         )}
       </div>
+
+      {waitlistSlug && (
+        <div ref={waitlistRef} className="max-w-xl mx-auto px-5 -mt-12 pb-12" data-testid="pricing-waitlist">
+          <div className="rounded-3xl border-2 border-slate-200 bg-white p-6">
+            <div className="text-lg font-black text-slate-900">
+              Vrei planul {plans?.find((p) => p.slug === waitlistSlug)?.name || ""}?
+            </div>
+            <PaymentsWaitlist defaultEmail={user?.email || ""} source={`pricing_${waitlistSlug}`} />
+            {isAnon && (
+              <p className="mt-4 text-xs text-slate-500">
+                Între timp poți folosi gratuit planul de bază:{" "}
+                <Link to="/register" className="font-bold text-slate-900 underline" data-testid="pricing-waitlist-register">creează cont</Link>
+                {" "}sau află{" "}
+                <Link to="/scorul-casei" className="font-bold text-slate-900 underline">Scorul Casei</Link>.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="max-w-3xl mx-auto px-5 -mt-16 pb-12" data-testid="pricing-error">
@@ -256,7 +293,7 @@ const PricingPage = () => {
       )}
 
       <div className="max-w-2xl mx-auto px-5 pb-12 text-center text-[10px] text-slate-400">
-        Plată securizată prin Stripe · Fără taxe ascunse. Poți gestiona sau anula abonamentul oricând din contul tău.
+        Plățile online se deschid în curând: lasă-ne adresa și te anunțăm. Fără taxe ascunse; după activare poți gestiona sau anula abonamentul oricând din contul tău.
       </div>
     </div>
   );

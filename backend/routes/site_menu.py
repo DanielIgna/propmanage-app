@@ -17,7 +17,7 @@ logger = logging.getLogger("propmanage.site_menu")
 
 # visibility: "all" | "guests" (doar vizitatori) | "auth" (doar autentificați)
 # dest_type (servicii): "internal" | "marketplace" | "external" | "none"
-MENU_VERSION = 3
+MENU_VERSION = 4
 
 
 def _svc(id, label, href, icon, *, active, category, description, dest_type="internal", providers=None):
@@ -66,7 +66,9 @@ DEFAULT_MENU = [
     {"id": "proprietari", "label": "Pentru Proprietari", "href": "", "icon": "KeyRound", "active": True, "visibility": "all", "children": [
         {"id": "cum_functioneaza", "label": "Cum funcționează", "href": "/#journey", "icon": "PlayCircle", "active": True, "visibility": "all"},
         {"id": "beneficii", "label": "Beneficii", "href": "/de-ce-noi", "icon": "Sparkles", "active": True, "visibility": "all"},
-        {"id": "tarife", "label": "Tarife", "href": "/preturi", "icon": "CircleDollarSign", "active": True, "visibility": "all"},
+        {"id": "abonamente", "label": "Prețuri abonament", "href": "/pricing", "icon": "CircleDollarSign", "active": True, "visibility": "all"},
+        {"id": "scorul_casei", "label": "Scorul Casei (gratuit)", "href": "/scorul-casei", "icon": "ShieldCheck", "active": True, "visibility": "all"},
+        {"id": "tarife", "label": "Prețuri lucrări", "href": "/preturi", "icon": "CircleDollarSign", "active": True, "visibility": "all"},
         {"id": "faq", "label": "Întrebări frecvente", "href": "/#faq", "icon": "HelpCircle", "active": True, "visibility": "all"},
     ]},
     {"id": "companie", "label": "Companie", "href": "", "icon": "Building2", "active": True, "visibility": "all", "children": [
@@ -157,15 +159,35 @@ async def _get_menu_doc() -> dict:
             items = _upgrade_items_v2(items)
         if ver < 3:
             items = _activate_service_v3(items, "specialisti")
+        items = _add_pricing_links_v4(items)
         doc["items"] = items
-        doc["version"] = MENU_VERSION
-        await db.site_menu.update_one(
-            {"key": "main"},
-            {"$set": {"items": doc["items"], "version": MENU_VERSION,
-                      "updated_at": datetime.now(timezone.utc).isoformat(),
-                      "updated_by": "migration:site_menu_v3"}})
-        logger.info("[site-menu] migrat la v%s (marketplace specialiști activ)", MENU_VERSION)
+        if ver < 3:
+            doc["version"] = MENU_VERSION
+            await db.site_menu.update_one(
+                {"key": "main"},
+                {"$set": {"items": doc["items"], "version": MENU_VERSION,
+                          "updated_at": datetime.now(timezone.utc).isoformat(),
+                          "updated_by": "migration:site_menu_v4"}})
+            logger.info("[site-menu] migrat la v%s", MENU_VERSION)
+        # v3 -> v4 nu se salvează automat: linkurile de prețuri se adaugă doar în răspuns,
+        # până când un admin salvează meniul (PUT setează version=4 și respectă eventualele ștergeri).
     return doc
+
+
+def _add_pricing_links_v4(items: list) -> list:
+    """v3→v4: «Prețuri abonament» (/pricing) și «Scorul Casei» în grupul «Pentru Proprietari», dacă lipsesc."""
+    defaults = {c["id"]: c for g in DEFAULT_MENU if g["id"] == "proprietari" for c in g["children"]}
+    for group in items:
+        if group.get("id") != "proprietari":
+            continue
+        children = list(group.get("children") or [])
+        ids = {c.get("id") for c in children}
+        new = [dict(defaults[i]) for i in ("abonamente", "scorul_casei") if i not in ids]
+        for c in children:
+            if c.get("id") == "tarife" and c.get("label") == "Tarife" and c.get("href") == "/preturi":
+                c["label"] = "Prețuri lucrări"
+        group["children"] = new + children
+    return items
 
 
 def _activate_service_v3(items: list, service_id: str) -> list:
@@ -362,7 +384,8 @@ async def admin_put_menu(items: list = Body(..., embed=True), admin=Depends(requ
         raise HTTPException(400, "Meniul nu poate fi gol.")
     await db.site_menu.update_one(
         {"key": "main"},
-        {"$set": {"items": clean, "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": admin.get("email")}},
+        {"$set": {"items": clean, "version": MENU_VERSION,
+                  "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": admin.get("email")}},
         upsert=True,
     )
     return {"ok": True, "items": clean}
@@ -372,7 +395,8 @@ async def admin_put_menu(items: list = Body(..., embed=True), admin=Depends(requ
 async def admin_reset_menu(admin=Depends(require_role("admin"))):
     await db.site_menu.update_one(
         {"key": "main"},
-        {"$set": {"items": DEFAULT_MENU, "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": admin.get("email")}},
+        {"$set": {"items": DEFAULT_MENU, "version": MENU_VERSION,
+                  "updated_at": datetime.now(timezone.utc).isoformat(), "updated_by": admin.get("email")}},
         upsert=True,
     )
     return {"ok": True, "items": DEFAULT_MENU}
