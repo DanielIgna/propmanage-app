@@ -1,6 +1,6 @@
 ---
 name: propmanage
-description: Core rules, architecture map and resource IDs for the PropManage project (Next.js on Cloudflare Workers, FastAPI on Railway, Supabase). Load for any PropManage code task; load propmanage-ssr / propmanage-db / propmanage-deploy only when that area is touched.
+description: Core rules, architecture map and resource IDs for the PropManage project (Next.js and FastAPI on Vercel, Supabase). Load for any PropManage code task; load propmanage-ssr / propmanage-db / propmanage-deploy only when that area is touched.
 ---
 
 # PropManage — bază
@@ -22,12 +22,11 @@ description: Core rules, architecture map and resource IDs for the PropManage pr
 | Backend FastAPI, rute `backend/routes/`, auth `deps.py`/`supabase_auth.py` | `backend/` | — |
 | Date: Supabase Postgres (schema `app`, JSONB) prin `backend/pgmongo.py`; fișiere Supabase Storage | `backend/db.py`, `storage_client.py` | `propmanage-db` |
 | AI `llm_chat.py` (Anthropic/Gemini), plăți `stripe_checkout.py` | `backend/` | — |
-| Deploy Railway + Cloudflare | `backend/Dockerfile`, `frontend/wrangler.jsonc` | `propmanage-deploy` |
+| Deploy Vercel (2 proiecte) | `backend/vercel.json`, `frontend/vercel.json`, `docs/migrare-vercel/` | `propmanage-deploy` |
 | Knowledge Center: fișiere `memory/`, `docs/` | `routes/knowledge_center.py` | — |
 
 ## ID-uri și resurse
 - GitHub `DanielIgna/propmanage-app`: `main` = sursa de deploy, branch de lucru `3D`.
 - Supabase `nvkcxcquksdtodgikznc` (eu-west-1): schema `app`, bucket `propmanage-files`.
-- Railway: proiect `dcd46bb6-3cb7-4269-af0a-439fcbbf138f`, serviciu `9b2b3bff-4e08-4c10-bd58-b6d265e75a1c`, env `c0303ffe-040b-4684-93fe-8f7db568e4e3`, URL `https://backend-production-e5b7d.up.railway.app`.
-- Cloudflare: worker `propmanage-app` → `https://propmanage-app.danieligna1.workers.dev`.
+- Vercel: proiecte `propmanage-web` (Root `frontend`) si `propmanage-api` (Root `backend`). TODO: ID-uri proiect/team si URL-uri dupa creare.
 - Local: backend `cd backend && ./venv/bin/python -m uvicorn server:app --port 8001`; frontend `cd frontend && yarn dev` (3000). Conturi demo: `backend/seed.py` (doar local). Mongo local oprit.

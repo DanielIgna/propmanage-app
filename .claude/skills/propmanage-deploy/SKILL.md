@@ -1,21 +1,27 @@
 ---
 name: propmanage-deploy
-description: Deploy and verify PropManage — Cloudflare Workers frontend (OpenNext) and Railway backend. Invoke as /propmanage-deploy (asks before deploying). Use for build failures, env vars, Railway/Cloudflare config.
+description: Deploy and verify PropManage - Vercel (frontend propmanage-web + backend propmanage-api) with Supabase. Invoke as /propmanage-deploy (asks before deploying). Use for build failures, env vars, cron, Vercel config.
 ---
 
-# Deploy PropManage (întreabă înainte de deploy)
+# Deploy PropManage (intreaba inainte de deploy)
 
-## Frontend (Cloudflare Worker `propmanage-app`)
-```bash
-cd frontend && BACKEND_URL=https://backend-production-e5b7d.up.railway.app npx opennextjs-cloudflare build 2>&1 | tail -3
-npx opennextjs-cloudflare preview --port 8788   # verifică / /login /api/health (200, fără wrangler:error)
-BACKEND_URL=https://backend-production-e5b7d.up.railway.app yarn deploy 2>&1 | grep -E "Deployed|ERROR|Version ID"
-```
-- Next fixat la 16.3.x (OpenNext nu suportă încă 16.4: eroare `preview-props.json`). `wrangler login` dacă nu e autentificat.
-- Fără `_redirects` în `public/` (SPA fallback e făcut de worker).
+Detalii complete: `docs/migrare-vercel/04-vercel.md`.
 
-## Backend (Railway)
-- Deploy automat la push pe `main`, doar dacă se schimbă `backend/`, `memory/`, `docs/` sau `.dockerignore`. Build: `backend/Dockerfile` din rădăcina repo-ului.
-- Verificare: `list-deployments` (o singură dată, la final) și `curl -s -o /dev/null -w "%{http_code}" https://backend-production-e5b7d.up.railway.app/api/health`.
-- Variabile secrete le pune utilizatorul în Railway (Variables → Raw Editor); tu doar pe cele nesecrete. `CORS_ORIGINS` trebuie să conțină URL-ul worker-ului.
-- Pe Railway nu seta `RESEND_API_KEY`/Stripe live fără acordul utilizatorului (joburile programate rulează pe date reale).
+## Frontend (Vercel `propmanage-web`, Root Directory `frontend`)
+- Install `yarn install --frozen-lockfile`, Build `yarn build`. Next fixat 16.3.x.
+- Env: `BACKEND_URL` (URL-ul `propmanage-api`), folosit de rewrites `/api/*`. Fara `_redirects` in `public/`.
+- Verificare locala: `cd frontend && BACKEND_URL=http://localhost:8001 yarn build`.
+
+## Backend (Vercel `propmanage-api`, Root Directory `backend`)
+- Functie Python FastAPI (`server.py` / `app`), `vercel.json` in `backend/`, maxDuration 60 s, doar `/tmp` scriibil.
+- Fara scheduler APScheduler: joburile ruleaza prin Vercel Cron `GET /api/internal/cron/tick` (Bearer `CRON_SECRET`, doar production, `*/10` cere Pro; Deployment Protection nu trebuie sa blocheze cron-ul).
+- Startup greu doar la cerere: `POST /api/admin/bootstrap` (admin) sau `RUN_STARTUP_TASKS=true`.
+- DB: `SUPABASE_DB_URL` pe pooler Supabase mod tranzactie (port 6543); pool 2 pe Vercel.
+- Backup-uri: bucket privat Supabase `propmanage-backups` (se creeaza manual).
+- Variabilele secrete le pune utilizatorul in Vercel (Settings -> Environment Variables); tu doar pe cele nesecrete. `CORS_ORIGINS` contine URL-ul frontend-ului.
+- Nu seta `RESEND_API_KEY`/Stripe live fara acordul utilizatorului (cron-ul ruleaza pe date reale).
+- Nu seta `HH_UPLOAD_DIR`/`DT_UPLOAD_DIR`/`BACKUP_DIR` pe Vercel.
+
+## Reguli
+- TODO: ID proiecte Vercel (`propmanage-web`, `propmanage-api`), URL-uri, team.
+- Fara deploy/push/merge fara acordul utilizatorului.
