@@ -383,6 +383,28 @@ async def public_status_history(days: int = 30):
 
 # ============= ADMIN DEMO LEADS =============
 
+@router.post("/public/payments-waitlist")
+async def payments_waitlist(payload: dict = Body(...)):
+    """Listă de așteptare pentru plăți: email + consimțământ explicit; un singur rând per adresă."""
+    email = (payload.get("email") or "").strip().lower()
+    if not EMAIL_RX.match(email) or len(email) > 254:
+        raise HTTPException(400, "Introdu o adresă de email validă.")
+    if payload.get("consent") is not True:
+        raise HTTPException(400, "Bifează acordul pentru a fi anunțat când plățile sunt disponibile.")
+    now = datetime.now(timezone.utc).isoformat()
+    if await db.payments_waitlist.find_one({"email": email}):
+        return {"ok": True, "deduped": True}
+    await db.payments_waitlist.insert_one({
+        "email": email,
+        "consent": True,
+        "consent_text": "Sunt de acord să fiu anunțat când plățile sunt disponibile",
+        "consent_at": now,
+        "source": (str(payload.get("source") or "app"))[:40],
+        "created_at": now,
+    })
+    return {"ok": True}
+
+
 from deps import require_role  # local import to avoid circular  # noqa: E402
 
 admin_router = APIRouter(prefix="/api/admin/demo-leads", tags=["admin-demo-leads"])

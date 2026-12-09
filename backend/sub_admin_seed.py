@@ -11,6 +11,7 @@ Super admin (admin@propmanage.io) can reset/change passwords via /api/admin/demo
 using master code 0108.
 """
 import logging
+import os
 from datetime import datetime, timezone
 
 import bcrypt
@@ -86,6 +87,9 @@ def list_demo_emails() -> list[str]:
 
 async def seed_sub_admins() -> dict:
     created, updated, skipped = 0, 0, 0
+    if (os.environ.get("SEED_DEMO_DATA") or "").strip().lower() != "true":
+        logger.info("[sub_admin_seed] oprit (SEED_DEMO_DATA != true): nu se creează conturi demo")
+        return {"created": 0, "updated": 0, "skipped": len(SUB_ADMINS), "disabled": True}
     for spec in SUB_ADMINS:
         try:
             existing = await db.users.find_one({"email": spec["email"]})

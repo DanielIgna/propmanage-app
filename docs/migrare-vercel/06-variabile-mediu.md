@@ -102,3 +102,20 @@ Surse: din `os.environ`/`os.getenv` (backend) și `process.env` (frontend). Vari
 
 ## Valori recomandate la lansare (pe scurt)
 `COOKIE_DOMAIN=.propmanage.ro`, `COOKIE_SECURE=true`, `COOKIE_SAMESITE=lax`, `RADACINI_ENABLED=true`, `RADACINI_ALLOWED_EMAILS=danieligna1@gmail.com`, `RADACINI_MARK_DEMO=false`, `SEED_DEMO_DATA` nesetat, `PG_SCHEMA=app`.
+
+## Lot P0 (siguranță) — variabile și comportament nou
+| Variabilă | Unde | Efect |
+|---|---|---|
+| `JWT_SECRET` | api | **obligatoriu**; lipsa = eroare clară la pornire (fără valoare implicită) |
+| `STRIPE_API_KEY` | api | cheie reală (`sk_test_…`/`sk_live_…`, nu placeholder). Fără ea, wallet/escrow/checkout răspund 503 „Plățile nu sunt disponibile momentan” (fail-closed); UI arată „în curând” + listă de așteptare |
+| `ALLOW_DEMO_STRIPE` | doar local/test | `true` activează plățile simulate (demo). **Nu se setează pe Vercel** |
+| `AUTH_RATE_LIMIT_PER_MIN` | api | limită in-memory pe IP pentru `/api/auth/*` (implicit 10; best-effort per instanță pe Vercel). În teste se ridică |
+| `TRUST_PROXY_HEADERS` | api | IP-ul clientului din `X-Forwarded-For` (pe Vercel se detectează automat) |
+| `COOKIE_SAMESITE` | api | implicit `lax` (era `none`); pentru cookie cross-site setează explicit |
+| `SEED_DEMO_DATA` | api | seed demo/sub-admini doar cu `true` |
+| `SEED_ADMIN_PASSWORD` | api | fără ea, contul admin nu se creează/atinge (nicio parolă fixă în cod) |
+| `SEED_RESET_PASSWORDS` | api | `true` resetează parolele conturilor seed (implicit doar în demo) |
+| `SENDER_EMAIL` | api | implicit `PropManage <noreply@propmanage.ro>`; fără `RESEND_API_KEY` emailul NU e raportat ca trimis |
+
+**CSRF:** mutațiile autentificate (non-admin) cu cookie cer `Origin` din lista permisă. Pe preview Vercel, hostul web (`*.vercel.app`) trebuie să fie în `CORS_ORIGINS` sau să se potrivească `CORS_ORIGIN_REGEX`, altfel primești 403.
+**Listă de așteptare plăți:** `POST /api/public/payments-waitlist` (colecția `payments_waitlist`: email, `consent_at`, fără duplicate).

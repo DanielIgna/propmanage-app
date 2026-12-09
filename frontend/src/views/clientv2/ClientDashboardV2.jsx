@@ -168,7 +168,9 @@ export default function ClientDashboardV2() {
     try {
       const { data } = await axios.post(`${API}/payments/checkout-session?request_id=${reqId}`);
       window.location.href = data.checkout_url;
-    } catch (e) { alert(formatApiError(e)); }
+    } catch (e) {
+      alert(e?.response?.status === 503 ? "Plățile online nu sunt disponibile încă. Te anunțăm când se activează (poți lăsa emailul în Mai mult → Plăți & portofel)." : formatApiError(e));
+    }
   };
 
   const confirmRequest = async (id, r) => {

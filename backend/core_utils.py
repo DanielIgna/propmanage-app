@@ -5,7 +5,9 @@ import jwt
 from datetime import datetime, timezone, timedelta
 from fastapi import Response
 
-JWT_SECRET = os.environ['JWT_SECRET']
+JWT_SECRET = os.environ.get("JWT_SECRET", "")
+if not JWT_SECRET:
+    raise RuntimeError("JWT_SECRET lipsește. Setează variabila de mediu JWT_SECRET (șir lung, aleatoriu, secret) înainte de pornire.")
 JWT_ALGORITHM = "HS256"
 
 
@@ -101,12 +103,12 @@ def set_auth_cookies(response: Response, access: str, refresh: str):
     and backend (e.g. *.up.railway.app) are on DIFFERENT domains,
     because Chrome blocks AJAX cookies cross-site with SameSite=lax.
 
-    Controlled via env: COOKIE_SAMESITE (defaults to 'none' for production safety)
+    Controlled via env: COOKIE_SAMESITE (implicit 'lax'; 'none' doar explicit, pentru front pe alt domeniu)
     and COOKIE_SECURE ('true' / 'false', defaults to 'true').
     """
-    samesite = (os.environ.get("COOKIE_SAMESITE") or "none").lower()
+    samesite = (os.environ.get("COOKIE_SAMESITE") or "lax").lower()
     if samesite not in ("lax", "strict", "none"):
-        samesite = "none"
+        samesite = "lax"
     secure_env = (os.environ.get("COOKIE_SECURE") or "true").lower()
     secure = secure_env != "false" or samesite == "none"  # SameSite=None REQUIRES Secure
     response.set_cookie("access_token", access, httponly=True, secure=secure, samesite=samesite, max_age=86400, path="/", domain=cookie_domain())

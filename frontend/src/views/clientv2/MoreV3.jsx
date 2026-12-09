@@ -13,19 +13,25 @@ import { ReferralHub } from "../../components/ReferralHub";
 import { BetaFeedbackEntry } from "../../components/BetaFeedbackWidget";
 import { SettingsPanel } from "../SettingsPanel";
 import { PropBenefitsHub } from "../../components/PropBenefitsHub";
+import { PaymentsWaitlist } from "../../components/PaymentsWaitlist";
 import { HouseCopilot } from "../../components/copilot/HouseCopilot";
 
-const topupCheckout = (amt, setBusy) => {
+const topupCheckout = (amt, setBusy, setUnavailable) => {
   if (!amt || amt <= 0 || amt > 50000) return alert("Sumă invalidă (1-50.000 RON)");
   setBusy(true);
   axios.post(`${API}/wallet/topup-checkout-session`, { amount: amt, origin: window.location.origin })
     .then(({ data }) => { window.location.href = data.checkout_url; })
-    .catch((e) => { alert(formatApiError(e)); setBusy(false); });
+    .catch((e) => {
+      setBusy(false);
+      if (e?.response?.status === 503 && setUnavailable) return setUnavailable(true);
+      alert(formatApiError(e));
+    });
 };
 
 export const WalletSheet = ({ user, onClose }) => {
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   return (
     <Sheet title="Plăți & Portofel" onClose={onClose} testid="v2-wallet-sheet">
       <div className="rounded-3xl p-5 text-black" style={{ background: "linear-gradient(135deg, #a3e635 0%, #d4ff3a 100%)" }}>
@@ -33,17 +39,18 @@ export const WalletSheet = ({ user, onClose }) => {
         <div className="mt-1 text-3xl font-black" data-testid="v2-wallet-balance">{(user?.wallet_balance ?? 0).toFixed(2)} RON</div>
         {user?.tokens != null && <div className="mt-1 text-[11px] text-black/60">{user.tokens} tokeni</div>}
       </div>
+      {unavailable && <PaymentsWaitlist defaultEmail={user?.email} source="wallet" />}
       <h3 className="mt-5 text-[11px] font-black uppercase tracking-wider text-slate-400">Alimentează (Stripe)</h3>
       <div className="mt-2 grid grid-cols-4 gap-2">
         {[100, 250, 500, 1000].map(p => (
-          <button type="button" key={p} onClick={() => topupCheckout(p, setBusy)} disabled={busy} data-testid={`v2-topup-${p}`}
+          <button type="button" key={p} onClick={() => topupCheckout(p, setBusy, setUnavailable)} disabled={busy} data-testid={`v2-topup-${p}`}
             className="py-2.5 rounded-full border-2 border-slate-200 text-xs font-bold text-slate-700 disabled:opacity-50">+{p}</button>
         ))}
       </div>
       <div className="mt-2 flex gap-2">
         <AmountInput value={amount} onChange={setAmount} placeholder="Altă sumă (RON)"
           className="flex-1 px-4 py-3 rounded-full border-2 border-slate-200 text-sm outline-none focus:border-[#34C759]" data-testid="v2-topup-custom" />
-        <button type="button" onClick={() => topupCheckout(parseFloat(amount), setBusy)} disabled={busy || !amount} data-testid="v2-topup-custom-btn"
+        <button type="button" onClick={() => topupCheckout(parseFloat(amount), setBusy, setUnavailable)} disabled={busy || !amount} data-testid="v2-topup-custom-btn"
           className="px-5 rounded-full text-sm font-bold text-black disabled:opacity-50" style={{ background: "#d4ff3a" }}>
           {busy ? "…" : "Plătește"}
         </button>
@@ -74,7 +81,7 @@ const WalletCard = ({ user, act }) => {
     <Card tid="v3-more-wallet">
       <div className="flex items-center gap-3"><span className="w-11 h-11 rounded-2xl bg-slate-50 flex items-center justify-center shrink-0"><Wallet className="w-5 h-5 text-[#166534]" /></span><div className="flex-1"><H2>Plăți & portofel</H2><p className="text-xs text-slate-500 mt-0.5">Plățile către specialiști sunt protejate (escrow): banii se eliberează doar după ce confirmi lucrarea.</p></div></div>
       <div className="mt-4 flex items-end gap-2"><span className="xos-num text-4xl leading-none text-slate-900" data-testid="v3-wallet-balance">{(user?.wallet_balance ?? 0).toLocaleString("ro-RO")}</span><span className="text-sm font-bold text-slate-400 mb-1">RON disponibili</span>{user?.tokens != null && <Chip tone="slate" className="ml-auto mb-1">{user.tokens} tokeni</Chip>}</div>
-      <div className="mt-3 grid grid-cols-4 gap-2">{[100, 250, 500, 1000].map(p => <Secondary key={p} className="!min-h-[40px] text-xs" disabled={busy} onClick={() => topupCheckout(p, setBusy)} tid={`v2-topup-${p}`}>+{p}</Secondary>)}</div>
+      <div className="mt-3 grid grid-cols-4 gap-2">{[100, 250, 500, 1000].map(p => <Secondary key={p} className="!min-h-[40px] text-xs" disabled={busy} onClick={() => topupCheckout(p, setBusy, setUnavailable)} tid={`v2-topup-${p}`}>+{p}</Secondary>)}</div>
       <Secondary className="mt-2" full onClick={() => act("wallet")} tid="v2-hub-wallet">Altă sumă / detalii portofel <ChevronRight className="w-4 h-4" /></Secondary>
     </Card>
   );

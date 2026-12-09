@@ -289,7 +289,8 @@ def _record_failed_login(ip: str):
 
 @router.post("/auth/login")
 async def login(data: LoginIn, request: Request, response: Response):
-    ip = request.client.host if request.client else "unknown"
+    from rate_limit import client_ip
+    ip = client_ip(request)
     _check_login_rate_limit(ip)
     email = data.email.lower()
     user = await db.users.find_one({"email": email})
@@ -469,13 +470,15 @@ async def password_forgot(data: PasswordForgotIn):
         )
         front_url = os.environ.get("FRONTEND_URL", "https://propmanage.ro")
         reset_url = f"{front_url}/reset-password?token={token}"
-        name = user.get("name") or "utilizator"
+        import html as _html
+        name = _html.escape(user.get("name") or "utilizator")
+        email_safe = _html.escape(email)
         html = (
             f"<div style='font-family: Inter, sans-serif; max-width:560px; margin:0 auto; "
             f"background:#0a0a0b; color:#fafaf9; padding:24px; border-radius:12px;'>"
             f"<h2 style='font-family: Georgia, serif; color:#d4ff3a;'>Resetează parola PropManage</h2>"
             f"<p>Salut {name},</p>"
-            f"<p>Ai cerut resetarea parolei pentru contul <strong>{email}</strong>.</p>"
+            f"<p>Ai cerut resetarea parolei pentru contul <strong>{email_safe}</strong>.</p>"
             f"<p style='margin:24px 0;text-align:center;'>"
             f"<a href='{reset_url}' style='display:inline-block;background:#d4ff3a;color:#0a0a0b;"
             f"padding:14px 28px;text-decoration:none;border-radius:8px;font-weight:bold;'>"
@@ -488,7 +491,9 @@ async def password_forgot(data: PasswordForgotIn):
             f"</div>"
         )
         try:
-            await send_email(email, "Resetează parola PropManage", html)
+            _r = await send_email(email, "Resetează parola PropManage", html)
+            if not (_r or {}).get("ok"):
+                logger.error(f"Reset email NU a fost trimis ({(_r or {}).get('error')}) pentru {email}")
         except Exception as e:
             logger.warning(f"Failed to send reset email to {email}: {e}")
     # Always return success to prevent email enumeration

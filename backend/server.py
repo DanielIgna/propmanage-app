@@ -123,7 +123,16 @@ def _csrf_origin_ok(origin: str, host: str) -> bool:
         return True  # same-origin
     if h in _CSRF_ALLOWED_HOSTS:
         return True
+    try:
+        if _re.fullmatch(_origin_regex, origin.rstrip("/")):
+            return True  # același regex ca la CORS (CORS_ORIGIN_REGEX)
+    except Exception:  # noqa: BLE001
+        pass
     return any(h == s or h.endswith("." + s) for s in _CSRF_ALLOWED_SUFFIXES)
+
+
+# Fără cookie de sesiune sau apelate server-la-server / de terți: nu intră sub garda de Origin.
+_CSRF_EXEMPT_PREFIXES = ("/api/webhook", "/api/cron", "/api/internal", "/api/track", "/api/auth/callback")
 
 
 @app.middleware("http")
@@ -145,6 +154,16 @@ async def _csrf_origin_guard(request, call_next):
                 logging.getLogger("propmanage.csrf").warning(
                     "[csrf] blocked origin=%r origin_ok=%s header_ok=%s method=%s path=%s",
                     origin, origin_ok, header_ok, request.method, request.url.path)
+                return _JSONResponse({"detail": "Cross-site request blocked (CSRF guard)"}, status_code=403)
+    # Mutații non-admin: dacă sosesc cu cookie de sesiune și cu Origin, Origin trebuie să fie permis
+    # (header-ul X-PM-Client nu e cerut aici: unele apeluri fetch/sendBeacon nu îl pot seta).
+    elif (request.method in ("POST", "PUT", "PATCH", "DELETE") and request.url.path.startswith("/api/")
+          and not request.url.path.startswith(_CSRF_EXEMPT_PREFIXES)):
+        origin = request.headers.get("origin")
+        if origin and ("access_token" in request.cookies or "refresh_token" in request.cookies):
+            if not _csrf_origin_ok(origin, request.headers.get("host", "")):
+                logging.getLogger("propmanage.csrf").warning(
+                    "[csrf] blocked origin=%r method=%s path=%s", origin, request.method, request.url.path)
                 return _JSONResponse({"detail": "Cross-site request blocked (CSRF guard)"}, status_code=403)
     return await call_next(request)
 

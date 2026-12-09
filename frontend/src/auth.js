@@ -145,6 +145,9 @@ export const useAuth = () => {
 
 export function formatApiError(err) {
   const detail = err?.response?.data?.detail;
+  if (err?.response?.status === 503 && !(typeof detail === "string" && detail.includes("Plățile"))) {
+    return "Funcția este indisponibilă momentan. Revino în curând.";
+  }
   if (!detail) return err?.message || "Something went wrong";
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return detail.map(e => e.msg || JSON.stringify(e)).join(" ");

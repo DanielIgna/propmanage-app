@@ -19,13 +19,11 @@ router = APIRouter(prefix="/api", tags=["payments"])
 
 import stripe
 from stripe_checkout import StripeCheckout, CheckoutSessionRequest
-stripe.api_key = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
+stripe.api_key = os.environ.get("STRIPE_API_KEY", "")
 
 # ============= STRIPE ESCROW =============# ============= STRIPE ESCROW =============
 
-STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
-# Demo mode if key is the demo placeholder or doesn't look like a real Stripe key
-DEMO_STRIPE = (STRIPE_KEY in ("sk_test_demo", "sk_test_emergent")) or (not STRIPE_KEY.startswith(("sk_test_", "sk_live_")))
+from stripe_mode import DEMO_STRIPE, PAYMENTS_AVAILABLE, STRIPE_KEY, require_payments  # fail-closed
 
 @router.post("/payments/checkout-session")
 async def create_checkout_session(request_id: str, request: Request, user: dict = Depends(require_role("client"))):
@@ -46,7 +44,8 @@ async def create_checkout_session(request_id: str, request: Request, user: dict 
     if not origin:
         raise HTTPException(400, "Missing origin header")
 
-    # DEMO mode: sk_test_demo placeholder - simulate success
+    require_payments()
+    # DEMO mode: doar cu ALLOW_DEMO_STRIPE=true si fara cheie reala
     if DEMO_STRIPE:
         fake_session_id = f"cs_demo_{uuid.uuid4().hex[:16]}"
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -131,6 +130,8 @@ async def payment_status(session_id: str, request: Request, user: dict = Depends
 
     # Demo short-circuit
     if payment.get("demo"):
+        if not DEMO_STRIPE:
+            raise HTTPException(503, "Plățile nu sunt disponibile momentan. Revino în curând.")
         return {
             "status": "complete",
             "payment_status": "paid",
@@ -209,6 +210,8 @@ async def payment_status(session_id: str, request: Request, user: dict = Depends
 @router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
     """Handle Stripe webhook events for payment confirmation"""
+    if not PAYMENTS_AVAILABLE:
+        raise HTTPException(503, "Plățile nu sunt disponibile momentan.")
     if DEMO_STRIPE:
         return {"received": True, "demo": True}
     body = await request.body()

@@ -23,7 +23,7 @@ async def seed():
         {"email": "specialist@propmanage.io", "password": "Spec123!", "name": "Mihai Ionescu", "role": "specialist", "specialty": "hvac", "phone": "+40 723 456 789"},
         {"email": "specialist2@propmanage.io", "password": "Spec123!", "name": "Elena Dumitru", "role": "specialist", "specialty": "plumbing", "phone": "+40 734 567 890"},
         {"email": "pending@propmanage.io", "password": "Spec123!", "name": "Vasile Constantinescu", "role": "specialist", "specialty": "electric", "phone": "+40 745 678 901", "_pending": True},
-        {"email": "admin@propmanage.io", "password": os.environ.get("SEED_ADMIN_PASSWORD", "Admin123!"), "name": "Administrator", "role": "admin", "phone": ""},
+        {"email": "admin@propmanage.io", "password": os.environ.get("SEED_ADMIN_PASSWORD") or "", "name": "Administrator", "role": "admin", "phone": ""},
         {"email": "operator@propmanage.io", "password": "Op123!", "name": "Lucian Stan", "role": "operator", "phone": ""},
     ]
 
@@ -32,13 +32,19 @@ async def seed():
     if not seed_demo:
         demo_users = [u for u in demo_users if u["email"] == "admin@propmanage.io"]
 
+    # Fără SEED_ADMIN_PASSWORD nu se creează și nu se atinge contul admin (nicio parolă fixă în cod).
+    if not os.environ.get("SEED_ADMIN_PASSWORD"):
+        demo_users = [u for u in demo_users if u["email"] != "admin@propmanage.io"]
+
     user_ids = {}
     for u in demo_users:
         existing = await db.users.find_one({"email": u["email"]})
         if existing:
             user_ids[u["email"]] = str(existing["_id"])
             update_fields = {}
-            if not verify_password(u["password"], existing["password_hash"]):
+            # Parola unui cont existent se resetează DOAR în modul demo (SEED_DEMO_DATA=true) sau explicit (SEED_RESET_PASSWORDS=true).
+            _may_reset = seed_demo or (os.environ.get("SEED_RESET_PASSWORDS") or "").strip().lower() == "true"
+            if _may_reset and not verify_password(u["password"], existing["password_hash"]):
                 update_fields["password_hash"] = hash_password(u["password"])
             if u["role"] == "specialist":
                 update_fields["coverage_zones"] = ["Bucuresti-Sector1", "Bucuresti-Sector2"]
@@ -225,8 +231,12 @@ async def seed():
                 "created_at": datetime.now(timezone.utc).isoformat(),
             })
 
+    if not seed_demo:
+        logger.info("Seed complete (fără date demo; fișierul de credențiale de test nu se scrie).")
+        return
+
     # Write test credentials (parola admin REALĂ din env — sursa driftului recurent)
-    admin_pw = os.environ.get("SEED_ADMIN_PASSWORD", "Admin123!")
+    admin_pw = os.environ.get("SEED_ADMIN_PASSWORD") or "(setată din SEED_ADMIN_PASSWORD)"
     repo_root = Path(__file__).resolve().parents[1]
     creds_path = repo_root / "memory" / "test_credentials.md"
     creds_path.parent.mkdir(parents=True, exist_ok=True)

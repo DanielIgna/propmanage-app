@@ -33,8 +33,7 @@ async def topup_wallet(amount: float, user: dict = Depends(get_current_user)):
 # ============= STRIPE CHECKOUT pentru wallet topup =============
 import uuid as _uuid
 
-STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
-DEMO_STRIPE = (STRIPE_KEY in ("sk_test_demo", "sk_test_emergent")) or (not STRIPE_KEY.startswith(("sk_test_", "sk_live_")))
+from stripe_mode import DEMO_STRIPE, STRIPE_KEY, require_payments  # fail-closed: demo doar cu ALLOW_DEMO_STRIPE=true
 
 
 class TopupCheckoutIn(BaseModel):
@@ -50,6 +49,7 @@ async def topup_checkout_session(data: TopupCheckoutIn, request: Request, user: 
     if not origin:
         raise HTTPException(400, "Missing origin")
 
+    require_payments()
     if DEMO_STRIPE:
         fake_session_id = f"cs_topup_demo_{_uuid.uuid4().hex[:16]}"
         now_iso = datetime.now(timezone.utc).isoformat()
@@ -118,6 +118,8 @@ async def topup_status(session_id: str, request: Request, user: dict = Depends(g
     now_iso = datetime.now(timezone.utc).isoformat()
 
     if payment.get("demo"):
+        if not DEMO_STRIPE:  # înregistrare demo veche: nu se mai creditează fără mod demo explicit
+            raise HTTPException(503, "Plățile nu sunt disponibile momentan. Revino în curând.")
         # Auto-credit wallet for demo
         await db.users.update_one({"_id": ObjectId(user["id"])}, {"$inc": {"wallet_balance": payment["amount"]}})
         await db.payment_transactions.update_one(

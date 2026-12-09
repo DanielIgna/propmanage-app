@@ -14,7 +14,7 @@ logger = logging.getLogger("propmanage.email")
 # Auto-detect available provider
 RESEND_KEY = os.environ.get("RESEND_API_KEY", "").strip()
 SENDGRID_KEY = os.environ.get("SENDGRID_API_KEY", "").strip()
-SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "PropManage <onboarding@resend.dev>")
+SENDER_EMAIL = os.environ.get("SENDER_EMAIL", "PropManage <noreply@propmanage.ro>")
 ADMIN_EMAILS_RAW = os.environ.get("ADMIN_NOTIFICATION_EMAILS", "")
 ADMIN_EMAILS = [e.strip() for e in ADMIN_EMAILS_RAW.split(",") if e.strip()]
 APP_URL = os.environ.get("APP_PUBLIC_URL", "https://propmanage.ro")
@@ -167,8 +167,8 @@ async def send_email(to: str | List[str], subject: str, html: str, plain: Option
     # console fallback - print to logs for dev visibility
     att_info = f" | Attachments: {len(attachments)} ({', '.join(a.get('filename', '?') for a in attachments)})" if attachments else ""
     logger.info(f"[EMAIL/CONSOLE] To: {recipients} | Subject: {subject}{att_info}")
-    logger.info(f"[EMAIL/CONSOLE] HTML preview (first 200 chars): {html[:200]}")
-    return {"ok": True, "provider": "console", "demo": True}
+    logger.warning("[EMAIL/CONSOLE] Niciun provider configurat (RESEND_API_KEY/SENDGRID_API_KEY): emailul NU a fost trimis.")
+    return {"ok": False, "provider": "console", "demo": True, "error": "email_provider_not_configured"}
 
 
 # ===================== Template functions =====================
