@@ -1390,6 +1390,15 @@ const Footer = () => {
             <Link to="/pentru-designeri" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-join-designers">Pentru designeri</Link>
           </div>
         </div>
+        <div className="border-t border-white/5 pt-6 pb-2" data-testid="footer-local-cluj">
+          <div className="text-[11px] text-stone-500 uppercase tracking-wider mb-3">Servicii pentru casă în zona Cluj</div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-stone-400">
+            <Link to="/servicii-pentru-casa/cluj-napoca" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-local-cluj-napoca">Cluj-Napoca</Link>
+            <Link to="/servicii-pentru-casa/floresti" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-local-floresti">Florești</Link>
+            <Link to="/servicii-pentru-casa/apahida" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-local-apahida">Apahida</Link>
+            <Link to="/servicii-pentru-casa/baciu" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-local-baciu">Baciu</Link>
+          </div>
+        </div>
         <div className="border-t border-white/5 pt-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="text-[11px] text-stone-500 uppercase tracking-wider">Urmărește-ne</div>
           <div className="flex flex-wrap gap-2" data-testid="footer-socials">

@@ -48,6 +48,8 @@ import { AIConciergeBubble } from "./components/AIConciergeBubble";
 import { BookDemoModal } from "./views/BookDemoModal";
 import { LandingDemo3D } from "./components/LandingDemo3D";
 import { BuildingDiscovery } from "./components/BuildingDiscovery";
+const LocalHubPage = lazy(() => import("./views/LocalHubPage"));
+const SpecialistLocalPage = lazy(() => import("./views/SpecialistLocalPage"));
 const PublicDemoPage = lazy(() => import("./views/PublicDemoPage").then(m => ({ default: m.PublicDemoPage })));
 const AdminAuthHealthPage = lazy(() => import("./views/admin/AdminAuthHealthPage").then(m => ({ default: m.AdminAuthHealthPage })));
 const SchedulerJobsPage = lazy(() => import("./views/admin/SchedulerJobsPage").then(m => ({ default: m.SchedulerJobsPage })));
@@ -243,6 +245,8 @@ function App() {
               <Route path="/franciza" element={<FranchiseDashboard />} />
               <Route path="/devino-francizat" element={<FranchiseApplyPage />} />
               <Route path="/devino-specialist" element={<SpecialistApplyPage />} />
+              <Route path="/devino-specialist/:trade/:localitate" element={<SpecialistLocalPage />} />
+              <Route path="/servicii-pentru-casa/:localitate" element={<LocalHubPage />} />
               <Route path="/pentru-proprietari" element={<AcquisitionPage />} />
               <Route path="/cartea-casei" element={<AcquisitionPage />} />
               <Route path="/pentru-specialisti" element={<AcquisitionPage />} />

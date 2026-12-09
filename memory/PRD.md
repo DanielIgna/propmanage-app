@@ -1,3 +1,81 @@
+## 📊 SPECIALIST LOCAL — Dovezi sociale reale + Tracking conversie (18 sept 2026)
+
+**Cerere Fondator** (2 enhancement-uri peste paginile de recrutare `/devino-specialist/[categorie]/[localitate]`): (1) dovezi sociale REALE (câți specialiști verificați + câte lucrări în zonă); (2) tracking `spec_local_cta` → funnel de înregistrare (ce localitate/meserie aduce conturi). Fără date inventate, fără atingerea regulii marketplace.
+
+**1 · Dovezi sociale reale** (`public.py`):
+- NOU `GET /api/public/specialist-local-stats?trade=&loc=` → numără REAL din `db.users` (specialiști verificați în zona Cluj: `county~Cluj` sau `coverage_zones` în zonele Cluj-Napoca) + `db.requests` (lucrări finalizate în județul Cluj). Comunele (Florești/Apahida/Baciu) mapează la zona metro Cluj. Mapare meserie→categorii (`_SL_TRADE_CATS`) pentru users (painting/electric/plumbing/faianta/carpentry/hvac) + requests (zugravit/electric/…). Preview real: zone_verified=5, zone_jobs=5; electrician trade_verified=2/trade_jobs=2.
+- `SpecialistLocalPage.jsx`: chip-uri sub hero — dacă trade_verified>0 „{n} {plural} verificați activează în zona Cluj" (plurale corecte în `plural` per meserie); altfel „{zone_verified} specialiști verificați…" ; altfel onest „Fii printre primii specialiști verificați din {oraș}". Al doilea chip pentru lucrări finalizate. Stare goală onestă (fără fabricare).
+
+**2 · Tracking conversie** (funnel de recrutare):
+- `SpecialistLocalPage`: la click pe oricare din cele 3 CTA-uri → `trackCta(trade, loc)` = gtag `spec_local_cta` + `localStorage.pm_spec_attr` + `POST /api/public/specialist-local-track {stage:'cta'}`.
+- `Auth.jsx`: la înregistrare reușită cu rol specialist, citește `pm_spec_attr` și trimite `POST … {stage:'signup'}` (apoi curăță localStorage). Auth NEATINSĂ (doar POST fire-and-forget adăugat după `register`).
+- NOU `POST /api/public/specialist-local-track` (validează trade/loc/stage, scrie în `db.specialist_local_conversions`).
+- NOU `GET /api/admin/seo/specialist-local` (admin) → agregare per meserie×localitate: CTA vs înregistrări + % conversie + totaluri. `AdminSEO.jsx`: sub-tab NOU „Specialiști local" cu 3 KPI + tabel sortat pe înregistrări.
+
+**Verificare (PASS)**: `yarn build` 0 erori; stats reale via curl (zugrav/cluj 0/5/0/5, electrician/floresti 2/5/2/5); track cta→200, invalid→400; admin funnel returnează rândurile agregate (cookie-auth admin); render chip-uri cu plurale corecte („2 electricieni verificați…"), CTA setează `pm_spec_attr` și redirecționează la /devino-specialist. Înregistrarea de test ștearsă din DB. **Neverificat E2E**: signup real de specialist cu atribuire (POST-ul e cablat, dar nu am creat cont real). **FĂRĂ deploy**.
+
+---
+
+
+## 🧰📈 SPECIALIST LOCAL SEO CLUJ (32 pagini) + FUNNEL /scorul-casei → cont gratuit (18 sept 2026)
+
+**Cerere Fondator (2 briefuri)**: (A) pagini locale de RECRUTARE specialiști pentru zona Cluj; (B) transformarea traficului organic în conturi gratuite prin /scorul-casei + CTA contextual în ghiduri. FĂRĂ deploy, FĂRĂ modificarea regulii marketplace (≥3 verificați), fără profiluri/recenzii/date false, fără modificarea scoring engine sau a autentificării.
+
+**A · Specialist Local SEO — 32 pagini `/devino-specialist/[categorie]/[localitate]`** (INDEX, intenție = specialistul care caută clienți, NU marketplace):
+- 8 categorii (zugrav, finisaje-interioare, electrician, instalator, constructor, montator-gresie-faianta, tamplar, hvac) × 4 localități (cluj-napoca, floresti, apahida, baciu).
+- NOU `frontend/src/data/specialistLocalSeo.js` (SL_TRADES cu lucrări distincte per meserie + SL_LOCALITIES cu context de cerere real per localitate; `getSpecialistLocal` compune title/H1/desc/intro/related/faq) + NOU `frontend/src/pages/SpecialistLocalPage.jsx` (renderer; slug necunoscut → `Navigate to="/devino-specialist"`).
+- Conținut per pagină: ce lucrări primești (per meserie), de ce e cerere în {localitate} (per localitate), cum funcționează PropManage, cum primești cereri, profil verificat + documentație, beneficii, FAQ. Title „Devino {meserie} în {oraș} | Găsește clienți prin PropManage"; H1 „{Meserie} în {oraș}? Găsește clienți prin PropManage".
+- CTA înscriere → /devino-specialist (flux existent). Internal linking: categoria națională `/pentru-specialisti/[trade]` → pillar `/pentru-specialisti` → `/devino-specialist` → hub local `/servicii-pentru-casa/{loc}` → meserii-surori aceeași localitate → aceeași meserie alte localități → `/marketplace` (hub mereu indexabil). NU se linkează pagini marketplace category×city gate-uite.
+- Rutare `App.js` `/devino-specialist/:trade/:localitate`; sitemap: 32 URL generate în `public.py _specialist_local_entries` (incluse în sitemap-static + flat); clasificare `admin_seo._classify` → type `local`, cluster `specialisti`. Regula marketplace NEATINSĂ.
+
+**B · Funnel organic → cont gratuit**:
+- `/scorul-casei` (HealthScorePage): H1 nou „Evaluează-ți casa gratuit" + mesaj Cartea Casei + CTA principal „Creează cont gratuit și începe evaluarea" → /register, deasupra foldului; calculatorul de 12 întrebări păstrat ca secundar („Sau testează rapid Scorul Casei"); notă discretă de clarificare (scor + Cartea Casei + Digital Twin = niveluri de informație/documentare/digitalizare, nu certificare tehnică); JSON-LD WebApplication+BreadcrumbList; title/desc optimizate (evaluare/verificare casă/apartament, Cluj). URL neschimbat. Scoring engine & auth NEATINSE.
+- Hub-uri locale (`LocalHubPage`): CTA band actualizat la „Vrei să vezi cum este documentată propria locuință? Creează gratuit contul PropManage."
+- Ghiduri: CTA contextual „Evaluează-ți casa gratuit" → /scorul-casei DOAR pe 12 ghiduri relevante (allow-list `SCORE_CTA_SLUGS` în `GhidPage.jsx`, nu mecanic — verificat absent pe ghidurile de design) + pe toate paginile clusterului „probleme casă" (`ProblemaPage.jsx`).
+
+**Verificare (PASS)**: `yarn build` 0 erori (doar warning-uri preexistente); 32 URL specialist-local în sitemap-static + flat; render + SEO (title/H1/canonical/robots=index/CTA) pe zugrav/cluj-napoca, finisaje-interioare/floresti (conținut distinct), slug necunoscut → redirect /devino-specialist; /scorul-casei H1+CTA→/register above fold, JSON-LD, notă clarificare; CTA contextual prezent pe ghid relevant, absent pe design. Funnel: CTA→/register cablat pe fluxul EXISTENT (signup→Client Beta neatins — nu am testat crearea reală de cont). **FĂRĂ deploy** (per cerință). Necesită redeploy Fondator pentru producție.
+
+---
+
+
+## 📍📈 LOCAL SEO EXPANSION CLUJ — 4 hub-uri locale generale PropManage (18 sept 2026)
+
+**Cerere Fondator**: creștere SEO organic local în zona Cluj (Cluj-Napoca + Florești, Apahida, Baciu). Reutilizare infra existentă, fără module noi, fără modificări la HartaBlocuri/GIS/Marketplace logic/House Health/Digital Twin, FĂRĂ deploy. Prioritate: indexare + trafic organic local + conversie în cont gratuit.
+
+**Livrat (preview, cluster NOU distinct de design-interior local)**:
+- URL: `/servicii-pentru-casa/:localitate` (aprobat varianta a de Fondator). 4 hub-uri: `/servicii-pentru-casa/cluj-napoca`, `/floresti`, `/apahida`, `/baciu`.
+- `frontend/src/data/localSeo.js` (SSOT conținut, `LOCAL_HUBS` + servicii + related) + `frontend/src/pages/LocalHubPage.jsx` (renderer data-driven, rezolvat pe `:localitate`; slug necunoscut → `Navigate to="/"`).
+- Conținut DIFERENȚIAT real per localitate (NU doorway): context locativ factual, tipuri de locuințe, nevoi uzuale, secțiune specialiști, FAQ unic. Cluj-Napoca = flagship (Mănăștur/Mărăști/Gheorgheni, piață scumpă); Florești = boom apartamente noi/finisare; Apahida = case individuale/est logistic; Baciu = case suburbane NV (Suceagu/Rădaia).
+- Servicii linkate (internal linking): evaluare gratuită → /register, Scorul Casei/House Health → /scorul-casei, Cartea Casei → /cartea-casei, Digital Twin → /digital-twin, Imobile Verificate → /imobile-verificate, Probleme casă → /probleme-casa, specialiști → /pentru-specialisti + /devino-specialist. Cross-link între cele 4 hub-uri.
+- CTA principal „Evaluează-ți casa gratuit" → /register. CTA secundar „Ești specialist? Găsește clienți în {localitate}" → /devino-specialist.
+- SEO per pagină: title unic, meta description unică, H1 unic, canonical self, JSON-LD WebPage+BreadcrumbList+FAQPage, index=true (conținut real).
+- Sitemap: adăugate în `backend/routes/public.py _STATIC_PAGES` (sitemap-static + flat) — 4 URL confirmate. Clasificare în `admin_seo._classify` → type `local`, cluster `local_cluj`.
+- Footer: secțiune nouă „Servicii pentru casă în zona Cluj" (`footer-local-cluj`) cu cele 4 linkuri (internal linking sitewide).
+- NEATINS: HartaBlocuri/GIS/Marketplace logic/House Health/Digital Twin/regula marketplace NOINDEX/robots.txt/canonical global.
+
+**Verificare (PASS)**: `yarn build` 0 erori (88s); render preview cluj-napoca + floresti (title/H1/canonical/robots=index/CTA corecte, conținut distinct); slug necunoscut → redirect homepage; robots.txt nu blochează `/servicii-pentru-casa/`; 4 URL în sitemap-static + flat. **FĂRĂ deploy** (per cerință). Necesită redeploy Fondator pentru producție.
+
+---
+
+
+## 🚀 CLIENT BETA V3 — UX aprobat mutat în LIVE `/client` · APROBAT PENTRU DEPLOY (18 septembrie 2026)
+
+**Cerere Fondator**: „ACCEPT UX — IMPLEMENTĂ ȘI PREGĂTEȘTE PENTRU DEPLOY" → apoi „APROBAT PENTRU DEPLOY. Publică versiunea nouă pe producție." Fără alte modificări UX/funcționale.
+
+**Livrat (preview, `frontend/src/pages/clientv2/`)**:
+- `HomeV2` → **HomeV3** · `JobsV2` → **JobsV3** · `PropertyHubV2` → **HouseV3 + HouseMapV3 + HouseSectionsV3** · **MoreV3** · strat nou `data3.js` + `ui3.jsx`. `ClientDashboardV2` rutează exclusiv către V3; fișierele V2 șterse.
+- Wiring la API-uri REALE: `/api/copilot/dashboard`, `/api/benefits/pulse` (cale corectată din `/api/client/pulse`), `/api/properties/{id}/dna-attributes`, cereri/lucrări, Cartea casei (DocumentVault+upload), Pașaport, RequestWizard, escrow, tracking funnel, evenimente `open-house-book`/`pm-open-mentor`, teme light/dark. **Backend/API/logică de business 100% neatinse.**
+- Principii: ierarhie vizuală, reducere încărcare cognitivă (Hick's Law), progressive disclosure („Explorează mai mult" colapsat).
+
+**Verificare**: smoke desktop 1920 + mobil 390 · light/dark · 4 tab-uri → PASS, 0 erori consolă; re-verificat cu `client@propmanage.io` (scor 52/100, 86 lucrări, 9 documente, House Health activ). `yarn build` → **0 erori** (2 warnings ESLint preexistente). `deployment_agent`: compilare ✅, env-only URLs ✅, CORS ✅, OAuth redirect ✅, supervisor ✅.
+
+**Notă deploy (convenție EO-026, neschimbată)**: preview păstrează `SEED_DEMO_DATA=true` în `backend/.env` (date demo + reset nocturn conturi demo). Producția trebuie să ruleze cu `SEED_DEMO_DATA` ≠ true (setat în env-ul de deploy, ca la deploy-urile anterioare) — `deployment_agent` îl semnalează ca reminder.
+
+**Status**: ✅ GATA · publicarea se face de Fondator din butonul **Deploy** al platformei (agentul nu poate publica direct).
+
+---
+
+
 ## 🐞 FIX NAVIGAȚIE — centrare meniu la derulare (18 septembrie 2026)
 
 **Problemă raportată**: pe pagini lungi, bara superioară se alinia spre stânga după derulare, în loc să rămână centrată.

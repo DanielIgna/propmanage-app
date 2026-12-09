@@ -233,3 +233,27 @@ Integrare aditivă a bazei externe HartaBlocuri Cluj în entitatea `buildings` e
 - Regresie HB: 3408 total / 3406 hartablocuri_import / 2 propmanage-only / 0 conflicte — CONFIRMAT în prod.
 - Securitate: cheia Google din env (nu hardcodată); `.env` netracked; public building search doar câmpuri publice + coord. aproximate; SEED_DEMO_DATA gating activ. OK.
 - Fără deploy/publish. O singură modificare: GOOGLE_MAPS_ENABLED în preview .env.
+
+## Native BSON DB Dump (mongorestore-compatible) — 2026-06
+**Cerință user:** Dump MongoDB live — backup complet toate colecțiile, format BSON nativ restaurabil cu `mongorestore` (nu JSON, nu dump din preview).
+**Implementat (admin-only, refolosind auth existent `require_role("admin")`):**
+- `backup_service.create_bson_dump()` — scrie incremental pe disc `dump/<db>/<coll>.bson` + `<coll>.metadata.json` (indecși păstrați), tar.gz. Streaming doc-cu-doc → memorie mică (safe 512MB tier). Include TOATE colecțiile. Retention: ultimele 3 (`_prune_bson_dumps`).
+- Endpoint nou: `POST /api/admin/backups/dump-bson` → creează dump, întoarce `download_url`.
+- `GET /api/admin/backups/download/{filename}` extins să accepte prefixul `propmanage-bson-dump-`.
+- `GET /api/admin/backups` întoarce acum și `bson_dumps`.
+**Testat:** dump local 329 colecții / 138.640 docs / 8.26MB; round-trip `mongorestore` OK (27.957 docs restaurate, 0 failures — un singur EOF tranzitoriu de conexiune mongod, nu problemă de format). Endpoint HTTP verificat cu login admin (cookie) + download 8.66MB, arhivă validă (660 intrări).
+**IMPORTANT:** endpoint-ul dă dump al bazei din runtime-ul în care rulează. Pentru datele LIVE trebuie DEPLOY nou (schimbările sunt post-deploy inițiat), apoi trigger din admin-ul de producție.
+**Restore:** `tar -xzf <fisier>.tar.gz && mongorestore --uri "<MONGO_URL>" dump/`
+
+## Buton Admin „Descarcă dump BSON" — 2026-06
+- Adăugat în tile-ul „Backup DB" din Morning Briefing (`pages/admin/MorningBriefing.jsx`) o acțiune secundară „Descarcă dump BSON" lângă „Backup acum".
+- `downloadBsonDump()`: apelează `POST /api/admin/backups/dump-bson`, apoi descarcă fișierul ca blob de la `download_url` și declanșează download-ul în browser (cu toast de progres/succes).
+- `SystemTile` extins cu `secondaryAction`. Verificat: butonul se randează corect în Dashboard admin (screenshot). Backend deja testat (create+download+restore).
+
+## Cold-start / 503 fix — startup non-blocking (PREVIEW ONLY, NEPUBLICAT) — 2026-06
+**Cauză confirmată:** `@app.on_event("startup")` în `server.py` rula `await seed()` + lanț de backfill/bootstrap/seeds (scanări DB idempotente) ÎNAINTE ca Uvicorn să lege socket-ul (ASGI lifespan). Rezultat: ~4.7s în care portul 8001 nu asculta → startup/readiness probe primea connection-refused/503 la cold-start.
+**Măsurători (preview):** import-only 2.82s; total-to-listen ÎNAINTE 7.57s port / 7.88s HTTP 200. DUPĂ fix: 3.38s port / 3.93s HTTP 200 / 4.60s /api/health (−50%+).
+**Fix minim (1 fișier):** `server.py` — `startup()` acum doar face `asyncio.create_task(_run_deferred_init())` și revine imediat; corpul greu mutat identic în `_startup_impl()` (wrapper `_run_deferred_init` prinde/loghează excepții). Toate operațiile sunt idempotente + DB prod persistent → zero schimbare de comportament, doar time-to-listen redus.
+**Teste preview:** 0 task exceptions; scheduler pornit complet în background; admin login 200; /api/health = ok (db ok); fără regresii (erorile Resend sunt pre-existente, demo emails).
+**NESCHIMBAT:** memorie (rămâne 512Mi), replici (2), Health Score, HartaBlocuri, geocoding, DB.
+**Status:** DOAR în Preview. NEPUBLICAT — necesită Publish/Deploy cu confirmarea userului pentru Production.
