@@ -1,8 +1,9 @@
 // Harta casei A→G — aceeași structură (SSOT lib/houseHealthAxis), prezentată în limbaj simplu.
 // compact = 7 segmente (Acasă) · full = listă cu progres per capitol (Casa mea → Rezumat).
 import React, { useState } from "react";
-import { ChevronRight, Check } from "lucide-react";
-import { HOUSE_HEALTH_AXIS, STATE_META, AXIS_NOT_ENERGY_CLASS, AXIS_DISCLAIMER, deriveChapterState, chapterForNextStep } from "../../lib/houseHealthAxis";
+import { Link } from "react-router-dom";
+import { ChevronRight, Check, HelpCircle, Scale } from "lucide-react";
+import { HOUSE_HEALTH_AXIS, STATE_META, AXIS_NOT_ENERGY_CLASS, AXIS_DISCLAIMER, AXIS_LAW_CHECKED_AT, deriveChapterState, chapterForNextStep } from "../../lib/houseHealthAxis";
 import { Card, Chip, Overline, Primary, Sheet, Bar, Ghost } from "./ui3";
 
 export const PLAIN = {
@@ -60,6 +61,38 @@ const ChapterSheet = ({ c, compl, onClose, onGo }) => {
         <p className="mt-1 text-sm font-bold text-slate-900">{c.nextHint}</p>
         <Primary className="mt-3" full onClick={() => onGo(CHAPTER_SECTION[c.code])} tid="v3-chapter-go">Mergi la capitol <ChevronRight className="w-4 h-4" /></Primary>
       </div>
+      {c.checks?.length > 0 && (
+        <div className="mt-4" data-testid="v3-chapter-checks">
+          <Overline>Verifică singur</Overline>
+          <ul className="mt-2 space-y-1.5">
+            {c.checks.map(q => (
+              <li key={q} className="flex gap-2 text-sm text-slate-700 leading-snug">
+                <HelpCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />{q}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {c.law && (
+        <div className="mt-4 rounded-2xl bg-slate-50 border border-slate-100 p-4" data-testid="v3-chapter-law">
+          <Overline className="flex items-center gap-1.5"><Scale className="w-3.5 h-3.5" /> Ce cere legea</Overline>
+          <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">{c.law}</p>
+          <p className="mt-2 text-[11px] text-slate-400">Informare generală, verificată la sursă pe {AXIS_LAW_CHECKED_AT.split("-").reverse().join(".")}. Nu e consultanță juridică.</p>
+        </div>
+      )}
+      {c.help?.length > 0 && (
+        <div className="mt-4" data-testid="v3-chapter-help">
+          <Overline>Cum te ajutăm</Overline>
+          <div className="mt-2 space-y-1.5">
+            {c.help.map(h => (
+              <Link key={h.label} to={h.to} onClick={onClose}
+                className="min-h-[44px] flex items-center gap-2 rounded-2xl border border-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50">
+                <span className="flex-1">{h.label}</span><ChevronRight className="w-4 h-4 text-slate-300 shrink-0" />
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       <p className="mt-3 text-[11px] text-slate-400 leading-relaxed">{c.evidence}</p>
     </Sheet>
   );
