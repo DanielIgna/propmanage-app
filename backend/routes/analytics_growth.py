@@ -50,15 +50,25 @@ def classify_source(referrer: str = "", utm_source: str = "", campaign_code: str
     if via_qr or u == "qr":
         return "qr"
     if u:
-        for s in ("whatsapp", "facebook", "google", "admin"):
+        if u in ("bot", "prospecting", "outreach"):
+            return "bot"
+        for s in ("whatsapp", "instagram", "facebook", "google", "admin"):
             if s in u:
                 return s
         return "other"
     if campaign_code:
+        if campaign_code.lower().startswith(("bot", "prospect", "outreach")):
+            return "bot"
+        return "other"
+    # OAuth/login return traffic from Google account pages is NOT organic search.
+    # (accounts.google.com is the login provider, not google.com/search.)
+    if "accounts.google.com" in r or "myaccount.google.com" in r:
         return "other"
     if "wa.me" in r or "whatsapp" in r:
         return "whatsapp"
-    if "facebook" in r or "fb.com" in r or "instagram" in r:
+    if "instagram" in r:
+        return "instagram"
+    if "facebook" in r or "fb.com" in r:
         return "facebook"
     if "google" in r or "gclid" in r:
         return "google"
@@ -89,6 +99,7 @@ class TrackEvent(BaseModel):
     conversion_action: str = ""    # sign_up | first_request | purchase | offer_accepted
     conversion_value: float = 0.0  # valoare RON (ex: sumă escrow pt purchase)
     conversion_currency: str = "RON"
+    conversion_role: str = ""      # owner|specialist|designer|client — audiența la signup (fără sistem nou)
     ab_key: str = ""               # A/B testing: cheia experimentului
     ab_variant: str = ""           # A | B
     ts: str = ""
@@ -183,6 +194,7 @@ async def ingest_events(batch: TrackBatch, request: Request):
                 "currency": (ev.conversion_currency or "RON")[:8],
                 "visitor_id": batch.visitor_id,
                 "user_id": (batch.user_id or "")[:40],
+                "role": (ev.conversion_role or batch.user_role or "")[:20],
                 "gclid": (attr or {}).get("gclid", "") or gclid,
                 "utm_source": (attr or {}).get("utm_source", "") or (ev.utm_source or ""),
                 "utm_campaign": (attr or {}).get("utm_campaign", "") or (ev.utm_campaign or ""),
@@ -1340,3 +1352,352 @@ async def compare_campaigns(
             continue
         results.append(await _campaign_stats_in_period(camp, d_from, d_to))
     return {"period": {"from": d_from, "to": d_to}, "granularity": granularity, "campaigns": results}
+
+
+# ═══════════════════════ SEO ORGANIC GROWTH (read-only) ═══════════════════════
+# Correlates REAL data only: GSC (reused) + analytics_sessions/events + conversions.
+# No mock data. No SEO page/sitemap/robots/canonical changes. Cached ~10 min.
+_SEO_ORG_CACHE: dict = {}
+_SEO_ORG_TTL = 600  # seconds
+_PERIOD_DAYS = {"7": 7, "28": 28, "90": 90}
+_CTA_INTENTS = {
+    "design_seo_cta_click", "lead_started", "lead_submitted", "offer_requested",
+    "request_started", "request_created", "spec_local_cta", "whatsapp_opened",
+    "client_property_selected", "specialist_action_taken",
+}
+# App/auth/system entry paths that are NOT SEO landing pages. Organic sessions that
+# ENTER on these are login/OAuth/app traffic, not search acquisition — excluded from
+# the SEO landing report (counted separately for transparency). No indexability change.
+_SEO_SYSTEM_PREFIXES = (
+    "/login", "/register", "/logout", "/auth", "/reset-password", "/verify",
+    "/client", "/specialist", "/designer", "/admin", "/account", "/dashboard",
+    "/my-home", "/onboarding",
+)
+
+
+def _is_system_path(path: str) -> bool:
+    p = (path or "/").split("?")[0].rstrip("/") or "/"
+    return any(p == pre or p.startswith(pre + "/") or p == pre for pre in _SEO_SYSTEM_PREFIXES)
+
+
+def _refine_source(source: str, utm_medium: str = "", gclid: str = "") -> tuple:
+    """Read-time refinement: separate google/organic from google/cpc. Returns (key,label)."""
+    s = (source or "").lower()
+    m = (utm_medium or "").lower()
+    paid = bool(gclid) or m in ("cpc", "ppc", "paid", "paidsearch", "paid_search")
+    if s == "google":
+        return ("google_ads", "Google Ads (cpc)") if paid else ("google_organic", "Google / organic")
+    if s == "facebook":
+        return ("facebook", "Facebook (social)")
+    if s == "instagram":
+        return ("instagram", "Instagram (social)")
+    if s == "bot":
+        return ("bot", "Bot / Prospecting")
+    if s == "whatsapp":
+        return ("whatsapp", "WhatsApp / referral")
+    if s == "direct":
+        return ("direct", "Direct / none")
+    if s == "qr":
+        return ("qr", "QR")
+    return ("other", "Other")
+
+
+def _audience_of(intent_signal: str) -> str:
+    sig = (intent_signal or "").lower()
+    if sig.startswith("specialist") or sig == "spec_local_cta":
+        return "specialist"
+    if sig.startswith("client") or sig in ("request_started", "request_created"):
+        return "owner"
+    if "design" in sig:
+        return "designer"
+    return "unknown"
+
+
+def _audience_of_role(role: str) -> str:
+    """Map user role → acquisition audience (owner/specialist/designer/unknown)."""
+    r = (role or "").lower()
+    if r in ("specialist",):
+        return "specialist"
+    if r in ("designer",):
+        return "designer"
+    if r in ("client", "owner", "proprietar"):
+        return "owner"
+    return "unknown"
+
+
+@admin_router.get("/analytics/seo-organic")
+async def seo_organic_growth(period: str = "28", refresh: int = 0,
+                             user: dict = Depends(require_role("admin"))):
+    days = _PERIOD_DAYS.get(str(period), 28)
+    ck = str(days)
+    now_ts = datetime.now(timezone.utc).timestamp()
+    if not refresh and ck in _SEO_ORG_CACHE:
+        ts, cached = _SEO_ORG_CACHE[ck]
+        if now_ts - ts < _SEO_ORG_TTL:
+            return {**cached, "cached": True}
+
+    cutoff = (datetime.now(timezone.utc).date() - timedelta(days=days)).isoformat()
+
+    # ── GSC (reuse existing integration; honest not_connected in preview) ──
+    gsc = {"status": "not_connected", "overview": None, "queries": [], "pages": []}
+    try:
+        from routes.admin_seo import _gsc_config, _gsc_run_query
+        import asyncio
+        cfg = await _gsc_config()
+        if cfg:
+            end = datetime.now(timezone.utc).date() - timedelta(days=2)
+            start = end - timedelta(days=days)
+            s, e = start.isoformat(), end.isoformat()
+            q = await asyncio.to_thread(_gsc_run_query, cfg, cfg["property"], s, e, ["query"], 25)
+            p = await asyncio.to_thread(_gsc_run_query, cfg, cfg["property"], s, e, ["page"], 25)
+            tc = sum(r.get("clicks", 0) for r in q)
+            ti = sum(r.get("impressions", 0) for r in q)
+            gsc = {
+                "status": "connected", "property": cfg["property"],
+                "overview": {"clicks": tc, "impressions": ti,
+                             "ctr": (tc / ti) if ti else 0.0,
+                             "position": (sum(r.get("position", 0) * r.get("impressions", 0) for r in q) / ti) if ti else 0.0,
+                             "start": s, "end": e},
+                "queries": [{"query": (r.get("keys") or [None])[0], "clicks": r.get("clicks", 0),
+                             "impressions": r.get("impressions", 0), "ctr": r.get("ctr", 0.0),
+                             "position": r.get("position", 0.0)} for r in q],
+                "pages": [{"page": (r.get("keys") or [None])[0], "clicks": r.get("clicks", 0),
+                           "impressions": r.get("impressions", 0), "ctr": r.get("ctr", 0.0),
+                           "position": r.get("position", 0.0)} for r in p],
+            }
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(f"[seo-organic] GSC fetch skipped: {exc}")
+        gsc = {"status": "error", "overview": None, "queries": [], "pages": [], "error": str(exc)[:160]}
+
+    # ── Traffic by refined source (analytics_sessions) ──
+    src_tally = defaultdict(lambda: {"sessions": 0, "cta": 0, "conversions": 0, "signups": 0, "leads": 0})
+    src_label = {}
+    page_org = defaultdict(lambda: {"organic_sessions": 0, "cta": 0, "conversions": 0})
+    ads_sessions = 0
+    system_excluded = 0
+    async for s in db.analytics_sessions.find(
+        {"day": {"$gte": cutoff}},
+        {"source": 1, "utm_medium": 1, "gclid": 1, "entry_path": 1, "_id": 0},
+    ):
+        key, label = _refine_source(s.get("source", ""), s.get("utm_medium", ""), s.get("gclid", ""))
+        src_label[key] = label
+        src_tally[key]["sessions"] += 1
+        if key == "google_ads":
+            ads_sessions += 1
+        if key == "google_organic":
+            path = (s.get("entry_path") or "/")[:200]
+            if _is_system_path(path):
+                system_excluded += 1  # login/OAuth/app entry — not a SEO landing page
+            else:
+                page_org[path]["organic_sessions"] += 1
+
+    # ── CTA / intent events (analytics_events) ──
+    audience = defaultdict(int)
+    async for ev in db.analytics_events.find(
+        {"type": "intent", "day": {"$gte": cutoff}},
+        {"source": 1, "utm_medium": 1, "path": 1, "intent_signal": 1, "_id": 0},
+    ):
+        sig = ev.get("intent_signal", "")
+        if sig not in _CTA_INTENTS:
+            continue
+        key, label = _refine_source(ev.get("source", ""), ev.get("utm_medium", ""))
+        src_label.setdefault(key, label)
+        src_tally[key]["cta"] += 1
+        if key == "google_organic":
+            _p = (ev.get("path") or "/")[:200]
+            if not _is_system_path(_p):
+                page_org[_p]["cta"] += 1
+            audience[_audience_of(sig)] += 1
+
+    # ── Conversions (marketing_conversions) split into signups vs leads/requests ──
+    # Also builds signups_by_audience (owner/specialist/designer/unknown) with source
+    # preserved when real attribution exists. Role backfilled from visitor_identities
+    # (real data) when the conversion predates role tagging. Never invents a source.
+    attributions_count = await db.marketing_attributions.count_documents({})
+    signups_by_audience = {a: {"total": 0, "by_source": defaultdict(int)}
+                           for a in ("owner", "specialist", "designer", "unknown")}
+    signups_total = 0
+    signups_with_source = 0
+    async for cv in db.marketing_conversions.find(
+        {"day": {"$gte": cutoff}},
+        {"source": 1, "gclid": 1, "utm_source": 1, "action": 1, "role": 1, "visitor_id": 1, "_id": 0},
+    ):
+        base = cv.get("source", "") or cv.get("utm_source", "")
+        key, label = _refine_source(base, "", cv.get("gclid", ""))
+        src_label.setdefault(key, label)
+        src_tally[key]["conversions"] += 1
+        act = (cv.get("action") or "").lower()
+        is_signup = "sign" in act or "signup" in act or "account" in act
+        if is_signup:
+            src_tally[key]["signups"] += 1
+            role = cv.get("role") or ""
+            if not role and cv.get("visitor_id"):
+                ident = await db.visitor_identities.find_one(
+                    {"visitor_id": cv["visitor_id"]}, {"role": 1, "_id": 0})
+                role = (ident or {}).get("role", "")
+            aud = _audience_of_role(role)
+            signups_by_audience[aud]["total"] += 1
+            signups_by_audience[aud]["by_source"][key] += 1
+            signups_total += 1
+            # "has real source" = anything other than direct/other with no referrer signal
+            if key not in ("direct",):
+                signups_with_source += 1
+        elif "lead" in act or "request" in act or "offer" in act or "form" in act:
+            src_tally[key]["leads"] += 1
+
+    # source→signup availability: real only when marketing_attributions is populated
+    # OR at least one signup carries a non-direct source. Otherwise honest "unavailable".
+    signup_source_available = attributions_count > 0 or signups_with_source > 0
+    signups_audience_out = {
+        a: {"total": v["total"], "by_source": dict(v["by_source"])}
+        for a, v in signups_by_audience.items()
+    }
+
+    # Human sources exclude bot/prospecting (reported separately below).
+    traffic = sorted(
+        [{"key": k, "label": src_label.get(k, k), **v} for k, v in src_tally.items() if k != "bot"],
+        key=lambda r: r["sessions"], reverse=True,
+    )
+    bot_traffic = src_tally.get("bot", {"sessions": 0, "cta": 0, "conversions": 0, "signups": 0, "leads": 0})
+    org = src_tally.get("google_organic", {"sessions": 0, "cta": 0, "conversions": 0})
+    qualified_org = max(org["sessions"] - system_excluded, 0)
+    totals = {
+        "organic_sessions": org["sessions"], "organic_cta": org["cta"],
+        "organic_conversions": org["conversions"],
+        "organic_cvr": round(100.0 * org["conversions"] / org["sessions"], 2) if org["sessions"] else 0.0,
+        "organic_system_excluded": system_excluded,      # login/OAuth/app entry (not SEO)
+        "qualified_organic_sessions": qualified_org,      # real search-landing sessions
+    }
+
+    landing = sorted(
+        [{"path": p, **v} for p, v in page_org.items()],
+        key=lambda r: r["organic_sessions"], reverse=True,
+    )[:25]
+
+    def _signal(row):
+        gsc_pg = None
+        if gsc.get("status") == "connected":
+            gsc_pg = next((x for x in gsc["pages"] if (x["page"] or "").endswith(row["path"])), None)
+        impr = (gsc_pg or {}).get("impressions", 0)
+        clk = (gsc_pg or {}).get("clicks", 0)
+        if row["conversions"] > 0:
+            state = "Are conversions"
+        elif row["cta"] > 0:
+            state = "Are CTA events"
+        elif row["organic_sessions"] > 0:
+            state = "Are organic traffic"
+        elif clk > 0:
+            state = "Are clicks"
+        elif impr > 0:
+            state = "Are impressions, dar puține clicks"
+        else:
+            state = "Fără date suficiente"
+        return {"path": row["path"], "impressions": impr, "clicks": clk,
+                "organic_sessions": row["organic_sessions"], "cta": row["cta"],
+                "conversions": row["conversions"], "state": state}
+
+    signals = [_signal(r) for r in landing]
+
+    # ── Bot / Specialist PROSPECTING funnel (separate from human traffic) ──
+    # invitations sent → claimed(signup) ; partners prospected → signed(account) →
+    # verified ; resulting leads. Real data from referral_invites / marketplace_*.
+    inv_total = await db.referral_invites.count_documents({})
+    inv_claimed = await db.referral_invites.count_documents(
+        {"$or": [{"status": {"$in": ["claimed", "registered"]}}, {"claimed_at": {"$nin": [None, ""]}}]})
+    # invitations by invited_role (real: client vs specialist)
+    inv_by_role = {}
+    async for r in db.referral_invites.aggregate(
+        [{"$group": {"_id": "$invited_role", "n": {"$sum": 1}}}]):
+        inv_by_role[r["_id"] or "nespecificat"] = r["n"]
+    partners_total = await db.marketplace_partners.count_documents({})
+    partners_signed = await db.marketplace_partners.count_documents({"linked_user_id": {"$nin": [None, ""]}})
+    partners_verified = await db.marketplace_partners.count_documents(
+        {"$or": [{"tier": {"$in": ["verified", "premium", "strategic", "exclusive"]}}, {"status": "active"}]})
+    prosp_leads = await db.marketplace_leads.count_documents({})
+    by_trade, by_city = {}, {}
+    async for r in db.marketplace_partners.aggregate([{"$unwind": {"path": "$categories", "preserveNullAndEmptyArrays": True}},
+                                                      {"$group": {"_id": "$categories", "n": {"$sum": 1}}}]):
+        if r["_id"]:
+            by_trade[r["_id"]] = r["n"]
+    async for r in db.marketplace_partners.aggregate([{"$group": {"_id": "$city", "n": {"$sum": 1}}}]):
+        if r["_id"]:
+            by_city[r["_id"]] = r["n"]
+
+    # ── Leads by source / stage + pipeline vs realized revenue (kept separate) ──
+    leads_by_source, leads_by_stage = {}, {}
+    pipeline_value, revenue_generated = 0.0, 0.0
+    async for r in db.marketplace_leads.aggregate([{"$group": {"_id": "$source", "n": {"$sum": 1}}}]):
+        leads_by_source[r["_id"] or "nespecificat"] = r["n"]
+    async for r in db.marketplace_leads.aggregate([{"$group": {"_id": "$stage", "n": {"$sum": 1}}}]):
+        leads_by_stage[r["_id"] or "nespecificat"] = r["n"]
+    async for lead in db.marketplace_leads.find({}, {"estimated_value": 1, "revenue_generated": 1, "_id": 0}):
+        pipeline_value += float(lead.get("estimated_value") or 0)     # A. pipeline (estimat)
+        revenue_generated += float(lead.get("revenue_generated") or 0)  # B. venit efectiv realizat
+
+    # ── C. Configured revenue model per partner (real DB values, NOT realized revenue) ──
+    revenue_model = []
+    async for p in db.marketplace_partners.find(
+        {"commissions": {"$exists": True}},
+        {"company": 1, "city": 1, "tier": 1, "package": 1, "commissions": 1, "_id": 0}):
+        cm = p.get("commissions") or {}
+        revenue_model.append({
+            "company": p.get("company") or "—",
+            "city": p.get("city") or "—",
+            "tier": p.get("tier") or "—",
+            "package": p.get("package") or "—",
+            "type": cm.get("type") or "—",
+            "percent": cm.get("percent"),
+            "per_lead": cm.get("per_lead"),
+            "monthly_subscription": cm.get("monthly_subscription"),
+        })
+
+    prospecting = {
+        "invitations_sent": inv_total,
+        "invitations_claimed": inv_claimed,       # invitation → signup
+        "invitations_by_role": inv_by_role,
+        "partners_prospected": partners_total,
+        "partners_signed": partners_signed,       # linked account created
+        "partners_verified": partners_verified,
+        "leads_generated": prosp_leads,
+        "leads_by_source": leads_by_source,
+        "leads_by_stage": leads_by_stage,
+        "pipeline_estimated_value": round(pipeline_value, 2),   # A. estimat (pipeline)
+        "revenue_generated": round(revenue_generated, 2),       # B. venit efectiv realizat
+        "revenue_model": revenue_model,                         # C. model configurat per partener
+        # No acquisition-cost data exists anywhere → cannot compute cost-per-invitation.
+        "cost_per_invitation": None,
+        "cost_available": False,
+        "cost_note": "indisponibil — nu există date de cost",
+        "by_trade": by_trade,
+        "by_city": by_city,
+        "web_sessions": bot_traffic.get("sessions", 0),   # bot-tagged web hits (not human)
+    }
+
+    funnel = {
+        "impressions": (gsc["overview"] or {}).get("impressions") if gsc.get("status") == "connected" else None,
+        "clicks": (gsc["overview"] or {}).get("clicks") if gsc.get("status") == "connected" else None,
+        "organic_sessions": totals["organic_sessions"],
+        "cta": totals["organic_cta"],
+        "conversions": totals["organic_conversions"],
+        "by_audience": {"owner": audience.get("owner", 0), "specialist": audience.get("specialist", 0),
+                        "designer": audience.get("designer", 0), "unattributed": audience.get("unknown", 0)},
+    }
+
+    result = {
+        "period": ck, "window_days": days,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "cached": False,
+        "gsc": gsc,
+        "ads_connected": ads_sessions > 0,
+        "traffic": traffic,
+        "totals": totals,
+        "landing_pages": landing,
+        "funnel": funnel,
+        "signals": signals,
+        "signups_by_audience": signups_audience_out,
+        "signup_source_available": signup_source_available,
+        "signups_total": signups_total,
+        "prospecting": prospecting,
+    }
+    _SEO_ORG_CACHE[ck] = (now_ts, result)
+    return result

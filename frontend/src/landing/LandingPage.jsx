@@ -1360,6 +1360,7 @@ const Footer = () => {
             <Link to="/cookies" className="hover:text-white transition-colors" data-testid="footer-cookies">Cookies</Link>
             <Link to="/trust" className="hover:text-white transition-colors" data-testid="footer-trust">Trust Center</Link>
             <Link to="/ghiduri" className="hover:text-white transition-colors" data-testid="footer-ghiduri">Ghiduri</Link>
+            <Link to="/blog" className="hover:text-white transition-colors" data-testid="footer-blog">Blog</Link>
             <Link to="/probleme-casa" className="hover:text-white transition-colors" data-testid="footer-probleme">Probleme casă</Link>
             <Link to="/devino-francizat" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-franchise">Devino francizat</Link>
             <Link to="/devino-specialist" className="hover:text-[#d4ff3a] transition-colors" data-testid="footer-specialist-apply">Devino specialist</Link>

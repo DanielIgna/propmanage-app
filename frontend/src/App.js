@@ -50,6 +50,9 @@ import { LandingDemo3D } from "./components/LandingDemo3D";
 import { BuildingDiscovery } from "./components/BuildingDiscovery";
 const LocalHubPage = lazy(() => import("./views/LocalHubPage"));
 const SpecialistLocalPage = lazy(() => import("./views/SpecialistLocalPage"));
+const BlogIndex = lazy(() => import("./views/BlogIndex"));
+const ArticlePage = lazy(() => import("./views/ArticlePage"));
+const IrenesWorldPage = lazy(() => import("./views/IrenesWorldPage"));
 const PublicDemoPage = lazy(() => import("./views/PublicDemoPage").then(m => ({ default: m.PublicDemoPage })));
 const AdminAuthHealthPage = lazy(() => import("./views/admin/AdminAuthHealthPage").then(m => ({ default: m.AdminAuthHealthPage })));
 const SchedulerJobsPage = lazy(() => import("./views/admin/SchedulerJobsPage").then(m => ({ default: m.SchedulerJobsPage })));
@@ -238,6 +241,9 @@ function App() {
               <Routes>
               <Route path="/" element={<LandingPage />} />
               <Route path="/design-interior" element={<InteriorDesignLanding />} />
+              <Route path="/design-interior/irenes-world" element={<IrenesWorldPage />} />
+              <Route path="/blog" element={<BlogIndex />} />
+              <Route path="/blog/:slug" element={<ArticlePage />} />
               <Route path="/design-interior/stil/:slug" element={<DesignInteriorPage kind="style" />} />
               <Route path="/design-interior/:slug" element={<DesignInteriorPage kind="page" />} />
               <Route path="/design-exterior" element={<ServiceHubLanding slug="design-exterior" />} />

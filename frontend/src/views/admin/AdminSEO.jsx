@@ -6,11 +6,12 @@ import axios from "axios";
 import {
   Search, Globe, FileText, ListChecks, Layers, AlertTriangle, BarChart3,
   RefreshCw, CheckCircle2, XCircle, ExternalLink, Loader2, Eye, ShieldCheck,
-  MapPin, Building2, Gauge, Download, Link2, Plug,
+  MapPin, Building2, Gauge, Download, Link2, Plug, Sparkles,
 } from "lucide-react";
 import { AdminCard, AdminBtn } from "./AdminLayoutMetronic";
 import { API } from "../DashShared";
 import { useTheme as useGlobalTheme } from "../../contexts/ThemeContext";
+import { ContentFactoryTab } from "./seo/ContentFactoryTab";
 
 const SUB_TABS = [
   { id: "overview", label: "Overview", icon: Gauge },
@@ -21,6 +22,7 @@ const SUB_TABS = [
   { id: "clusters", label: "Clusters", icon: Layers },
   { id: "specialist-local", label: "Specialiști local", icon: MapPin },
   { id: "hartablocuri-clusters", label: "HartaBlocuri", icon: Building2 },
+  { id: "content-factory", label: "Content Factory", icon: Sparkles },
   { id: "alerts", label: "Alerts", icon: AlertTriangle },
   { id: "gsc", label: "GSC", icon: BarChart3 },
 ];
@@ -91,7 +93,7 @@ export const AdminSEO = () => {
   }, [cache]);
 
   React.useEffect(() => {
-    if (tab === "inspector" || tab === "gsc") return; // on-demand tabs
+    if (tab === "inspector" || tab === "gsc" || tab === "content-factory") return; // on-demand tabs
     if (!cache[tab]) load(tab);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
@@ -120,7 +122,7 @@ export const AdminSEO = () => {
           );
         })}
         <div className="ml-auto">
-          <AdminBtn variant="ghost" onClick={() => load(tab === "inspector" ? "overview" : tab, true)} data-testid="seo-refresh">
+          <AdminBtn variant="ghost" onClick={() => { if (tab === "content-factory") return; load(tab === "inspector" ? "overview" : tab, true); }} data-testid="seo-refresh">
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </AdminBtn>
         </div>
@@ -199,6 +201,8 @@ export const AdminSEO = () => {
 
       {/* ---------------- URL INSPECTOR ---------------- */}
       {tab === "inspector" && <InspectorView isDark={isDark} txt={txt} muted={muted} border={border} rowBorder={rowBorder} />}
+
+      {tab === "content-factory" && <ContentFactoryTab />}
 
       {/* ---------------- SITEMAP ---------------- */}
       {tab === "sitemap" && data && <SitemapView data={data} isDark={isDark} txt={txt} muted={muted} border={border} rowBorder={rowBorder} />}
@@ -692,7 +696,7 @@ const PagesView = ({ data, isDark, txt, muted, border, rowBorder }) => {
 const GSCView = ({ isDark, txt, muted, border, rowBorder }) => {
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [prop, setProp] = useState("sc-domain:propmanage.ro");
+  const [prop, setProp] = useState("https://propmanage.ro/");
   const [json, setJson] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [oauthBusy, setOauthBusy] = useState(false);
@@ -707,6 +711,7 @@ const GSCView = ({ isDark, txt, muted, border, rowBorder }) => {
         if (g === "connected") return { ok: true, text: "Conectat cu Google Search Console ✓" };
         const reason = p.get("reason") || g;
         const detail = p.get("detail");
+        if (reason === "property_no_access") return { ok: false, text: "Contul Google autorizat nu are acces la property-ul https://propmanage.ro/. Adaugă-l ca user în Search Console (Settings → Users and permissions) și reîncearcă." };
         return { ok: false, text: `Conectare GSC eșuată: ${reason}${detail ? ` (${detail})` : ""}` };
       }
     } catch { /* noop */ }
@@ -785,7 +790,7 @@ const GSCView = ({ isDark, txt, muted, border, rowBorder }) => {
             <div className="flex flex-wrap items-center gap-2">
               <input value={prop} onChange={(e) => setProp(e.target.value)} data-testid="seo-gsc-oauth-property"
                 className={`flex-1 min-w-[220px] rounded-lg border px-3 py-2 text-sm ${border} ${isDark ? "bg-slate-900 text-slate-200" : "bg-white text-slate-700"}`}
-                placeholder="sc-domain:propmanage.ro" />
+                placeholder="https://propmanage.ro/" />
               <AdminBtn onClick={oauthConnect} disabled={oauthBusy} data-testid="seo-gsc-oauth-btn">
                 {oauthBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Plug className="w-4 h-4 mr-1 inline" /> Conectează cu Google</>}
               </AdminBtn>
@@ -806,7 +811,7 @@ const GSCView = ({ isDark, txt, muted, border, rowBorder }) => {
               <label className={`text-xs ${muted}`}>Property GSC</label>
               <input value={prop} onChange={(e) => setProp(e.target.value)} data-testid="seo-gsc-property"
                 className={`w-full mt-1 rounded-lg border px-3 py-2 text-sm ${border} ${isDark ? "bg-slate-900 text-slate-200" : "bg-white text-slate-700"}`}
-                placeholder="sc-domain:propmanage.ro" />
+                placeholder="https://propmanage.ro/" />
             </div>
             <div>
               <label className={`text-xs ${muted}`}>Service Account JSON (nu este expus niciodată)</label>

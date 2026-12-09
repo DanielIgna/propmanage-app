@@ -1,3 +1,218 @@
+## 🔗 CONTENT FACTORY — GSC unified with existing integration (fix) (25 sept 2026)
+
+**Problemă (Production)**: tab-ul GSC = CONNECTED cu date reale, dar Content Factory afișa „GSC unavailable". **Cauză**: `detect_opportunities`/performance verificau `cfg.get("connected")`, cheie inexistentă în `_gsc_config()` (care returnează `{property, auth_type, refresh_token/json, ...}`). Tab-ul GSC testează conectivitatea prin `cfg.get("property")`.
+
+**Fix (reutilizare, fără integrare nouă)**:
+- Content Factory folosește ACUM exact aceeași sursă ca tab-ul GSC: `routes.admin_seo._gsc_config` + `_gsc_run_query` (db.seo_config key="gsc"). Zero al doilea client OAuth, zero credentials separate.
+- Connectivity test corectat la `cfg.get("property")` (identic cu GSC tab/report).
+- `detect_opportunities` consumă acum queries REALE (dimensiune ["query"], 200 rânduri) și construiește oportunități din metrici reale: **HIGH_IMPRESSION_LOW_CTR** (impr≥100 & CTR<2%), **RANKING_OPPORTUNITY** (poziție 5-20 & impr≥30), **COMMERCIAL_INTENT** (intent comercial & impr≥10), **EMERGING_QUERY** (impr≥50); combinat cu analytics + structural-gap existente. Fără date inventate (skip când semnalul e insuficient).
+- `article_performance` per-articol deja folosea `_gsc_config` corect (page metrics reale în Production).
+- `gsc_note` acum condiționat (conectat vs neconectat).
+
+**Comportament**: **Preview** → GSC rămâne `unavailable` (fără OAuth acolo) — NU e bug, acceptat. **Production** → Content Factory folosește automat conexiunea GSC existentă din Live și transformă query-urile reale în oportunități.
+**Verificare (PASS)**: 31 teste (content_factory 24/24 + seo_admin 7/7); build 0 erori; Preview confirmă `gsc: unavailable` onest. Reguli SEO/human-review/no-auto-publish/no-mock/sitemap/Marketplace neatinse. Fără deploy.
+
+---
+
+
+## 🔁 CONTENT GROWTH LOOP V1 — FINAL (article → traffic → CTA → lead → decision) (25 sept 2026)
+
+**Cerere**: închide ciclul de creștere peste Content Factory existent (nu reconstrui, fără engine/dashboard paralel, fără date inventate, fără auto-publish, fără deploy). READY FOR DEPLOY.
+
+**Implementat (extindere naturală a Content Factory)**:
+- **Content Performance** (`content_factory.article_performance` + `GET /api/admin/content-factory/performance`): per articol publicat leagă date REALE — GSC (impressions/clicks/CTR/position via `_gsc_page_metrics` reutilizând `admin_seo._gsc_config/_gsc_run_query`), analytics (`analytics_sessions.entry_path=/blog/{slug}`), conversii (`marketing_conversions` signups/leads pe entry_path), revenue (sum value). GSC neconectat pe Preview → `gsc_status=unavailable` (onest); revenue lipsă → `unavailable`. Zero valori inventate.
+- **Growth decision** `_content_decision()` → **KEEP / UPDATE / EXPAND / WAIT / DATA_INSUFFICIENT** din date reale (impresii mari+CTR mic→UPDATE; poziție 5-20→EXPAND; trafic fără conversii→UPDATE; performant→KEEP; date puține→WAIT; nimic→DATA_INSUFFICIENT).
+- **Existing-content-first + next opportunities**: reutilizează `detect_opportunities` + `find_content_gap` (update/expand vs candidate) — propuneri justificate de date; nimic generat automat.
+- **Admin**: extins tab-ul „Content Factory" din **SEO Control Center** cu secțiunea „Performanță conținut (Growth Loop)" — tabel trafic/CTA/signups/leads/revenue + badge decizie, stări UNAVAILABLE/DATA_INSUFFICIENT oneste. Fără dashboard paralel.
+- **Human review păstrat**: draft→review→approved→published→measured; publish doar `approved`; cele 5 drafturi rămân pentru review controlat; **fără auto-publish**.
+
+**Date reale**: analytics/conversii (sparse pe Preview) — OK; **UNAVAILABLE pe Preview**: GSC per-articol + revenue → se activează în Producție. Nimic inventat.
+**Verificare (PASS)**: `test_content_factory_iter232` **24/24** (+ 6 growth decision/performance) și regresie totală **75 passed** (content_factory + seo_admin + design_ecosystem + acquisition + seo_national + seo_growth + design_routing). Build 0 erori. Sitemap neschimbat. Data integrity: 0 published, 5 drafturi intacte. Fără deploy.
+**Status**: Content Growth Loop V1 complet — **READY FOR DEPLOY**.
+
+---
+
+
+## 🏭 CONTENT GROWTH ENGINE V1 — Content Factory + SEO Opportunity Engine (25 sept 2026)
+
+**Cerere**: motor care transformă date reale search+acquisition în oportunități de conținut comercial → DRAFT-uri cu human review (V1 fără auto-publish). Reutilizează GSC/analytics/admin_seo/blog/sitemap existente; zero engine paralel, zero mock, fără deploy. LLM: **Claude Sonnet 4.6** (Emergent LLM key).
+
+**Implementat**:
+- **`backend/routes/content_factory.py`** (modul + `admin_router` + `public_router`, înregistrate în `register.py`):
+  - **Opportunity Engine** `detect_opportunities()`: categorii A–F; surse etichetate `gsc` | `analytics` | `structural-gap`; fiecare oportunitate are `data_status`. Pe Preview GSC = **UNAVAILABLE** (neconectat, onest, fără mock); analytics real (landing pages content-only, exclus login/admin/root); structural-gap din 12 topicuri comerciale reale (fără volume inventate).
+  - **Intent classifier** `classify_intent()` determinist (design/renovation/cost/problem/property/specialist/local/comparison/transactional/informational/audit/mobilier + umbrella commercial).
+  - **Content-gap** `find_content_gap()` vs registre reale (ghiduri/probleme/prețuri/design/blog) → `update` / `update_or_link` / `candidate` (anti-duplicat).
+  - **Content brief** `build_brief()` + **Article generator** `generate_article_draft()` (Claude Sonnet 4.6, one-shot JSON, parsing tolerant la ghilimele/control chars).
+  - **Workflow** `idea→research→brief→draft→review→approved→published→measured→retired`; colecție nouă `content_articles`.
+  - **Publish gate**: `POST /articles/{id}/publish` acceptă DOAR `approved` (human review obligatoriu); refresh sitemap la publish.
+  - **Public** (published only): `GET /api/content/articles` + `/articles/{slug}` (draft → 404).
+- **Frontend**: `/blog/:slug` → `ArticlePage.jsx` (DB, distinct de `/ghiduri/:slug`; useSEO+BlogPosting+FAQ+Breadcrumb JSON-LD, robots index, canonical `propmanage.ro/blog/{slug}`, CTA + internal links + tracking); `/blog` hub → secțiune „Ultimele articole" (fetch published). Sitemap `sitemap-content.xml` include `/blog/{slug}` published (endpoint + writer).
+- **Admin observability**: tab „Content Factory" în **SEO Control Center existent** (`seo/ContentFactoryTab.jsx`, fără dashboard paralel): summary pe status, tabel oportunități (sursă/cluster/gap/prio + „Generează draft"), tabel articole cu tranziții status + publish + delete.
+
+**Prima producție controlată — 5 DRAFT-uri** (Claude, status=draft, NEPUBLICATE):
+1. [design] Cât costă amenajarea unui apartament la cheie? → CTA /design-interior#formular
+2. [mobilier] Cât costă mobilierul la comandă pentru bucătărie? → CTA /servicii/mobilier
+3. [renovare] Cum eviți surprizele de buget la o renovare → CTA /scorul-casei
+4. [renovare] Greșeli frecvente la renovarea băii și cum le eviți → CTA /scorul-casei
+5. [design] Cum alegi stilul de design potrivit pentru apartament → CTA /design-interior#formular
+Fiecare cu opportunity+intent+source(structural-gap)+content-gap(candidate)+brief+CTA+internal links. Restul oportunităților rămân în engine (nu s-au generat automat).
+
+**Date reale**: analytics (landing/sessions) — OK sparse; prospecting/acquisition — OK (din faze anterioare). **UNAVAILABLE pe Preview**: GSC (impressions/CTR/position/queries) — se activează în Producție. **Nimic inventat**.
+**Verificare (PASS)**: pytest `test_content_factory_iter232` **18/18** (intent matrix, cluster, content-gap, brief, opportunities honest-GSC, no-system-pages, workflow, publish-guard approved-only, public-published-only, auth) + `test_seo_admin` + `test_design_ecosystem` = **37 passed**; e2e pipeline verificat (draft-publish blocat 400 → approve→publish 200 → /blog/{slug} 200 → sitemap conține → delete → 404; 5 drafturi rămân intacte); screenshot ArticlePage + blog hub + admin Content Factory tab. Build 0 erori. Sitemap index 7 copii (neschimbat). Fără deploy.
+**Automat vs Human**: automat = detecție oportunități + generare draft (la cerere). Human review obligatoriu = review→approved→**publish** (V1 nu publică nimic automat).
+
+---
+
+
+## 🏛️ DESIGN ECOSYSTEM — Faza 4A (Irene's World + Partner Network prep) (25 sept 2026)
+
+**Cerere**: integrează Irene's World ca prim nod studio + pregătește minimal infra existentă pentru rețea de parteneri/furnizori/branduri/materiale/proiecte. Fără SEO engine nou / marketplace nou / registry paralel / dashboard nou / catalog public / sute de pagini / deploy. Reutilizează infra existentă, zero date inventate.
+
+**Implementat**:
+- **Ruta `/design-interior/irenes-world`** (`IrenesWorldPage.jsx`, lazy, înainte de `:slug`): studio/portfolio layer în ecosistem (nu site separat), conținut factual (design interior, selecție mobilier, colaborare branduri/furnizori, implementare prin escrow), FAQ-free dar cu secțiuni proces/proiecte/ecosistem, CTA reale (Începe proiect → `/design-interior#formular`, Creează cont → `/register`), link Facebook extern real (`profile.php?id=100047348265209`, rel noopener nofollow). Fără proiecte inventate, fără claim „dealer/distribuitor oficial/exclusivitate". **INDEX** (conținut original), JSON-LD ProfilePage+Organization(sameAs FB)+BreadcrumbList, în `sitemap-static`, clasificat `studio/design_interior`, gate `index:true`.
+- **Ecosistem** (`service_content_design.DEFAULT_CONTENT`, `content_version` 9→10): Irene's World adăugat ca **primul** link în secțiunea „Ecosistem" din `/design-interior` (upgrade auto la fetch).
+- **City Partners — schema rețea** (`city_partners.py`, non-breaking, opțional): câmpuri noi `partner_type` (studio/city/regional/national/supplier/brand/specialist), `coverage` (city/regional/national), `region`, `services`, `design_stages`, `brands`, `materials`, `projects` + validare `ALLOWED_PARTNER_TYPES/COVERAGE` în create/patch + `_serialize` (legacy → default „city"). **Reutilizează City Partners**, nu creează registry paralel.
+- **Model semantic 17 etape** (`design_ecosystem.py`): `STAGE_ENTITY_MAP` (17 etape → roluri: service/specialist/studio/partner/supplier/brand/material/furniture/platform, aliniat la `process_phases`), `PROJECT_RELATION_CHAIN` (Design→city→style→studio→partner→brand→material→furniture→service→CTA), `ENTITY_SOURCES` (unde trăiește fiecare entitate — reuse map). Nu modifică cele 17 etape.
+- **Observabilitate** (read-only, fără dashboard nou): `GET /api/admin/city-partners/ecosystem-map` → semantic map + partner-network readiness din date reale (by_partner_type, by_coverage) + catalog (materials_total/brands_distinct, real = 0/0) + gaps.
+- **Catalog materiale**: reutilizat `city_partner_products` (brand/material/partner/tags/preț există deja) — expus în ecosystem-map. Fără catalog public masiv, fără prețuri inventate.
+- **/servicii/mobilier**: verificat (rută `/servicii/:id`). Legături design↔mobilier via Ecosistem + irenes→mobilier. Reverse mobilier→irenes = gap viitor (n-am atins ServiceProvidersPage — evit scope creep).
+
+**INDEX/CANDIDATE/NOINDEX**: INDEX = `/design-interior/irenes-world`. CANDIDATE/PREPARED = proiecte (0 reale stocate), pagini per partener/brand/material (doar cu date reale + conținut original + intenție). NOINDEX/reguli globale (robots/canonical/sitemap-architecture/Marketplace/specialist/HartaBlocuri) **neatinse**.
+**Tracking**: reutilizat — CTA-urile duc la pagini cu analytics existent (pageview + signup/lead), fără sistem nou.
+**Verificare (PASS)**: pytest `test_design_ecosystem_iter231` **12/12** (semantic map, clasificare studio, sitemap, gate, ecosistem v10, ecosystem-map endpoint, create partener cu câmpuri noi, validare invalid→400) + `test_city_partners` + `test_seo_admin` = **43 passed, 1 skipped, 0 regresii**; screenshot irenes-world (H1+studio+robots index+FB+17 etape). Build 0 erori. Fără deploy.
+**Gap real rămas**: proiecte reale (model pregătit, fără date); pagini publice partener/brand/material (necesită date+conținut); reverse-link mobilier→irenes; UI admin pentru noile câmpuri partener (API gata, UI opțional).
+
+---
+
+
+## 🌍 SEO GROWTH ENGINE — Faza 4 (expansiune comercială națională) (25 sept 2026)
+
+**Cerere**: extindere comercială națională controlată (fără doorway/duplicat/keyword stuffing/mock, fără atingeri robots/canonical/sitemap-architecture/Marketplace&specialist indexability/HartaBlocuri, fără deploy). Reutilizează infra SEO existentă.
+
+**Implementat (conținut distinct real, INDEX, în infra existentă)**:
+- **Design Interior +9 orașe** (`designInteriorLocal.js DI_LOCAL_CONTENT` + `designInterior.js DI_LOCAL_CITIES` + `seo_design.DESIGN_LOCAL_CITIES/INDEXABLE` → 21→30): **Târgu Mureș, Arad, Satu Mare, Bistrița, Alba Iulia, Deva, Hunedoara, Turda, Zalău**. Fiecare cu conținut local autentic distinct (cartiere reale, fond locativ specific, nevoi de piață, context economic — Secession Mureș/Art Nouveau Satu Mare/Corvin Hunedoara/Salina Turda etc.), FAQ, related cross-links, CTA comercial „Începe proiectul de design". Gate server confirmă `index:true` (`compute_design_gate`). Randate de `LocalDesignPage` (robots=index), în `sitemap-design.xml`, clasificate `local/design_interior`.
+- **Servicii pentru casă +6 huburi naționale** (`localSeo.js LOCAL_HUBS` + `public._STATIC_PAGES`): **București, Timișoara, Brașov, Oradea, Sibiu, Târgu Mureș**. Fiecare cu localContext/housingTypes/ownerNeeds/specialistsIntro/FAQ distinct real (patrimoniu, blocuri, case, nevoi specifice — ex. Brașov: hidroizolație montană + închiriere turistică; Oradea: Art Nouveau + balnear Felix). CTA → cont gratuit/specialist. În `sitemap-static.xml`, clasificate `local/local_cluj`. Servicii = servicii PropManage reale (aceeași ofertă), diferențierea = context local.
+- **Internal linking**: DI city → apartament/casă/renovare + servicii-pentru-casă (același oraș, unde există) + orașe vecine; hub servicii → Scorul Casei/Cartea Casei/Digital Twin/Imobile Verificate/specialiști + huburi surori. Fără linkuri artificiale.
+- **Project types**: living/bucătărie/baie/dormitor/apartament-2/3-camere + vila/horeca (Faza 3) acoperă lista. Restul = CANDIDATE (fără conținut distinct suficient acum).
+
+**Verificare (PASS)**: pytest `test_seo_national_iter230` (registry + gate index:true pe toate 9 + sitemap DI 9 + huburi 6) + `test_seo_growth_engine_iter229` + `test_design_interior_routing_iter219` + `test_seo_admin_iter218` = **24/24**; screenshot DI Târgu Mureș (H1+Secession+robots index+CTA) și hub Brașov (H1+conținut montan). Frontend build 0 erori.
+**INDEX**: 9 DI cities + 6 local hubs (+17 stiluri/2 project-types/blog din Faza 3). **CANDIDATE (faza următoare)**: alte orașe DI (Zalău/Deva prezente; extra doar cu conținut autorat), `/servicii-pentru-casa` alte orașe, DI×project-type suplimentare, articole blog originale (Content Factory = fază separată). **NOINDEX neschimbat** (reguli Marketplace/specialist/HartaBlocuri neatinse). Fără deploy.
+
+---
+
+
+## 📊 ACQUISITION ATTRIBUTION + PROSPECTING ECONOMICS — Faza 3 (25 sept 2026)
+
+**Cerere**: completare goluri peste Faza 1+2 (fără reconstrucție, fără sistem nou de tracking, fără atingeri SEO/sitemap/robots/canonical, fără deploy). Signup attribution pe audiență; prospecting extins doar cu date reale; model de venit configurat; cost indisponibil onest.
+
+**Implementat (reutilizând `marketing_conversions`/`analytics_sessions`/`referral_invites`/`marketplace_*`)**:
+- `analytics_growth.TrackEvent` + ingest: conversia `sign_up` poartă acum `role` (owner/specialist/designer); `Auth.jsx` `trackConversion("sign_up",{role})` + `analytics.js trackConversion` acceptă `role`.
+- `seo-organic`: NOU `signups_by_audience` (owner/specialist/designer/unknown, cu `by_source`), `signup_source_available` (false pe preview — `marketing_attributions` gol; rol backfill din `visitor_identities`, sursă onest „indisponibilă pe Preview"), `signups_total`.
+- Prospecting extins: `invitations_by_role` (client 13/specialist 4), `leads_by_source` (admin/marketplace_portal), `leads_by_stage` (new/qualified), `pipeline_estimated_value` (A · 6000 RON estimat) SEPARAT de `revenue_generated` (B · realizat), `revenue_model` (C · valori reale din `commissions`: per_lead/abonament/procent), `cost_per_invitation=None` + `cost_note` „indisponibil — nu există date de cost". `invitations_claimed` include acum status `registered`.
+- UI `SeoOrganicTab`: card „Signups pe audiență" + panou prospectare extins (roluri, leads pe sursă/etapă, pipeline vs venit, model de venit per partener, cost indisponibil). Un singur dashboard, structură păstrată.
+
+**Verificare (PASS)**: pytest `test_acquisition_attribution_iter229` 15/15 (classify_source matrix, _audience_of_role, seo-organic shape, pipeline≠revenue, cost unavailable, signup role e2e, auth guard) + GSC 10/10; screenshot dashboard confirmă toate secțiunile cu date reale. Frontend build 0 erori.
+**Date reale**: prospecting complet (invitații/parteneri/leads/pipeline). **Indisponibil**: cost prospectare (nu există date); source→signup pe preview (`marketing_attributions` gol — funcționează pe producție). Fără deploy.
+
+---
+
+## 🌱 SEO GROWTH ENGINE — Faza 3 (stiluri + project types + /blog) (25 sept 2026)
+
+**Cerere**: extindere organică RO controlată (fără doorway/duplicat/volum fără valoare, fără atingeri robots/canonical/sitemap-architecture/Marketplace&specialist indexability, fără deploy). Reutilizează infra SEO existentă.
+
+**Implementat (conținut distinct, INDEX, în infra existentă)**:
+- **Style library +8** (`designInterior.js DI_STYLES` + `seo_design.DESIGN_STYLES` → 9→17): contemporary, mid-century, transitional, wabi-sabi, biophilic, quiet-luxury, coastal, maximalist — fiecare cu definiție/caracteristici/materiale/paletă/spații/avantaje-limitări/CTA distinct. Randate de `DesignInteriorPage kind=style`, în `sitemap-design.xml`, clasificate `style/design_interior`.
+- **Project types +2** (`DI_PAGES` + `DESIGN_PAGES`): `/design-interior/vila` (niveluri, exterior) + `/design-interior/horeca` (restaurante/cafenele/hoteluri, fluxuri, norme). Conținut B2B/rezidențial distinct, CTA.
+- **/blog editorial hub** NOU (`BlogIndex.jsx`, rută `/blog`, lazy): motor editorial care REUTILIZEAZĂ `GHIDURI` (26 articole) organizate în 6 clustere comerciale (Design, Renovare&Costuri, Audit&Evaluare, Imobile Verificate, Specialiști + cluster Stiluri) cu intro original per cluster, CTA real per cluster (design/renovare/evaluare/imobile/specialist) + internal linking la servicii și style pages. Distinct de `/community` (neatins), fără pagini thin noi. În `sitemap-static`, clasificat `editorial-hub/blog`, link în footer.
+
+**Verificare (PASS)**: pytest `test_seo_growth_engine_iter229` 8/8 (registry 17 stiluri, vila/horeca, clasificare, sitemap) + `test_design_interior_routing_iter219` + `test_seo_admin_iter218` 11/11 (child_count 7 neschimbat); screenshot /blog (6 clustere, 26 carduri, cluster stiluri) + style page wabi-sabi randează. Build 0 erori. Sitemap: 17 stiluri + vila/horeca în sitemap-design; /blog în sitemap-static.
+**CANDIDATE / faza următoare** (nepublicat — necesită conținut local distinct autorat, anti-doorway): expansiune Design Interior națională pe orașe (Alba Iulia, Turda, Zalău, Bistrița, Târgu Mureș, Satu Mare, Arad, Deva, Hunedoara etc.), `/servicii-pentru-casa/<oraș>` național, project types suplimentare (living/bucătărie/baie/dormitor există deja), articole blog originale noi. Fără deploy.
+
+---
+
+
+## 🎯 SEO RANKING + CONVERSION — Faza 2 (CTA per cluster, 8 pagini) (25 sept 2026)
+
+**Cerere**: pe cele 8 pagini prioritare (impresii + poziții slabe) — title/meta/H1/prime secțiuni/internal linking/CTA. Fără pagini noi, fără deploy, fără robots/canonical/sitemap/indexability/Marketplace/tracking.
+
+**Constatare**: title/meta/H1 + primele secțiuni erau DEJA optimizate keyword-rich pe toate cele 8 (probleme-casa, ghid cost-renovare, design apartament-2-camere/cluj-napoca, preturi dinamic din `price_seo.py`) → NU le-am rescris (nu stric ce funcționează). Gap real = **CTA de conversie**.
+
+**Implementat (CTA per cluster + internal linking)**:
+- `DesignInteriorPage.jsx`: CTA implicit „Cere ofertă pentru design interior" → **„Începe proiectul de design"** (acoperă /design-interior/apartament-2-camere + /cluj-napoca).
+- `PreturiPage.jsx`: pe lângă „Cere oferte gratuit" (→/register), CTA secundare noi **„Caută un specialist"** (→/marketplace) + **„Evaluează-ți casa gratuit"** (→/scorul-casei) — acoperă instalatii-electrice, gresie-faianta, toate paginile de preț.
+- `GhidPage.jsx`: adăugat `cost-renovare-apartament-2-camere` la `SCORE_CTA_SLUGS` → CTA „Evaluează-ți casa gratuit" (cere o evaluare) →/scorul-casei.
+- `ProblemaPage.jsx`: CTA „Evaluează-ți casa gratuit" →/scorul-casei era deja prezent (fisuri-pereti, mucegai-igrasie, umezeala-pereti).
+
+**Verificare (PASS)**: parse + frontend build 0 erori; randare /preturi/instalatii-electrice cu cele 3 CTA (preturi-cta, preturi-cta-specialist, preturi-cta-evaluare) + H1 dinamic corect. „amenajare birou firmă" NU a fost creat (doar notat pentru viitor dacă GSC justifică). Fără deploy — READY FOR REVIEW.
+
+---
+
+
+## 🎯 ACQUISITION INTELLIGENCE — Faza 2 (surse separate + prospecting) (25 sept 2026)
+
+**Implementat (reutilizând infra, fără deploy, fără atingerea SEO indexability/sitemap/robots/canonical/Marketplace)**:
+- `analytics_growth.classify_source`: separare **Instagram vs Facebook** (`instagram`→instagram, `facebook.com/fb.com`→facebook) + sursă nouă **bot** (utm/campaign `bot|prospecting|outreach`); `accounts.google.com`→other; Google Search rămâne organic.
+- `_refine_source`: etichete distincte Instagram (social) / Facebook (social) / Bot–Prospecting.
+- Endpoint `seo-organic` extins: per sursă acum **signups + leads** (din `marketing_conversions.action`: sign*→signup, lead/request/offer/form→lead); **bot exclus** din traficul uman (`traffic`), raportat separat; NOU bloc **`prospecting`** din `referral_invites` (invitations_sent/claimed→signup) + `marketplace_partners` (prospected/signed=linked_user_id/verified=tier) + `marketplace_leads` (leads), cu `by_trade` și `by_city`.
+- UI `SeoOrganicTab`: coloane Signups/Leads în tabelul de surse + panou „Prospectare specialiști (bot — separat de traficul uman)".
+
+**Verificare (PASS)**: classify_source unit (instagram/facebook/bot/accounts.google/google-search corecte); endpoint real (preview): surse direct/other/whatsapp/google_organic + prospecting {inv 17, claimed 16, parteneri 7, signed 4, verified 7, leads 8, by_trade, by_city Cluj 6}; UI randează sursele + funnel onest (GSC „—" neconectat) + panou prospectare; frontend build 0 erori. **Limite reale de date**: GSC neconectat pe preview (producție îl are); signups/leads per sursă depind de `marketing_conversions` populat (preview: mai ales direct/lead_form → alte surse 0, real nu mock); rândurile Instagram/Facebook apar doar când există trafic real din ele. Fără deploy — READY FOR REVIEW.
+
+---
+
+
+## 🔬 SEO ACQUISITION INTELLIGENCE — Faza 1 (validare attribution + fix) (25 sept 2026)
+
+**Root cause discrepanță GSC (1 click) vs analytics (28 „organic sessions")**: `classify_source` clasifica orice referrer cu „google" ca sursă „google", INCLUSIV redirect-ul OAuth login `accounts.google.com` → traficul de login apărea ca „Google organic", iar `/login`, `/auth/callback`, `/client` apăreau ca landing pages organice. Preview DB ≠ producție (preview are 1 sesiune google); cele 28 sunt din producție, dar logica e independentă de mediu și confirmată (sesiune `/login` clasificată google în preview).
+
+**Fix (doar attribution/reporting, ZERO modificări SEO indexability/sitemap/robots/canonical)**: (1) `analytics_growth.classify_source` — referrer `accounts.google.com`/`myaccount.google.com` → „other" (nu organic); `google.com/search` rămâne organic. (2) `seo-organic` endpoint — căile de sistem/auth (`_SEO_SYSTEM_PREFIXES`: /login,/register,/auth,/client,/specialist,/admin,/account,/dashboard,/my-home,...) excluse din landing pages organice + counter transparent `organic_system_excluded` + `qualified_organic_sessions`. (3) `SeoOrganicTab` afișează „Sesiuni organice calificate" + excluse. FB/IG separation DOAR descrisă (nu implementată, per cerință).
+
+**Verificare (PASS)**: classify_source unit (accounts.google→other, google/search→google, wa.me→whatsapp); `_is_system_path` corect (/auth/callback,/login,/client=True; /design-interior=False); seo-organic returnează noile câmpuri; GSC suite 10/10; frontend build 0 erori. Fără deploy.
+
+---
+
+
+## 🔧 GSC property target → https://propmanage.ro/ (25 sept 2026)
+
+**Cauză**: contul OAuth `danieligna1@gmail.com` are acces la property-ul URL-prefix `https://propmanage.ro/`, NU la `sc-domain:propmanage.ro` → API returna `property_no_access`. **Fix**: schimbat target-ul GSC implicit din `sc-domain:propmanage.ro` în `https://propmanage.ro/`. Fără integrare/OAuth client/Service Account nou; fără deploy.
+
+**Modificat**: `backend/routes/admin_seo.py` — default `seo_gsc_oauth_start(property=...)` și fallback `prop` din callback: `sc-domain:propmanage.ro` → `https://propmanage.ro/`; `property_expected`/help/eroare conectare actualizate să conducă cu URL-prefix. `frontend/src/pages/admin/AdminSEO.jsx` — default `prop` state, mesaj `property_no_access`, 2 placeholder-e → `https://propmanage.ro/`. `_gsc_list_sites` rămâne generic (`prop in sites`), verifică acum URL-prefix. Refresh token NU e șters/recreat în cod (reautorizare manuală). **Nemodificat**: OAuth flow/scopes/PKCE/state/refresh handling/callback URI/admin auth/cache/date-lag/seo-organic endpoint & UI/GSC UI. Doar mențiuni informative păstrează `sc-domain` ca exemplu alternativ (nu ca target).
+
+**Teste**: `tests/test_gsc_oauth_iter220.py` actualizat (param → https) + 2 teste noi (`test_gsc_property_target_is_url_prefix` decode state → `p == https://propmanage.ro/` + `property_expected`; `test_gsc_list_sites_matches_url_prefix_property` mock sites.list). **10/10 PASS**; frontend build 0 erori. READY FOR DEPLOY.
+
+---
+
+
+## 🔗 GSC OAuth — finalizat READY FOR DEPLOY (25 sept 2026)
+
+**Cerere Fondator**: finalizează conectarea GSC prin **OAuth** (nu Service Account), reutilizând clientul Google existent. Fără deploy — Fondatorul face manual Publish + consimțământul pe propmanage.ro.
+
+**Constatare**: fluxul OAuth era DEJA implementat complet în `admin_seo.py`: `/gsc/oauth/start` (scope minim `webmasters.readonly`, `access_type=offline`, `prompt=consent`, PKCE S256, state JWT semnat 15 min cu property+code_verifier+email admin), `/gsc/oauth/callback` (validează state, schimbă code→token prin POST direct la Google, cere refresh_token + scope, stochează refresh_token server-side în `db.seo_config`, redirect relativ `/admin?tab=seo&gsc=connected`), `_gsc_config`/`_gsc_build_credentials`/`_gsc_run_query`, UI Admin→SEO→GSC cu buton „Conectează cu Google" + stare Connected (fără token-uri afișate) + report 7d/28d/3m. `seo-organic` deja reutilizează aceleași helpere.
+
+**Completat (singurul gap)**: verificarea accesului la property în callback (secțiunea 5 + 12 — să nu marcăm fals „connected"): NOU `_gsc_list_sites(cfg)` (Search Console `sites.list`) apelat în callback după obținerea refresh_token; dacă `sc-domain:propmanage.ro` nu e în lista contului → `gsc=error&reason=property_no_access`, NU persistă config. Dacă listarea eșuează (rețea) → continuă best-effort. Mesaj UI clar pentru `property_no_access` în `AdminSEO.jsx`.
+
+**Redirect URI (producție, nemodificat)**: `https://propmanage.ro/api/admin/seo/gsc/oauth/callback`. Consimțământul se finalizează pe producție, nu pe preview.
+
+**Verificare (PASS pe preview)**: `oauth/start` returnează URL consent real (scope minim, PKCE S256, state, client_id, redirect_uri prod); guards 401 (fără cookie) / 403 (client); callback validează missing_code/bad_state/access_denied cu redirect corect; diagnostic + `seo-organic` rămân onest `not_connected` (fără succes fals); frontend build 0 erori. **Rămâne manual**: deploy pe propmanage.ro + Admin→SEO→GSC→„Conectează cu Google" cu cont care are acces la property + consimțământ. **Nemodificat**: SEO pages/sitemap/robots/canonical/noindex/indexability/Marketplace/HartaBlocuri/specialist&design SEO/UTM/Analytics tracking/Google Login/structura UI seo-organic. Fără Publish/Deploy.
+
+---
+
+
+## 🔍📊 SEO ORGANIC GROWTH / Search Intelligence — Analytics read-only (25 sept 2026)
+
+**Cerere Fondator**: modul Admin care corelează date REALE (GSC + analytics intern + UTM + conversii) ca să răspundă „SEO-ul aduce oameni/lead-uri reale sau doar pagini?". STRICT read-only, fără mock, fără atingerea paginilor/sitemap/robots/canonical/indexability/Marketplace/HartaBlocuri. Fără deploy.
+
+**AUDIT (reutilizat, nemodificat)**: GSC = `admin_seo.py` (`_gsc_config`/`_gsc_run_query`/`/gsc/report`, OAuth pe clientul de login sau Service Account; degradează onest la `not_connected`). Analytics = `analytics_growth.py` (`analytics_sessions` cu `source`/`entry_path`/`utm_*`/`day`, `analytics_events` type=intent cu `intent_signal`/`path`, `classify_source` google/facebook/whatsapp/direct/qr/other). Conversii = `marketing_conversions` (cheia reală `action`, cu `source`/`gclid`/`utm_*`) + `specialist_local_conversions`. UTM deja capturat în tracker (`analytics.js`/track) — REUTILIZAT, fără al doilea sistem.
+
+**LIVRAT (read-only)**:
+- NOU `GET /api/admin/analytics/seo-organic?period=7|28|90` (`analytics_growth.py`, admin-only, cache 10 min): GSC overview/queries/pages (reuse) SAU `not_connected`; trafic pe sursă cu **separare organic vs cpc** la read-time (`_refine_source`: gclid/utm_medium=cpc → `google_ads`; altfel `google_organic`); `ads_connected`; totals organice (sessions/CTA/conv/CVR); landing pages din `entry_path` (sesiuni organice + CTA + conversii); funnel impresii→clicks→sesiuni→CTA→lead/signup cu split owner/specialist/designer/neatribuit; `signals` factuale per pagină („Are impressions dar puține clicks"/„Are clicks"/„Are organic traffic"/„Are CTA"/„Are conversions"/„Fără date suficiente"). Zero mock — stări oneste „not_connected"/„no data".
+- NOU `frontend/src/pages/admin/analytics/SeoOrganicTab.jsx` + tab „SEO Organic Growth" în `AnalyticsGrowthPage.jsx` (selector 7/28/90, KPI organice, GSC cu badge NECONECTAT + link Admin→SEO→GSC, tabel surse organic/Ads/social/direct separate, funnel + audiență, „Ce caută oamenii" GSC, pagini+semnale). Dashboard-ul existent NEATINS.
+
+**Verificare (PASS)**: build 0 erori; endpoint real via curl 7/28/90 (direct 183 / other 38 / google_organic 1; conv 3; GSC not_connected; ads „no connected data"); guard auth 401 (fără cookie) / 403 (client); UI randează tab-ul cu date reale + stări oneste. **Limitări**: GSC neconectat pe preview (lipsesc `GSC_SERVICE_ACCOUNT_JSON`+`GSC_PROPERTY` sau consimțământul OAuth) → panourile GSC arată onest „neconectat"; Google Ads/cpc = fără date (0 sesiuni gclid); Facebook/Instagram lumped în „social" (moștenit din `classify_source`). **No SEO pages, sitemap, robots, canonical or indexability rules were changed.** FĂRĂ deploy.
+
+---
+
+
 ## 📊 SPECIALIST LOCAL — Dovezi sociale reale + Tracking conversie (18 sept 2026)
 
 **Cerere Fondator** (2 enhancement-uri peste paginile de recrutare `/devino-specialist/[categorie]/[localitate]`): (1) dovezi sociale REALE (câți specialiști verificați + câte lucrări în zonă); (2) tracking `spec_local_cta` → funnel de înregistrare (ce localitate/meserie aduce conturi). Fără date inventate, fără atingerea regulii marketplace.
