@@ -13,7 +13,7 @@ Detalii complete: `docs/migrare-vercel/04-vercel.md`.
 - Verificare locala: `cd frontend && BACKEND_URL=http://localhost:8001 yarn build`.
 
 ## Backend (Vercel `propmanage-api`, Root Directory `backend`)
-- Functie Python FastAPI (`server.py` / `app`), `vercel.json` in `backend/`, maxDuration 60 s, doar `/tmp` scriibil.
+- Functie Python FastAPI (`server.py` / `app`), `vercel.json` in `backend/`, maxDuration 300 s (Pro, Fluid Compute; tick implicit 50 s, CRON_TICK_BUDGET_S), doar `/tmp` scriibil.
 - Fara scheduler APScheduler: joburile ruleaza prin Vercel Cron `GET /api/internal/cron/tick` (Bearer `CRON_SECRET`, doar production, `*/10` cere Pro; Deployment Protection nu trebuie sa blocheze cron-ul).
 - Startup greu doar la cerere: `POST /api/admin/bootstrap` (admin) sau `RUN_STARTUP_TASKS=true`.
 - DB: `SUPABASE_DB_URL` pe pooler Supabase mod tranzactie (port 6543); pool 2 pe Vercel.
