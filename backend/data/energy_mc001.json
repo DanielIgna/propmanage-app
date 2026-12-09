@@ -192,6 +192,41 @@
    "insulated": null
   }
  },
+ "apartment_positions": [
+  "ground_floor",
+  "middle",
+  "top_floor"
+ ],
+ "apartment_position_factors": {
+  "_note": "Multiplica nevoia de incalzire a apartamentului. top_floor fara acoperis (acoperisul e in envelope_factors.roof).",
+  "ground_floor": null,
+  "middle": null,
+  "top_floor": null
+ },
+ "corner_apartment_factor": null,
+ "typology_priors": {
+  "_note": "Optional, NU blocheaza calculul. Nevoia de incalzire de referinta pe tipologia blocului (harta blocurilor), folosita doar cand valoarea e completata si validata de auditor; altfel se foloseste reference_heat_need_kwh_m2.",
+  "C1": {
+   "label": "Bloc panouri prefabricate P+4, era comunista",
+   "reference_heat_need_kwh_m2": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   }
+  },
+  "C4": {
+   "label": "Turn de locuit, regim inalt",
+   "reference_heat_need_kwh_m2": {
+    "I": null,
+    "II": null,
+    "III": null,
+    "IV": null,
+    "V": null
+   }
+  }
+ },
  "heating_systems": {
   "district_heating": {
    "carrier": "district_heating",

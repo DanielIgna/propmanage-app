@@ -136,3 +136,43 @@ def test_lead_deduplicat_pe_zi(env):
     env.client.post("/api/public/lead-magnet", json=lead())
     r = env.client.post("/api/public/lead-magnet", json=lead(email="ana@example.com"))
     assert r.json()["deduped"] is True and len(env.coll.docs) == 1
+
+
+# ---------------------------------------------------------------- L4: precompletare din bloc
+OID = "65a1b2c3d4e5f60718293a4b"
+BLOC = {
+    "_id": __import__("bson").ObjectId(OID), "name": "Bloc C3", "address": "Str. Exemplu 1", "city": "Cluj-Napoca",
+    "context": {"lat": 46.77, "lng": 23.6, "external_sources": {"hartablocuri": {"raw": {
+        "construction_year": 1982, "judet": "Cluj", "era": "comunistă", "structura": "panouri prefabricate",
+        "regim_inaltime": "P+4", "lat": 46.77, "lng": 23.6}}}},
+}
+
+
+def test_prefill_din_bloc_fara_coordonate():
+    out = energy_estimate_public.prefill_from_building(BLOC)
+    assert out["answers"] == {"dwelling_type": "apartment", "year_band": "1978_1989", "county": "cluj",
+                              "typology": "C1"}
+    assert out["building"]["floors_above_ground"] == 4
+    assert "neverificate" in out["source"]
+    assert "46.77" not in str(out) and "lat" not in str(out)
+
+
+def test_prefill_bloc_fara_date_harta():
+    out = energy_estimate_public.prefill_from_building({"_id": BLOC["_id"], "name": "X", "context": {}})
+    assert out["answers"] == {"dwelling_type": "apartment"}
+
+
+def test_prefill_endpoint(env, monkeypatch):
+    class Coll:
+        async def find_one(self, q):
+            return BLOC if str(q["_id"]) == OID else None
+    monkeypatch.setattr(energy_estimate_public, "db", types.SimpleNamespace(buildings=Coll()))
+    r = env.client.get(f"/api/public/energy-estimate/prefill?building_id={OID}")
+    assert r.status_code == 200 and r.json()["answers"]["year_band"] == "1978_1989"
+    assert env.client.get("/api/public/energy-estimate/prefill?building_id=nu-e-id").status_code == 404
+    assert env.client.get("/api/public/energy-estimate/prefill?building_id=65a1b2c3d4e5f60718293a4c").status_code == 404
+
+
+def test_options_are_pozitia(env):
+    o = env.client.get("/api/public/energy-estimate/options").json()
+    assert [x["value"] for x in o["apartment_position"]] == ["ground_floor", "middle", "top_floor"]

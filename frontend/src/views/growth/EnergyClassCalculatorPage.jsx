@@ -1,15 +1,17 @@
 // Calculator clasă energetică (P3). Calculul rulează DOAR pe server (/api/public/energy-estimate);
 // cât timp metodologia nu e validată (`options.ready === false`) pagina arată formularul + captarea emailului.
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, ArrowLeft, Loader2, Mail, Leaf, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Building2, ArrowLeft, Loader2, Mail, Leaf, AlertTriangle, CheckCircle2, MapPin, X } from "lucide-react";
 import axios from "axios";
 import { CALC_FAQ, NOT_READY_TEXT } from "@/data/calculatorEnergetic";
+import { BuildingDiscovery } from "@/components/BuildingDiscovery";
 
 const API = process.env.NEXT_PUBLIC_BACKEND_URL;
 
 const FIELDS = [
   { id: "dwelling_type", q: "Tipul locuinței" },
+  { id: "apartment_position", q: "Poziția apartamentului în bloc", optional: true },
   { id: "year_band", q: "Anul construcției" },
   { id: "area_m2", q: "Suprafața utilă (m²)", type: "number", min: 10, max: 2000 },
   { id: "county", q: "Județul (pentru zona climatică)", type: "select" },
@@ -20,6 +22,13 @@ const FIELDS = [
   { id: "dhw", q: "Apa caldă" },
   { id: "pv_kwp", q: "Panouri fotovoltaice (kWp, 0 dacă nu ai)", type: "number", min: 0, max: 50 },
 ];
+
+// Întrebări care depind de răspunsuri: poziția doar la apartament; acoperișul doar la casă sau la ultimul etaj.
+const visible = (f, a) => {
+  if (f.id === "apartment_position") return a.dwelling_type === "apartment";
+  if (f.id === "roof") return a.dwelling_type !== "apartment" || !a.apartment_position || a.apartment_position === "top_floor";
+  return true;
+};
 
 const fmt = (r, d = 0) => `${Number(r[0]).toFixed(d)}–${Number(r[1]).toFixed(d)}`;
 
@@ -35,7 +44,47 @@ export default function EnergyClassCalculatorPage({ initialData = null }) {
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");
 
-  const set = (id, v) => { setAnswers((a) => ({ ...a, [id]: v })); setResult(null); };
+  const [building, setBuilding] = useState(null);
+  const [prefilled, setPrefilled] = useState([]);
+  const [prefillSource, setPrefillSource] = useState("");
+  const [prefillError, setPrefillError] = useState("");
+
+  const set = (id, v) => {
+    setAnswers((a) => ({ ...a, [id]: v }));
+    setPrefilled((p) => p.filter((k) => k !== id)); // modificat de utilizator → nu mai e „din hartă”
+    setResult(null);
+  };
+
+  const loadPrefill = async (buildingId) => {
+    setPrefillError("");
+    try {
+      const { data } = await axios.get(`${API}/api/public/energy-estimate/prefill`, { params: { building_id: buildingId } });
+      setBuilding(data.building);
+      setPrefilled(data.prefilled || []);
+      setPrefillSource(data.source || "");
+      setAnswers((a) => ({ ...a, ...data.answers }));
+      setResult(null);
+    } catch {
+      setPrefillError("Nu am găsit datele blocului. Completează răspunsurile manual.");
+    }
+  };
+
+  const clearBuilding = () => {
+    setAnswers((a) => {
+      const next = { ...a };
+      prefilled.forEach((k) => { delete next[k]; });
+      delete next.typology;
+      return next;
+    });
+    setBuilding(null); setPrefilled([]); setResult(null);
+  };
+
+  // ?bloc=<id> (din pagina publică a blocului) — citit doar în browser, după hidratare.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("bloc");
+    if (id && options) loadPrefill(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const calculate = async (e) => {
     e.preventDefault();
@@ -93,7 +142,7 @@ export default function EnergyClassCalculatorPage({ initialData = null }) {
         </div>
         <h1 className="font-serif text-3xl sm:text-4xl font-semibold mb-3">Calculator clasă energetică pentru locuința ta</h1>
         <p className="text-stone-400 mb-6">
-          Răspunde la 10 întrebări și afli clasa energetică estimată (A–G), consumul de energie primară, emisiile CO2
+          Pornește de la blocul tău sau răspunde la câteva întrebări și afli clasa energetică estimată (A–G), consumul de energie primară, emisiile CO2
           și măsurile cu cel mai mare efect. Estimarea e orientativă și nu înlocuiește certificatul energetic.
         </p>
 
@@ -107,18 +156,58 @@ export default function EnergyClassCalculatorPage({ initialData = null }) {
         {!options ? (
           <p className="text-stone-400">Calculatorul nu e disponibil momentan. Încearcă din nou mai târziu.</p>
         ) : (
+          <>
+          <section className="glass-strong rounded-2xl p-5 mb-4" data-testid="ec-building">
+            <p className="text-sm font-semibold mb-1 flex items-center gap-2"><MapPin className="w-4 h-4 text-[#d4ff3a]" /> Locuiești la bloc? Găsește-ți blocul</p>
+            {building ? (
+              <div className="flex items-start justify-between gap-3" data-testid="ec-building-selected">
+                <div className="text-sm">
+                  <div className="font-semibold text-stone-100">{building.name}</div>
+                  <div className="text-xs text-stone-400">
+                    {[building.address, building.construction_year && `construit ${building.construction_year}`,
+                      building.regime || (building.floors_above_ground && `${building.floors_above_ground} etaje`), building.structure]
+                      .filter(Boolean).join(" · ")}
+                  </div>
+                  {building.typology_label && <div className="text-xs text-stone-400">{building.typology_label}</div>}
+                  <div className="text-[11px] text-amber-300/80 mt-1">{prefillSource}. Verifică și corectează răspunsurile marcate.</div>
+                </div>
+                <button type="button" onClick={clearBuilding} className="text-xs text-stone-400 hover:text-white flex items-center gap-1 shrink-0" data-testid="ec-building-clear">
+                  <X className="w-3 h-3" /> Schimbă
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-stone-500 mb-3">Completăm din harta blocurilor anul construcției și județul; tu confirmi.</p>
+                <BuildingDiscovery onSelect={(b) => loadPrefill(b.id)} />
+              </>
+            )}
+            {prefillError && <p className="text-xs text-red-400 mt-2" data-testid="ec-prefill-error">{prefillError}</p>}
+          </section>
           <form onSubmit={calculate} className="glass-strong rounded-2xl p-5 space-y-4" data-testid="ec-form">
-            {FIELDS.map((f, i) => (
+            {FIELDS.filter((f) => visible(f, answers)).map((f, i) => (
               <label key={f.id} className="block">
-                <span className="block text-sm mb-1.5"><span className="text-stone-500 mr-1">{i + 1}.</span>{f.q}</span>
+                <span className="block text-sm mb-1.5">
+                  <span className="text-stone-500 mr-1">{i + 1}.</span>{f.q}
+                  {prefilled.includes(f.id) && (
+                    <span className="ml-2 text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300" data-testid={`ec-prefilled-${f.id}`}>
+                      din harta blocurilor, neverificat
+                    </span>
+                  )}
+                </span>
                 {f.type === "number" ? (
                   <input type="number" min={f.min} max={f.max} step="any" className={input}
                     value={answers[f.id] ?? ""} onChange={(e) => set(f.id, e.target.value)} required={f.id === "area_m2"} />
                 ) : (
-                  <select className={input} value={answers[f.id] ?? ""} onChange={(e) => set(f.id, e.target.value)} required>
-                    <option value="" disabled>Alege…</option>
+                  <select className={input} value={answers[f.id] ?? ""} onChange={(e) => set(f.id, e.target.value)} required={!f.optional}>
+                    <option value="" disabled={!f.optional}>{f.optional ? "Nu știu" : "Alege…"}</option>
                     {(options[f.id] || []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                   </select>
+                )}
+                {f.id === "apartment_position" && (
+                  <span className="flex items-center gap-2 mt-2 text-xs text-stone-400">
+                    <input type="checkbox" checked={!!answers.corner} onChange={(e) => set("corner", e.target.checked)} data-testid="ec-corner" />
+                    Apartament de colț (doi pereți spre exterior)
+                  </span>
                 )}
               </label>
             ))}
@@ -130,6 +219,7 @@ export default function EnergyClassCalculatorPage({ initialData = null }) {
             )}
             {calcError && <p className="text-sm text-red-400">{calcError}</p>}
           </form>
+          </>
         )}
 
         {result && (

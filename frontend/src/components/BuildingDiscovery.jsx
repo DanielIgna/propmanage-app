@@ -15,7 +15,7 @@ const SOURCE_BADGE = {
   propmanage: { label: "PropManage", cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
 };
 
-export const BuildingDiscovery = () => {
+export const BuildingDiscovery = ({ onSelect } = {}) => {
   const [q, setQ] = useState("");
   const [results, setResults] = useState([]);
   const [total, setTotal] = useState(0);
@@ -42,6 +42,37 @@ export const BuildingDiscovery = () => {
     }, 350);
     return () => timer.current && clearTimeout(timer.current);
   }, [q]);
+
+  // Mod compact (ex. calculatorul de clasă energetică): fără hartă, fără link de înregistrare;
+  // alegerea blocului se întoarce prin onSelect(bloc).
+  if (onSelect) {
+    return (
+      <div data-testid="building-discovery-compact">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-500" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Adresa sau numele blocului…"
+            className="w-full bg-black/40 border border-white/10 rounded-xl pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:border-[#d4ff3a]/60"
+            data-testid="discovery-search-input" />
+        </div>
+        {touched && (
+          <div className="mt-2 space-y-1.5">
+            {loading && <p className="text-xs text-stone-500" data-testid="discovery-loading">Căutăm blocuri…</p>}
+            {!loading && results.length === 0 && <p className="text-xs text-stone-500" data-testid="discovery-empty">Niciun bloc găsit. Poți completa răspunsurile manual.</p>}
+            {!loading && results.map((b) => (
+              <button type="button" key={b.id} onClick={() => onSelect(b)} data-testid={`discovery-result-${b.id}`}
+                className="w-full text-left flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-3 hover:border-[#d4ff3a]/30">
+                <Building2 className="w-4 h-4 text-stone-400 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold text-stone-100 truncate">{b.name}</span>
+                  <span className="block text-xs text-stone-500 truncate">{b.address}{b.neighborhood ? ` · ${b.neighborhood}` : ""}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <section id="gaseste-blocul" className="relative py-24 px-6 bg-[#0a0a0b] border-t border-white/5" data-testid="building-discovery">

@@ -208,6 +208,7 @@ export const BlocuriBuildingDetail = () => {
             </Link>
             <Link to="/cartea-casei" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm border border-white/15 hover:border-[#d4ff3a]/40" data-testid="blocuri-cta-cartea"><Home className="w-4 h-4" /> Cartea Casei</Link>
             <Link to="/scorul-casei" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm border border-white/15 hover:border-[#d4ff3a]/40" data-testid="blocuri-cta-health"><ShieldCheck className="w-4 h-4" /> Scorul Casei</Link>
+            <a href={`/calculator-clasa-energetica?bloc=${encodeURIComponent(id)}`} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm border border-white/15 hover:border-[#d4ff3a]/40" data-testid="blocuri-cta-energy"><Home className="w-4 h-4" /> Estimează clasa pentru acest bloc</a>
           </div>
         </div>
       </div>

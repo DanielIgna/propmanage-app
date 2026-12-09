@@ -46,6 +46,8 @@ def synthetic_config():
     cfg["energy_price_eur_per_kwh"] = {"electricity": 0.25, "natural_gas": 0.08, "district_heating": 0.09, "biomass": 0.05}
     cfg["carbon_price_scenario_eur_per_t"] = 45
     cfg["county_zone"] = {c: zones[i % len(zones)] for i, c in enumerate(ee.COUNTIES)}
+    cfg["apartment_position_factors"].update({"ground_floor": 1.15, "middle": 0.9, "top_floor": 1.1})
+    cfg["corner_apartment_factor"] = 1.1
     return cfg
 
 
@@ -127,3 +129,63 @@ def test_clasa_g_peste_ultimul_prag():
 def test_intrari_invalide(patch):
     with pytest.raises(ee.InvalidInput):
         ee.estimate({**BASE, **patch}, synthetic_config())
+
+
+# ---------------------------------------------------------------- L4: bloc, poziție, tipologie
+@pytest.mark.parametrize("year,band", [
+    (1955, "pre1960"), (1960, "1960_1977"), (1977, "1960_1977"), (1978, "1978_1989"), ("1985", "1978_1989"),
+    (1990, "1990_2005"), (2005, "1990_2005"), (2006, "2006_2015"), (2016, "post2015"),
+    (None, None), ("necunoscut", None), (1500, None),
+])
+def test_an_exact_pe_banda_calculatorului(year, band):
+    assert ee.year_to_band(year) == band
+
+
+@pytest.mark.parametrize("name,key", [
+    ("Cluj", "cluj"), ("Bistrița-Năsăud", "bistrita-nasaud"), ("Municipiul București", "bucuresti"),
+    ("Județul Argeș", "arges"), ("Atlantida", None), (None, None),
+])
+def test_judet_pe_cheia_calculatorului(name, key):
+    assert ee.county_key(name) == key
+
+
+def test_configuratia_reala_are_pozitia_necompletata():
+    missing = ee.missing_values(ee.load_config())
+    assert {"apartment_position_factors.ground_floor", "apartment_position_factors.middle",
+            "apartment_position_factors.top_floor", "corner_apartment_factor"} <= set(missing)
+    assert not any(m.startswith("typology_priors") for m in missing)  # opționale, nu blochează
+
+
+def test_pozitia_schimba_consumul_apartamentului():
+    cfg = synthetic_config()
+    mid = ee.estimate({**BASE, "apartment_position": "middle"}, cfg)["primary_kwh_m2_range"][0]
+    gnd = ee.estimate({**BASE, "apartment_position": "ground_floor"}, cfg)["primary_kwh_m2_range"][0]
+    corner = ee.estimate({**BASE, "apartment_position": "middle", "corner": True}, cfg)["primary_kwh_m2_range"][0]
+    unknown = ee.estimate(BASE, cfg)["primary_kwh_m2_range"][0]
+    assert mid < unknown < gnd
+    assert corner > mid
+
+
+def test_acoperisul_conteaza_doar_la_ultimul_etaj():
+    cfg = synthetic_config()
+    r = ee.estimate({**BASE, "apartment_position": "middle", "roof": "uninsulated"}, cfg)
+    assert r["inputs"]["roof"] == "not_applicable"
+    r = ee.estimate({**BASE, "apartment_position": "top_floor", "roof": "uninsulated"}, cfg)
+    assert r["inputs"]["roof"] == "uninsulated"
+
+
+def test_pozitia_ignorata_la_casa_si_validata_la_apartament():
+    cfg = synthetic_config()
+    r = ee.estimate({**BASE, "dwelling_type": "house", "apartment_position": "parter"}, cfg)
+    assert r["inputs"]["apartment_position"] is None and r["inputs"]["corner"] is False
+    with pytest.raises(ee.InvalidInput):
+        ee.estimate({**BASE, "apartment_position": "subsol"}, cfg)
+
+
+def test_tipologia_se_foloseste_doar_daca_e_completata():
+    cfg = synthetic_config()
+    base = ee.estimate({**BASE, "typology": "C1"}, cfg)["primary_kwh_m2_range"][0]
+    assert base == ee.estimate(BASE, cfg)["primary_kwh_m2_range"][0]  # null → referința generală
+    cfg["typology_priors"]["C1"]["reference_heat_need_kwh_m2"]["III"] = 400
+    assert ee.estimate({**BASE, "typology": "C1"}, cfg)["primary_kwh_m2_range"][0] > base
+    assert ee.estimate({**BASE, "typology": "_note"}, cfg)["inputs"]["typology"] is None

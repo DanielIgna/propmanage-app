@@ -6,6 +6,8 @@ există valori lipsă (null), `estimate()` refuză calculul cu `MethodologyNotRe
 
 Model simplificat:
   nevoie încălzire = referință[tip][perioadă][zonă] × factori anvelopă
+                     (apartament: × factor poziție în bloc × factor colț, dacă poziția e cunoscută;
+                      referința poate veni din tipologia blocului, doar dacă e completată și validată)
   energie finală   = nevoie / randament sistem (încălzire + apă caldă), pe vector energetic
   PV               = scade din electricitate (producție × autoconsum), fără export
   energie primară  = Σ finală × factor primar ;  CO2 = Σ finală × factor emisie
@@ -57,7 +59,8 @@ COUNTIES = {
 
 def missing_values(cfg: dict) -> list[str]:
     """Căile (a.b.c) cu valoare null din secțiunile numerice + județele fără zonă climatică."""
-    skip = {"_note", "validated_by", "validated_at", "source_refs", "county_zone", "measures"}
+    skip = {"_note", "validated_by", "validated_at", "source_refs", "county_zone", "measures",
+            "typology_priors"}
     out: list[str] = []
 
     def walk(node: Any, path: str) -> None:
@@ -81,7 +84,39 @@ def is_ready(cfg: dict | None = None) -> bool:
 
 # ------------------------------------------------------------------ intrări
 _INPUT_KEYS = ("dwelling_type", "year_band", "area_m2", "climate_zone", "wall_insulation",
-               "windows", "roof", "heating", "dhw", "pv_kwp")
+               "windows", "roof", "heating", "dhw", "pv_kwp", "apartment_position", "corner", "typology")
+
+
+def year_to_band(year: Any) -> str | None:
+    """Anul exact (ex. din harta blocurilor) → banda calculatorului. None dacă anul lipsește sau e absurd."""
+    try:
+        y = int(str(year).strip()[:4])
+    except (TypeError, ValueError):
+        return None
+    if not 1800 <= y <= 2100:
+        return None
+    if y < 1960:
+        return "pre1960"
+    if y <= 1977:
+        return "1960_1977"
+    if y <= 1989:
+        return "1978_1989"
+    if y <= 2005:
+        return "1990_2005"
+    if y <= 2015:
+        return "2006_2015"
+    return "post2015"
+
+
+def county_key(name: Any) -> str | None:
+    """„Cluj”, „Bistrița-Năsăud”, „Municipiul București” → cheia din COUNTIES (sau None)."""
+    if not name:
+        return None
+    s = str(name).strip().lower()
+    for a, b in (("ă", "a"), ("â", "a"), ("î", "i"), ("ș", "s"), ("ş", "s"), ("ț", "t"), ("ţ", "t")):
+        s = s.replace(a, b)
+    s = s.replace("judetul ", "").replace("municipiul ", "").replace(" ", "-")
+    return s if s in COUNTIES else None
 
 
 def normalize_inputs(raw: dict, cfg: dict) -> dict:
@@ -110,6 +145,18 @@ def normalize_inputs(raw: dict, cfg: dict) -> dict:
         "heating": list(cfg["heating_systems"]),
         "dhw": list(cfg["dhw_systems"]),
     }
+    if inp["dwelling_type"] == "apartment":
+        pos = raw.get("apartment_position") or None
+        if pos is not None and pos not in cfg["apartment_positions"]:
+            raise InvalidInput(f"Valoare invalidă pentru apartment_position: alege una din {', '.join(cfg['apartment_positions'])}.")
+        inp["apartment_position"] = pos
+        inp["corner"] = bool(raw.get("corner"))
+        if pos in ("ground_floor", "middle"):
+            inp["roof"] = "not_applicable"  # acoperișul contează doar la ultimul etaj
+        typ = raw.get("typology") or None
+        inp["typology"] = typ if typ in (cfg.get("typology_priors") or {}) and typ != "_note" else None
+    else:
+        inp["apartment_position"], inp["corner"], inp["typology"] = None, False, None
     for key, allowed in choices.items():
         if inp[key] not in allowed:
             raise InvalidInput(f"Valoare invalidă pentru {key}: alege una din {', '.join(map(str, allowed))}.")
@@ -133,8 +180,18 @@ def normalize_inputs(raw: dict, cfg: dict) -> dict:
 # ------------------------------------------------------------------ calcul
 def _final_by_carrier(inp: dict, cfg: dict) -> dict[str, float]:
     env = cfg["envelope_factors"]
+    ref = cfg["reference_heat_need_kwh_m2"][inp["dwelling_type"]][inp["year_band"]][inp["climate_zone"]]
+    prior = (((cfg.get("typology_priors") or {}).get(inp.get("typology") or "") or {})
+             .get("reference_heat_need_kwh_m2") or {}).get(inp["climate_zone"])
+    if isinstance(prior, (int, float)) and prior > 0:
+        ref = prior
+    position = 1.0
+    if inp.get("apartment_position"):
+        position = cfg["apartment_position_factors"][inp["apartment_position"]]
+    if inp.get("corner"):
+        position *= cfg["corner_apartment_factor"]
     heat_need = (
-        cfg["reference_heat_need_kwh_m2"][inp["dwelling_type"]][inp["year_band"]][inp["climate_zone"]]
+        ref * position
         * env["wall_insulation"][inp["wall_insulation"]]
         * env["windows"][inp["windows"]]
         * env["roof"][inp["roof"]]
