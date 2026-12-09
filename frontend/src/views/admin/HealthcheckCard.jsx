@@ -45,7 +45,7 @@ export const HealthcheckCard = () => {
       }
     >
       <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
-        Verifică în paralel: MongoDB, Emergent LLM Key, provider email (Resend/SendGrid),
+        Verifică în paralel: baza de date, chei LLM (Anthropic/Gemini), provider email (Resend/SendGrid),
         Stripe, Google OAuth, VAPID push și destinatari alerte admin.
         <strong> CRITIC</strong> = app nu funcționează fără el · <strong>WARN</strong> = funcționalitate degradată · <strong>INFO</strong> = opțional.
       </p>

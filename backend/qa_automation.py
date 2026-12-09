@@ -254,7 +254,7 @@ async def http_qa_checklist_template() -> dict:
 def _detect_pw_python() -> Optional[str]:
     """Detect a Python interpreter that has Playwright installed.
 
-    In Emergent preview, Playwright lives in /opt/plugins-venv. In production
+    In the legacy preview environment, Playwright lives in /opt/plugins-venv. In production
     deploys it might not be present at all, so we fall back to checking the
     current interpreter. Returns None if no usable interpreter is found.
     """

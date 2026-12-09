@@ -187,7 +187,7 @@ async def toggle_doc_done(payload: dict = Body(...), user=Depends(require_role("
 
 @router.post("/generate-prompt")
 async def generate_emergent_prompt(payload: GeneratePromptIn, user=Depends(require_role("admin"))):
-    """Generate a structured Emergent agent prompt for a single TODO item.
+    """Generate a structured coding-agent prompt for a single TODO item.
 
     5-second per-admin cooldown to avoid accidental token burn from repeated clicks.
     """
@@ -211,7 +211,7 @@ async def generate_emergent_prompt(payload: GeneratePromptIn, user=Depends(requi
     system = (
         "You are a senior engineering manager at PropManage (FastAPI + React + MongoDB stack). "
         "Given a TODO item from the admin documentation, generate a CONCISE structured prompt "
-        "(in Romanian) that the user can paste directly into the Emergent coding agent to implement it. "
+        "(in Romanian) that the user can paste directly into the coding agent to implement it. "
         "Output exactly these markdown sections in order:\n"
         "1. **Obiectiv** — 1 propoziție clară\n"
         "2. **Fișiere suspecte** — 3-6 path-uri concrete din /app/backend sau /app/frontend (folosește bun simț tehnic; "

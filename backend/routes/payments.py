@@ -24,7 +24,7 @@ stripe.api_key = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
 # ============= STRIPE ESCROW =============# ============= STRIPE ESCROW =============
 
 STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
-# Demo mode if key is the Emergent placeholder or doesn't look like a real Stripe key
+# Demo mode if key is the demo placeholder or doesn't look like a real Stripe key
 DEMO_STRIPE = (STRIPE_KEY in ("sk_test_demo", "sk_test_emergent")) or (not STRIPE_KEY.startswith(("sk_test_", "sk_live_")))
 
 @router.post("/payments/checkout-session")
@@ -46,7 +46,7 @@ async def create_checkout_session(request_id: str, request: Request, user: dict 
     if not origin:
         raise HTTPException(400, "Missing origin header")
 
-    # DEMO mode: stripe_test_emergent placeholder - simulate success
+    # DEMO mode: sk_test_demo placeholder - simulate success
     if DEMO_STRIPE:
         fake_session_id = f"cs_demo_{uuid.uuid4().hex[:16]}"
         now_iso = datetime.now(timezone.utc).isoformat()

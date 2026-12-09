@@ -8,7 +8,7 @@ Endpoints (all require admin role):
   DELETE /api/admin/qa-copilot/sessions/{id}          delete session
   POST   /api/admin/qa-copilot/sessions/{id}/findings add finding (triggers AI analysis)
   DELETE /api/admin/qa-copilot/sessions/{id}/findings/{fid}  remove a finding
-  POST   /api/admin/qa-copilot/sessions/{id}/generate-prompt  build Emergent prompt
+  POST   /api/admin/qa-copilot/sessions/{id}/generate-prompt  build coding-agent prompt
 """
 import uuid
 import logging

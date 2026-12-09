@@ -91,7 +91,7 @@ export default function AIDevTeamPage() {
         <h1 className="font-serif text-4xl md:text-5xl tracking-tight" data-testid="dev-team-title">
           AI Development <span className="italic gradient-text">Team</span>
         </h1>
-        <p className="text-sm text-stone-400 mt-2 max-w-2xl">4 agenți AI specializați analizează fișiere din cod și propun îmbunătățiri. <strong className="text-[#d4ff3a]">READ-ONLY</strong> — niciodată nu modifică cod direct, ci generează prompturi gata de copy-paste în chat-ul cu Emergent.</p>
+        <p className="text-sm text-stone-400 mt-2 max-w-2xl">4 agenți AI specializați analizează fișiere din cod și propun îmbunătățiri. <strong className="text-[#d4ff3a]">READ-ONLY</strong> — niciodată nu modifică cod direct, ci generează prompturi gata de copy-paste în chat-ul cu agentul de cod.</p>
 
         {error && (
           <div className="mt-4 bg-red-500/10 border border-red-500/30 rounded-2xl p-3 flex items-start gap-2 text-sm text-red-300">
@@ -200,7 +200,7 @@ export default function AIDevTeamPage() {
 
                 {analysis.next_actions?.length > 0 && (
                   <div>
-                    <div className="text-[10px] uppercase tracking-wider text-[#d4ff3a] mb-2 flex items-center gap-1"><ListChecks className="w-3 h-3" /> Prompturi gata pentru Emergent</div>
+                    <div className="text-[10px] uppercase tracking-wider text-[#d4ff3a] mb-2 flex items-center gap-1"><ListChecks className="w-3 h-3" /> Prompturi gata pentru agentul de cod</div>
                     <div className="space-y-2">
                       {analysis.next_actions.map((s, i) => (
                         <div key={i} className="bg-[#0a0a0b] border border-[#d4ff3a]/20 rounded-xl p-3 text-xs text-stone-200 relative">
@@ -225,7 +225,7 @@ export default function AIDevTeamPage() {
         <div className="mt-8 bg-violet-500/10 border border-violet-500/30 rounded-3xl p-5 flex items-start gap-3">
           <ShieldCheck className="w-5 h-5 text-violet-400 shrink-0 mt-0.5" />
           <div className="text-xs text-violet-100">
-            <strong>Read-only by design:</strong> Acești agenți NU modifică niciodată cod direct. Toate sugestiile sunt prompturi pe care le copiezi și le lipești în chat cu Emergent pentru aplicare manuală cu validare.
+            <strong>Read-only by design:</strong> Acești agenți NU modifică niciodată cod direct. Toate sugestiile sunt prompturi pe care le copiezi și le lipești în chat cu agentul de cod pentru aplicare manuală cu validare.
           </div>
         </div>
       </div>

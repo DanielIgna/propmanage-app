@@ -3,7 +3,7 @@
 Uses Claude Sonnet 4.5 via ANTHROPIC_API_KEY to:
 1. Analyze user-reported findings (categorize, set severity, suggest next tests)
 2. Cross-reference against prior findings (regression memory)
-3. Generate a production-ready Emergent prompt from all findings in a session
+3. Generate a production-ready coding-agent prompt from all findings in a session
 
 Code-aware mode (Phase 71): when enabled, the analyzer is given a snapshot of
 the actual project file paths so it cannot hallucinate non-existent paths.
@@ -46,8 +46,8 @@ Reply ONLY with valid JSON. No code blocks, no explanation."""
 
 
 _PROMPT_GEN_SYS = """You are a technical product manager creating a precise, actionable bug-fix prompt for a coding
-assistant (Emergent). Given a manual QA session with multiple findings, produce ONE consolidated prompt in Romanian
-that the user can paste back into the chat with Emergent.
+assistant. Given a manual QA session with multiple findings, produce ONE consolidated prompt in Romanian
+that the user can paste back into the chat with the coding agent.
 
 The prompt MUST contain:
 1. Short title (1 line) summarizing the session goal.
@@ -179,7 +179,7 @@ async def analyze_finding(finding_text: str, *, role: str, area: str, prior_find
 
 
 async def generate_emergent_prompt(session: dict) -> dict:
-    """Compile all findings of a session into a single Emergent-ready prompt.
+    """Compile all findings of a session into a single coding-agent-ready prompt.
 
     Args:
         session: full session dict with title, goal, role_being_tested, area, findings[].

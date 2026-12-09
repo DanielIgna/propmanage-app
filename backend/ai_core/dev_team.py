@@ -9,7 +9,7 @@ EXPLICITLY READ-ONLY:
 - Never auto-commits
 - Output is suggestions only (text + optional diff blob in markdown)
 
-The admin must manually copy suggestions back to Emergent chat if they
+The admin must manually copy suggestions back to the coding-agent chat if they
 want them applied. This keeps human-in-the-loop, no auto-cascade failures.
 """
 import os
@@ -40,7 +40,7 @@ Output STRICT JSON only:
   ],
   "improvements": ["concrete suggestion 1 (Romanian)", "..."],
   "security_concerns": ["..."],
-  "next_actions": ["copy-paste-ready prompt for Emergent (Romanian)", "..."]
+  "next_actions": ["copy-paste-ready prompt for the coding agent (Romanian)", "..."]
 }""",
     },
     "backend": {
@@ -87,7 +87,7 @@ Output STRICT JSON only:
   "issues": [{"severity":"P0|P1|P2|P3","title":"","description":"","line_hint":null}],
   "improvements": [],
   "security_concerns": ["concrete security risks (Romanian, with CWE if applicable)"],
-  "next_actions": ["fix prompt for Emergent (Romanian)"]
+  "next_actions": ["fix prompt for the coding agent (Romanian)"]
 }""",
     },
 }

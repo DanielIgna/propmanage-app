@@ -527,7 +527,7 @@ export const AutonomyEnginePage = () => {
                 <div className="text-red-300 flex items-center gap-2 font-semibold"><AlertTriangle className="w-4 h-4" /> Boost eșuat{boostResult.http_status ? ` (HTTP ${boostResult.http_status})` : ""}</div>
                 <div className="text-stone-300 text-xs">{boostResult.error}</div>
                 {boostResult.http_status === 404 && (
-                  <div className="text-amber-300 text-xs mt-2">💡 Endpoint-ul `POST /api/admin/autonomy/boost-dev` a fost creat în PREVIEW. Trebuie să faci <strong>Save to GitHub</strong> → <strong>Redeploy</strong> pe Emergent ca să apară în producție.</div>
+                  <div className="text-amber-300 text-xs mt-2">💡 Endpoint-ul `POST /api/admin/autonomy/boost-dev` a fost creat în PREVIEW. Trebuie să faci <strong>Save to GitHub</strong> → <strong>Redeploy</strong> pe Vercel ca să apară în producție.</div>
                 )}
               </div>
             ) : (

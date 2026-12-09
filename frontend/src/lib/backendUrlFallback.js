@@ -8,7 +8,7 @@
  * Solution: At startup, detect if the configured backend host differs from the
  * current page host AND the configured host is unreachable. If so, rewrite all
  * outgoing requests to use the current origin (same-origin), which is always
- * reachable thanks to Emergent's Kubernetes ingress routing /api/* to backend.
+ * reachable because the platform (Vercel) routes /api/* to the backend.
  *
  * Side-effects:
  *  - Patches window.fetch
@@ -44,15 +44,15 @@ function init() {
     return h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
   };
   // Local CRA (:3000) + uvicorn (:8001) is expected. Blind same-origin rewrite
-  // is only for Emergent ingress, where /api/* is routed to the backend.
+  // is only for hosts where /api/* is routed to the backend (Vercel rewrites).
   if (isLoopback(configuredHost) || isLoopback(currentHost)) return;
 
   // Only activate if the configured host is the public custom domain
-  // (likely propmanage.ro or another custom). On preview / emergent.host
-  // domain, the configured URL would normally be the same.
+  // (likely propmanage.ro or another custom). On preview
+  // domains, the configured URL would normally be the same.
   // We test by issuing a synchronous-looking probe; instead we just blindly
-  // rewrite — same-origin is always safe in Emergent deployments because
-  // /api/* is routed to backend by the ingress.
+  // rewrite — same-origin is always safe on Vercel because
+  // /api/* is routed to the backend by the platform rewrites.
   _rewriteFrom = configured.replace(/\/$/, "");
   _rewriteTo = window.location.origin;
 

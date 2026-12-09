@@ -78,7 +78,7 @@ CRITICAL_ACTIONS = [
         "severity": "high",
         "requires_sms": True,
         "description": "Deploy de cod backend care modifică logic business (nu doar UI sau fix-uri).",
-        "example_endpoints": ["(manual via Emergent deploy button — alerting hook)"],
+        "example_endpoints": ["(manual deploy — alerting hook)"],
     },
     {
         "slug": "ai_agent_structural_change",

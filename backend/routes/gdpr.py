@@ -81,7 +81,7 @@ DEFAULT_ROPA = [
         "legal_basis": "Consimțământ explicit + interes legitim (Art. 6(1)(a)(f))",
         "data_subjects": ["utilizatori autentificați"],
         "data_categories": ["mesaje user (text)", "răspunsuri AI (cu redactare PII automată)", "metadate sesiune"],
-        "recipients": ["Anthropic via Emergent Universal Key"],
+        "recipients": ["Anthropic"],
         "transfers": [{"to": "Anthropic (US)", "mechanism": "SCC + Anthropic Data Processing Addendum"}],
         "retention": "90 zile, apoi anonimizare automată",
         "security": [

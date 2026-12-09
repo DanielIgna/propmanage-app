@@ -16,7 +16,7 @@ function resolveApiBase() {
     // If we're served from a different host than the configured backend URL,
     // prefer same-origin to avoid Network Error / CORS issues during transitions
     // (e.g. custom domain not yet reachable). The backend is reachable on the
-    // current origin via /api/* through Emergent's Kubernetes ingress.
+    // current origin via /api/* through the platform's /api/* routing (Vercel rewrites).
     if (configuredHost !== currentHost) {
       return window.location.origin;
     }

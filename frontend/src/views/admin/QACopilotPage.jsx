@@ -334,7 +334,7 @@ export const QACopilotPage = () => {
             <h1 className="font-serif text-4xl md:text-5xl tracking-tight" data-testid="qa-copilot-title">
               QA <span className="italic gradient-text">Copilot</span>
             </h1>
-            <p className="text-sm text-stone-400 mt-2 max-w-2xl">Testare manuală asistată de AI · Claude Sonnet 4.5. Descrie ce vezi, AI clasifică, sugerează teste noi și generează un prompt gata de trimis în Emergent.</p>
+            <p className="text-sm text-stone-400 mt-2 max-w-2xl">Testare manuală asistată de AI · Claude Sonnet 4.5. Descrie ce vezi, AI clasifică, sugerează teste noi și generează un prompt gata de trimis agentului de cod.</p>
           </div>
           <Link to="/admin/documentation" className="pm-btn pm-btn-secondary pm-btn-sm">
             <BookOpen className="w-3.5 h-3.5" /> Documentație
@@ -444,7 +444,7 @@ export const QACopilotPage = () => {
                   <div className="bg-gradient-to-br from-[#d4ff3a]/10 to-emerald-500/5 border border-[#d4ff3a]/30 rounded-3xl p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
                       <div>
-                        <h3 className="font-serif text-xl flex items-center gap-2"><Sparkles className="w-5 h-5 text-[#d4ff3a]" /> Prompt pentru Emergent</h3>
+                        <h3 className="font-serif text-xl flex items-center gap-2"><Sparkles className="w-5 h-5 text-[#d4ff3a]" /> Prompt pentru agentul de cod</h3>
                         <p className="text-xs text-stone-400 mt-1">Compilează toate cele {(active.findings || []).length} constatări într-un prompt structurat gata de copiat în chat-ul cu agentul.</p>
                       </div>
                       <div className="flex gap-2">

@@ -57,7 +57,7 @@ export const PrivacyPage = () => {
     <ul>
       <li><strong>Specialiști / Clienți</strong>: doar datele necesare pentru o cerere activă comună (nume, locație, descriere lucrare).</li>
       <li><strong>Stripe</strong> (procesare plăți).</li>
-      <li><strong>Anthropic / Emergent</strong> (motorul AI Concierge — fără PII, redactare automată).</li>
+      <li><strong>Anthropic / Google (Gemini)</strong> (motorul AI Concierge — fără PII, redactare automată).</li>
       <li><strong>Resend</strong> (livrare emailuri tranzacționale).</li>
       <li><strong>Autorități</strong> doar la cerere legală formală (instanță, ANAF, GDPR DSAR).</li>
     </ul>

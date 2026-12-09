@@ -97,7 +97,7 @@ async def war_room(user=Depends(require_role("admin"))):
             "mode": stripe_mode,
             "ok": stripe_mode == "live",
             "label": {"live": "LIVE — plăți reale active", "test": "TEST — chei sk_test_",
-                      "demo": "DEMO — placeholder Emergent"}[stripe_mode],
+                      "demo": "DEMO — placeholder"}[stripe_mode],
         },
         "resend": {
             "status": resend_doc.get("status", "unknown"),

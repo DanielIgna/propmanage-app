@@ -73,7 +73,7 @@ const TodoRow = ({ todo, onToggle, onDelete, onChangePriority, onGeneratePrompt 
             onClick={() => onGeneratePrompt(todo)}
             className="text-stone-400 hover:text-[#d4ff3a] transition-colors p-1.5 rounded-lg hover:bg-white/5"
             data-testid={`todo-prompt-${todo.id}`}
-            title="Generează prompt Emergent"
+            title="Generează prompt pentru agentul de cod"
             aria-label="generează prompt"
           >
             <Wand2 className="w-4 h-4" />
@@ -107,13 +107,13 @@ const PromptModal = ({ todo, prompt, loading, error, onClose }) => {
     setTimeout(() => setCopied(false), 2500);
   };
 
-  const sendToEmergentChat = async () => {
+  const sendToCodeAgentChat = async () => {
     // 1) Copy to clipboard (always — fallback for any case)
     try {
       await navigator.clipboard.writeText(prompt);
     } catch (_) { /* swallow */ }
     // 2) Best-effort: postMessage to parent (works when the app is embedded
-    //    in the Emergent IDE iframe — the parent listens to 'emergent.chat.inject').
+    //    in an IDE iframe — the parent listens to 'emergent.chat.inject', legacy message name kept for compatibility).
     try {
       if (window.parent && window.parent !== window) {
         window.parent.postMessage(
@@ -138,7 +138,7 @@ const PromptModal = ({ todo, prompt, loading, error, onClose }) => {
             <Wand2 className="w-5 h-5 text-[#d4ff3a]" />
           </div>
           <div className="flex-1">
-            <h3 className="font-serif text-xl">Prompt Emergent generat</h3>
+            <h3 className="font-serif text-xl">Prompt generat pentru agentul de cod</h3>
             <p className="text-xs text-stone-400 mt-1 truncate">
               Pentru: <span className="text-stone-200">{todo.text}</span>
             </p>
@@ -174,7 +174,7 @@ const PromptModal = ({ todo, prompt, loading, error, onClose }) => {
               <div className="mt-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2.5 text-xs text-emerald-300 flex items-start gap-2" data-testid="todo-prompt-sent-banner">
                 <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
                 <div>
-                  <strong>Trimis spre chat Emergent.</strong> Prompt-ul este copiat în clipboard. Dă click în chat-ul Emergent și apasă <kbd className="px-1.5 py-0.5 bg-black/50 rounded border border-white/10 font-mono">Ctrl+V</kbd> ca să-l lipești. (Dacă rulezi în modul standalone, IDE-ul îl va prelua automat când îl detectează.)
+                  <strong>Trimis spre chatul agentului de cod.</strong> Prompt-ul este copiat în clipboard. Dă click în chat-ul agentului de cod și apasă <kbd className="px-1.5 py-0.5 bg-black/50 rounded border border-white/10 font-mono">Ctrl+V</kbd> ca să-l lipești. (Dacă rulezi în modul standalone, IDE-ul îl va prelua automat când îl detectează.)
                 </div>
               </div>
             )}
@@ -193,7 +193,7 @@ const PromptModal = ({ todo, prompt, loading, error, onClose }) => {
                     : <><Copy className="w-3.5 h-3.5" /> Copiază</>}
                 </button>
                 <button
-                  onClick={sendToEmergentChat}
+                  onClick={sendToCodeAgentChat}
                   className="pm-btn pm-btn-primary pm-btn-sm"
                   data-testid="todo-prompt-send-chat"
                 >

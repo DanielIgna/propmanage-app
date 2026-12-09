@@ -135,7 +135,7 @@ async def _activate_subscription_if_paid(session_id: str) -> dict:
     session_id may be hit by both webhook and polling; we only activate once.
 
     Gracefully degrades if Stripe doesn't recognize the session (which happens
-    in the Emergent test sandbox where session IDs may not persist between
+    in the legacy test sandbox where session IDs may not persist between
     separate API calls). In that case we return the cached transaction state.
     """
     StripeCheckout, api_key = _stripe()
@@ -294,7 +294,7 @@ async def auto_provision_stripe_price(plan_doc: dict) -> Optional[str]:
         return plan_doc["stripe_price_id"]
     api_key = os.environ.get("STRIPE_API_KEY")
     if not api_key or api_key in ("sk_test_demo", "sk_test_emergent", ""):
-        # The Emergent placeholder key works only via the wrapper library,
+        # The demo placeholder key is never sent to Stripe,
         # not the official SDK. Skip silently.
         logger.info(
             "[house_health.billing] auto-provision skipped for plan %s (placeholder key)",

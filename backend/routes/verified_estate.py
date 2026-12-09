@@ -789,7 +789,7 @@ class CheckoutRequest(BaseModel):
 @router.post("/checkout")
 async def create_checkout(body: CheckoutRequest, request: Request):
     """Create Stripe Checkout session for audit/twin/bundle.
-    Falls back to DEMO mode if Stripe key is the emergent placeholder.
+    Falls back to DEMO mode if Stripe key is the demo placeholder.
     Stores order intent in `verified_estate_orders` collection."""
     _ensure_enabled()
 
