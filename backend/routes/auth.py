@@ -24,7 +24,7 @@ from core_utils import (
     hash_password, verify_password, create_access_token, create_refresh_token,
     serialize_doc, set_auth_cookies, JWT_SECRET, JWT_ALGORITHM,
 )
-import supabase_auth
+import pm_supabase_auth as supabase_auth
 from deps import get_current_user, require_role, block_in_impersonation, block_impersonation_dep
 from services import send_email, VAPID_PUBLIC_KEY
 from models import (

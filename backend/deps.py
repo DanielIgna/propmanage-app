@@ -4,7 +4,7 @@ from typing import Optional
 from bson import ObjectId
 from fastapi import Request, Depends, HTTPException
 
-import supabase_auth
+import pm_supabase_auth as supabase_auth
 from db import db
 from core_utils import JWT_SECRET, JWT_ALGORITHM, serialize_doc
 

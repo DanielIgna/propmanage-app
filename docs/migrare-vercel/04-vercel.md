@@ -54,3 +54,6 @@ Variabile (doar nume):
 
 ## Datorie tehnică
 ~40 teste vechi (anterioare migrării) eșuează independent de Faza 4; de reparat separat. `ux-preview` păstrat.
+
+## Redenumire modul local (f7)
+Modulul local `pm_supabase_auth` (fost `supabase_auth`) a fost redenumit pentru că pachetul pip `supabase-auth` (adus de `supabase`) îl umbrea pe Vercel: site-packages vine înaintea folderului funcției în `sys.path`, deci `import supabase_auth` încărca pachetul pip (fără `verify_token`) și login-ul dădea 500. Importul rămâne `import pm_supabase_auth as supabase_auth` în `deps.py` și `routes/auth.py`.
