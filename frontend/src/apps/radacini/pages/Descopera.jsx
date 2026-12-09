@@ -79,7 +79,7 @@ export default function Descopera() {
           </p>
           <div className="flex flex-wrap gap-3">
             <Link to="/radacini/login" className={primary} data-testid="radacini-descopera-intra">Intră</Link>
-            <Link to="/register?next=/radacini" className={secondary} data-testid="radacini-descopera-cont">Creează cont</Link>
+            <a href={mainUrl("/register?next=/radacini")} className={secondary} data-testid="radacini-descopera-cont">Creează cont</a>
           </div>
         </header>
 
@@ -134,7 +134,7 @@ export default function Descopera() {
           <Muted>Ai deja cont? Intră ca să vezi detaliile și să te alături.</Muted>
           <div className="flex gap-3">
             <Link to="/radacini/login" className={primary}>Intră</Link>
-            <Link to="/register?next=/radacini" className={secondary}>Creează cont</Link>
+            <a href={mainUrl("/register?next=/radacini")} className={secondary}>Creează cont</a>
           </div>
         </footer>
       </div>

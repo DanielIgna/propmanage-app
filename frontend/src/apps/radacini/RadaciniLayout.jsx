@@ -8,7 +8,7 @@ import { errMsg } from "./api";
 import { impersonatePersona, loadCachedPersonas } from "./testAccounts";
 import { DSSkeleton } from "../../design-system";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "../../components/ui/sheet";
-import { NAV, canSee } from "./config";
+import { NAV, canSee, mainUrl } from "./config";
 import { StaffContext, useStaffLoader } from "./hooks";
 import { TermsGateProvider } from "./components/TermsGate";
 import OnboardingGuide from "./components/OnboardingGuide";
@@ -116,7 +116,7 @@ export const RadaciniLayout = () => {
             Momentan testăm platforma cu un grup mic de invitați. Contul <b>{user.email}</b> nu e încă pe listă.
             Te anunțăm când deschidem accesul.
           </p>
-          <Link to="/" className="inline-block text-sm font-semibold text-emerald-700 underline dark:text-emerald-300">Înapoi la PropManage</Link>
+          <a href={mainUrl("/")} className="inline-block text-sm font-semibold text-emerald-700 underline dark:text-emerald-300">Înapoi la PropManage</a>
         </div>
       </div>
     );
@@ -184,10 +184,10 @@ export const RadaciniLayout = () => {
                 <p className="text-xs text-slate-500 dark:text-slate-400">{user.email}</p>
               )}
             </div>
-            <Link to="/" className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:underline" data-testid="radacini-inapoi-propmanage">
+            <a href={mainUrl("/")} className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:underline" data-testid="radacini-inapoi-propmanage">
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Înapoi la PropManage</span>
-            </Link>
+            </a>
           </div>
         </header>
 

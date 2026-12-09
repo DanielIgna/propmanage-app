@@ -23,6 +23,15 @@ import {
 
 export const RADACINI_ENABLED = process.env.NEXT_PUBLIC_RADACINI_ENABLED === "true";
 
+// Domenii: gol = același origin (local, preview-uri Vercel). Producție: https://radacini.propmanage.ro / https://propmanage.ro
+const trimSlash = (u) => (u || "").replace(/\/+$/, "");
+export const RADACINI_ORIGIN = trimSlash(process.env.NEXT_PUBLIC_RADACINI_URL);
+export const MAIN_ORIGIN = trimSlash(process.env.NEXT_PUBLIC_MAIN_URL);
+/** URL (absolut dacă NEXT_PUBLIC_RADACINI_URL e setat) către o cale Rădăcini, ex. radaciniUrl("/radacini/admin"). */
+export const radaciniUrl = (path = "/radacini") => `${RADACINI_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+/** URL către PropManage (domeniul principal), ex. mainUrl("/register"). */
+export const mainUrl = (path = "/") => `${MAIN_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
+
 // Plăcile hărții: implicit OpenStreetMap; un furnizor propriu (ex. cu acord de prelucrare) se setează din env.
 export const TILE_URL =
   process.env.NEXT_PUBLIC_RADACINI_TILE_URL || "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";

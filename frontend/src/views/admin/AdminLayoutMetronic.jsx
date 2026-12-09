@@ -1,4 +1,5 @@
 // Metronic-style admin shell: light sidebar + topbar with search/notifications/theme toggle.
+import { RADACINI_ORIGIN, radaciniUrl } from "../../apps/radacini/config";
 import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -834,7 +835,11 @@ export const AdminLayoutMetronic = ({ active, onChange, children, title, subtitl
     // Cmd+K) switches the zone so href-navigated pages mount with the right zone.
     const itemSection = NAV_SECTIONS.find(s => s.items.some(x => x.id === it.id));
     if (itemSection && itemSection.zone !== zone) switchZone(itemSection.zone);
-    if (it.href) { navigate(it.href); setSidebarOpen(false); return; }
+    if (it.href) {
+      // Rădăcini poate trăi pe alt domeniu (NEXT_PUBLIC_RADACINI_URL): navigare completă, nu rută SPA.
+      if (RADACINI_ORIGIN && it.href.startsWith("/radacini")) { window.location.href = radaciniUrl(it.href); return; }
+      navigate(it.href); setSidebarOpen(false); return;
+    }
     if (typeof onChange === "function") { onChange(it.id); setSidebarOpen(false); return; }
     // Pagini standalone (fără onChange): itemii de consolă merg la /admin cu tabul cerut
     navigate(`/admin?tab=${it.id}`); setSidebarOpen(false);
