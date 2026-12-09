@@ -49,9 +49,7 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
-@router.get("/chat/{request_id}/messages")
-async def get_messages(request_id: str, user: dict = Depends(get_current_user)):
-    """Get chat history for a request (client or assigned specialist only)"""
+async def _check_access(request_id: str, user: dict) -> None:
     req = await db.requests.find_one({"_id": ObjectId(request_id)})
     if not req:
         raise HTTPException(404, "Request not found")
@@ -59,14 +57,48 @@ async def get_messages(request_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(403, "Not your request")
     if user["role"] == "specialist" and req.get("specialist_id") != user["id"]:
         raise HTTPException(403, "Not assigned to you")
-    
-    msgs = await db.chat_messages.find({"request_id": request_id}).sort("timestamp", 1).to_list(200)
+
+
+@router.get("/chat/{request_id}/messages")
+async def get_messages(request_id: str, since: str = "", user: dict = Depends(get_current_user)):
+    """Get chat history for a request (client or assigned specialist only).
+    `since` (ISO timestamp) = doar mesajele mai noi (polling fara WebSocket)."""
+    await _check_access(request_id, user)
+    q: dict = {"request_id": request_id}
+    if since:
+        q["timestamp"] = {"$gt": since}
+    msgs = await db.chat_messages.find(q).sort("timestamp", 1).to_list(200)
     return [serialize_doc(m) for m in msgs]
+
+
+@router.post("/chat/{request_id}/messages")
+async def post_message(request_id: str, body: dict, user: dict = Depends(get_current_user)):
+    """Trimite un mesaj prin REST (alternativa la WebSocket, necesara pe Vercel)."""
+    await _check_access(request_id, user)
+    text = (body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "Mesaj gol")
+    msg = {
+        "type": "message",
+        "request_id": request_id,
+        "user_id": user["id"],
+        "user_name": user.get("name", "User"),
+        "user_role": user.get("role", "client"),
+        "text": text[:2000],
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.chat_messages.insert_one(dict(msg))
+    await manager.broadcast(request_id, msg)
+    return msg
 
 
 @router.websocket("/ws/chat/{request_id}")
 async def chat_ws(websocket: WebSocket, request_id: str):
     """WebSocket endpoint for real-time chat. Auth via token query param."""
+    from feature_flags import websocket_chat
+    if not websocket_chat():
+        await websocket.close(code=1013)  # try again later: clientul foloseste polling REST
+        return
     token = websocket.query_params.get("token")
     if not token:
         await websocket.close(code=4001)

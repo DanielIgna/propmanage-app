@@ -259,6 +259,9 @@ def _detect_pw_python() -> Optional[str]:
     current interpreter. Returns None if no usable interpreter is found.
     """
     import sys
+    from feature_flags import playwright_qa
+    if not playwright_qa():
+        return None  # ENABLE_PLAYWRIGHT_QA off (implicit pe Vercel)
     candidates = [
         "/opt/plugins-venv/bin/python",
         sys.executable,
@@ -312,7 +315,7 @@ async def _run_browser_test(test_body: str, target_url: str) -> dict:
     if not PW_PYTHON:
         return {
             "status": "skip",
-            "note": "Playwright not available in this environment (preview-only test). Production deploys skip browser tests.",
+            "note": "Teste browser indisponibile temporar (ENABLE_PLAYWRIGHT_QA oprit sau Playwright neinstalat in acest mediu).",
         }
     script = _BROWSER_TEMPLATE.format(browsers=PW_BROWSERS_PATH, url=target_url, body=test_body)
     with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as f:

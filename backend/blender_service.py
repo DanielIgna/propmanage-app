@@ -20,7 +20,8 @@ SUPPORTED_EXTS = {".dae", ".obj", ".fbx", ".stl", ".ply", ".gltf", ".glb"}
 
 
 def is_enabled() -> bool:
-    return bool(BLENDER_BIN and os.path.isfile(BLENDER_BIN) and SCRIPT.is_file())
+    from feature_flags import blender as _flag
+    return _flag() and bool(BLENDER_BIN and os.path.isfile(BLENDER_BIN) and SCRIPT.is_file())
 
 
 async def convert_to_glb(input_path: str, output_path: str, timeout_sec: int = 600) -> dict:

@@ -6,7 +6,6 @@ import logging
 import os
 import time
 
-import psutil
 
 logger = logging.getLogger("propmanage.resource_monitor")
 
@@ -22,7 +21,11 @@ def _admin_emails():
 
 
 async def run_resource_monitor():
+    from feature_flags import resource_monitor as _on
+    if not _on():
+        return {"skipped": "ENABLE_RESOURCE_MONITOR off"}
     try:
+        import psutil  # optional (requirements-optional.txt)
         mem = psutil.virtual_memory().percent
         cpu = psutil.cpu_percent(interval=1.0)
     except Exception as e:  # noqa: BLE001

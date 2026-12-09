@@ -19,36 +19,47 @@ export const ChatPanel = ({ requestId, onClose }) => {
     axios.get(`${API}/chat/${requestId}/messages`).then(r => setMessages(r.data)).catch(() => {});
   }, [requestId]);
 
+  // Transport: polling REST (implicit, merge pe Vercel) sau WebSocket
+  // (doar daca NEXT_PUBLIC_ENABLE_WEBSOCKET_CHAT=true si backend-ul are ENABLE_WEBSOCKET_CHAT=true).
+  const useWs = process.env.NEXT_PUBLIC_ENABLE_WEBSOCKET_CHAT === "true";
+
+  useEffect(() => {
+    if (!user || user === false || useWs) return;
+    let isMounted = true;
+    setConnected(true);
+    const tick = async () => {
+      try {
+        const { data } = await axios.get(`${API}/chat/${requestId}/messages`, { withCredentials: true });
+        if (!isMounted || !Array.isArray(data)) return;
+        setMessages(prev => (data.length === prev.length ? prev : data));
+        setConnected(true);
+      } catch {
+        if (isMounted) setConnected(false);
+      }
+    };
+    const id = setInterval(tick, 4000);
+    return () => { isMounted = false; clearInterval(id); };
+  }, [requestId, user, useWs]);
+
   // WS connection
   useEffect(() => {
-    if (!user || user === false) return;
-    
-    // Read JWT from cookies to send via query param (WebSocket can't send cookies cross-origin reliably)
-    // We'll fetch a short-lived ws token via /api/auth/me
+    if (!user || user === false || !useWs) return;
     let isMounted = true;
-    
     const connect = async () => {
       try {
-        // Get cookies-based token by calling auth/me - we need to extract JWT
-        // Simpler: use the access_token from document.cookie if accessible (httpOnly cookies aren't readable)
-        // Alternative: backend already accepts token query param
         const cookies = document.cookie.split(";").map(c => c.trim());
         const tokenCookie = cookies.find(c => c.startsWith("access_token="));
         let token = tokenCookie ? tokenCookie.split("=")[1] : null;
-        
-        // Since access_token is httpOnly, we need a backend endpoint to issue WS token
-        // Fallback: use a query token from a dedicated endpoint
         if (!token) {
           const { data } = await axios.get(`${API}/auth/ws-token`, { withCredentials: true });
           token = data.token;
         }
-        
-        const wsUrl = process.env.NEXT_PUBLIC_BACKEND_URL.replace(/^http/, "ws") + `/api/ws/chat/${requestId}?token=${encodeURIComponent(token)}`;
+        const base = process.env.NEXT_PUBLIC_BACKEND_URL || window.location.origin;
+        const wsUrl = base.replace(/^http/, "ws") + `/api/ws/chat/${requestId}?token=${encodeURIComponent(token)}`;
         const ws = new WebSocket(wsUrl);
-        
         ws.onopen = () => { if (isMounted) setConnected(true); };
         ws.onclose = () => { if (isMounted) setConnected(false); };
-        ws.onerror = (e) => console.error("WS error", e);
+        ws.onerror = () => {};
         ws.onmessage = (e) => {
           try {
             const msg = JSON.parse(e.data);
@@ -61,22 +72,30 @@ export const ChatPanel = ({ requestId, onClose }) => {
       }
     };
     connect();
-    
     return () => {
       isMounted = false;
       if (wsRef.current) wsRef.current.close();
     };
-  }, [requestId, user]);
+  }, [requestId, user, useWs]);
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages]);
 
-  const send = () => {
+  const send = async () => {
     const text = input.trim();
-    if (!text || !wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
-    wsRef.current.send(JSON.stringify({ text }));
-    setInput("");
+    if (!text) return;
+    if (useWs) {
+      if (!wsRef.current || wsRef.current.readyState !== WebSocket.OPEN) return;
+      wsRef.current.send(JSON.stringify({ text }));
+      setInput("");
+      return;
+    }
+    try {
+      const { data } = await axios.post(`${API}/chat/${requestId}/messages`, { text }, { withCredentials: true });
+      setMessages(prev => [...prev, data]);
+      setInput("");
+    } catch {}
   };
 
   return (

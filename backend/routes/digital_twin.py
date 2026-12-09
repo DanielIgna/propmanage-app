@@ -747,6 +747,8 @@ async def ai_generate_model(project_id: str, user: dict = Depends(get_current_us
     layout, engine = await _ai_infer_layout(rooms, prop)
     try:
         glb = _build_massing_glb(layout)
+    except ImportError as e:
+        raise HTTPException(503, "Generarea 3D este indisponibilă temporar pe acest server.") from e
     except Exception as e:  # noqa: BLE001
         raise HTTPException(500, f"Generarea 3D a eșuat: {e}") from e
     total = len(glb)
@@ -1882,7 +1884,7 @@ async def retry_conversion(model_id: str, user: dict = Depends(get_current_user)
         )
     if ext in BLENDER_CONVERT_EXTS:
         if not _blender.is_enabled():
-            raise HTTPException(503, "Conversia Blender nu este disponibilă pe acest server.")
+            raise HTTPException(503, "Conversia 3D este indisponibilă temporar pe acest server (ENABLE_BLENDER oprit).")
         engine = "blender"
         runner = _run_blender_conversion
     else:
