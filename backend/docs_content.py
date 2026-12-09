@@ -1049,13 +1049,13 @@ ARCHITECTURE_DOC = {
             "body": [
                 {"type": "list", "items": [
                     "**Frontend**: React 19 + React Router 7 + Tailwind CSS + shadcn/ui + Framer Motion + axios",
-                    "**Backend**: FastAPI (Python 3.11) + Motor (MongoDB async driver) + APScheduler + reportlab",
-                    "**Database**: MongoDB 7 (single replica set, segregated escrow collection)",
-                    "**Auth**: JWT (HS256) cu refresh tokens + Google OAuth (Emergent-managed) + cookie SameSite=None;Secure pentru cross-domain",
-                    "**LLM**: Claude Sonnet 4.5 via Emergent Universal Key (emergentintegrations library)",
+                    "**Backend**: FastAPI (Python 3.11) + fațadă Motor `pgmongo` peste Postgres + APScheduler + reportlab (actualizat 2026-12-09)",
+                    "**Database**: Supabase Postgres (JSONB, schema `app`; colecție escrow segregată) — actualizat 2026-12-09",
+                    "**Auth**: JWT (HS256) cu refresh tokens + Supabase Auth + Google OAuth + cookie SameSite=None;Secure pentru cross-domain",
+                    "**LLM**: Anthropic (Claude) și Google Gemini prin chei proprii (`ANTHROPIC_API_KEY`, `GEMINI_API_KEY`), client `llm_chat.py` — actualizat 2026-12-09",
                     "**Payments**: Stripe (test key în preview, requires sk_live_... în producție)",
                     "**Email**: Resend (HTML + atașamente PDF/tar.gz)",
-                    "**Hosting**: Emergent Kubernetes (preview + custom domain `propmanage.ro`)",
+                    "**Hosting**: Vercel (frontend Next.js + backend) + Supabase (bază de date și stocare), domeniu `propmanage.ro` — actualizat 2026-12-09",
                     "**Push**: VAPID Web Push (browsers desktop + mobile)",
                 ]},
                 {"type": "callout", "variant": "info", "title": "Stack-ul real (verificat)",
@@ -1141,8 +1141,8 @@ ARCHITECTURE_DOC = {
                 {"type": "list", "items": [
                     "**Resend** (email) — `RESEND_API_KEY`. Tranzacționale + digest-uri admin + docs sending. Limită attachment ~20MB (cap intern 15MB).",
                     "**Stripe** (plăți) — `STRIPE_API_KEY`. Test în preview, live în prod când `sk_live_*` setat. Plăți prin escrow segregat.",
-                    "**Emergent LLM Key** (Claude Sonnet 4.5) — `ANTHROPIC_API_KEY`. AI Concierge + AI Investigator + Smart Match.",
-                    "**Google OAuth** (Emergent-managed) — `GOOGLE_OAUTH_*`. Redirect → `/auth/google/callback` → JWT.",
+                    "**Anthropic API** (Claude) — `ANTHROPIC_API_KEY` (+ `GEMINI_API_KEY` opțional). AI Concierge + AI Investigator + Smart Match.",
+                    "**Google OAuth** — prin Supabase Auth; direct (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`) doar pentru Search Console. Redirect → `/auth/google/callback` → JWT.",
                     "**VAPID Web Push** — `VAPID_PUBLIC_KEY` + `VAPID_PRIVATE_KEY`. Push browser.",
                 ]},
             ],
@@ -1175,7 +1175,7 @@ ARCHITECTURE_DOC = {
                 {"type": "h3", "text": "Logs"},
                 {"type": "code", "text": "tail -n 100 /var/log/supervisor/backend.err.log"},
                 {"type": "callout", "variant": "warn", "title": "Producție vs Preview",
-                 "body": "Variabilele env din preview sunt SEPARATE de producție. `RESEND_API_KEY`, `STRIPE_API_KEY`, `JWT_SECRET` se setează în Emergent Deployment Secrets, nu în `.env` din repo."},
+                 "body": "Variabilele env din preview sunt SEPARATE de producție. `RESEND_API_KEY`, `STRIPE_API_KEY`, `JWT_SECRET` se setează în variabilele de mediu ale platformei de hosting (Vercel), nu în `.env` din repo."},
             ],
         },
         {
