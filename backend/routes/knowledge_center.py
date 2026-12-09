@@ -23,6 +23,9 @@ OWNER_EMAILS = {e.strip().lower() for e in os.environ.get("OWNER_EMAIL", "").spl
 # backend/routes/this.py → backend/ → repository root (local workspace or /app on Emergent)
 _DETECTED_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _EMERGENT_APP_ROOT = Path("/app")
+# Snapshot memory/ + docs/ impachetat cu backend-ul (Vercel, Root Directory=backend).
+# Se regenereaza cu backend/scripts/sync_kc_content.sh.
+_BUNDLED_KC_ROOT = Path(__file__).resolve().parent.parent / "kc_content"
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 REGISTRY_PATH = DATA_DIR / "enterprise_registry.json"
 WIDGETS_PATH = DATA_DIR / "widget_inspector.json"
@@ -56,6 +59,8 @@ def resolve_project_root() -> Path:
         return env
     if _looks_like_project_root(_DETECTED_REPO_ROOT):
         return _DETECTED_REPO_ROOT
+    if _BUNDLED_KC_ROOT.is_dir() and _looks_like_project_root(_BUNDLED_KC_ROOT):
+        return _BUNDLED_KC_ROOT
     if _EMERGENT_APP_ROOT.is_dir() and _looks_like_project_root(_EMERGENT_APP_ROOT):
         return _EMERGENT_APP_ROOT
     if _EMERGENT_APP_ROOT.is_dir():
