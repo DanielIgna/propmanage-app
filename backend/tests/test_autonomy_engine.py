@@ -127,9 +127,9 @@ class TestAutonomyTargets:
         assert r.status_code == 200, r.text
         cfg = r.json()
         assert "weights" in cfg and "targets" in cfg
-        # 5 weights (sub-scores), 6 targets (incl general)
-        assert len(cfg["weights"]) == 5
-        assert len(cfg["targets"]) == 6
+        # 6 weights (sub-scores incl. human), 7 targets (incl general)
+        assert len(cfg["weights"]) == 6
+        assert len(cfg["targets"]) == 7
 
     def test_put_targets_normalize_and_persist(self, admin_client):
         # Read original config
@@ -142,7 +142,8 @@ class TestAutonomyTargets:
             "security": 2,
             "dev": 2,
             "ai": 2,
-        }  # sum=10 -> normalized 0.2 each
+            "human": 2,
+        }  # sum=12 -> normalized 1/6 each
         new_targets = {
             "general": 92,
             "operational": 96,
@@ -150,6 +151,7 @@ class TestAutonomyTargets:
             "security": 91,
             "dev": 76,
             "ai": 81,
+            "human": 71,
         }
         r = admin_client.put(
             f"{BASE_URL}/api/admin/autonomy/targets",
@@ -160,7 +162,7 @@ class TestAutonomyTargets:
         cfg = r.json()
         # Weights normalized
         for k, v in cfg["weights"].items():
-            assert abs(v - 0.2) < 1e-6, f"weight {k}={v} not normalized to 0.2"
+            assert abs(v - 1 / 6) < 1e-6, f"weight {k}={v} not normalized to 1/6"
         # Targets persisted exactly
         for k, v in new_targets.items():
             assert cfg["targets"][k] == v
@@ -173,7 +175,7 @@ class TestAutonomyTargets:
         # /score should reflect new weights/targets (cache invalidated)
         r3 = admin_client.get(f"{BASE_URL}/api/admin/autonomy/score", timeout=60).json()
         for k in new_weights:
-            assert abs(r3["weights"][k] - 0.2) < 1e-6
+            assert abs(r3["weights"][k] - 1 / 6) < 1e-6
         for k, v in new_targets.items():
             assert r3["targets"][k] == v
 
@@ -187,7 +189,7 @@ class TestAutonomyTargets:
     def test_put_targets_zero_weights_rejected(self, admin_client):
         r = admin_client.put(
             f"{BASE_URL}/api/admin/autonomy/targets",
-            json={"weights": {"operational": 0, "technical": 0, "security": 0, "dev": 0, "ai": 0}},
+            json={"weights": {"operational": 0, "technical": 0, "security": 0, "dev": 0, "ai": 0, "human": 0}},
             timeout=30,
         )
         assert r.status_code == 400
