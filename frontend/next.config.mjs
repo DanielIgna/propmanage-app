@@ -1,9 +1,8 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
-// FastAPI backend (Railway). /api and /uploads are proxied same-origin, so cookies and
-// CORS behave exactly like the previous Cloudflare worker proxy.
+// FastAPI backend (proiectul Vercel propmanage-api). /api and /uploads are proxied same-origin, so cookies and
+// CORS behave pe același origin.
 const BACKEND_URL = (process.env.BACKEND_URL || "http://localhost:8001").replace(/\/$/, "");
 
 /** @type {import('next').NextConfig} */
@@ -27,5 +26,3 @@ const nextConfig = {
 };
 
 export default nextConfig;
-
-initOpenNextCloudflareForDev();
