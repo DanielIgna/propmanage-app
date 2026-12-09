@@ -675,7 +675,7 @@ export const AdminDocumentation = () => {
       });
       setAssistantA(data.answer || "Nu am putut răspunde. Încearcă altă formulare.");
     } catch (e) {
-      setAssistantA("Eroare la AI. Verifică EMERGENT_LLM_KEY sau încearcă mai târziu.");
+      setAssistantA("Eroare la AI. Verifică ANTHROPIC_API_KEY sau încearcă mai târziu.");
     } finally { setAssistantLoading(false); }
   };
 
