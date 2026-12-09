@@ -94,6 +94,12 @@ async def _run_one(job: dict, timeout: float) -> dict:
         {"$set": {"last_run": started.isoformat(), "ok": res["ok"], "error": res["error"],
                   "duration_ms": res["duration_ms"]}, "$inc": {"runs": 1}},
         upsert=True)
+    try:  # jurnalul agentilor (agent_runs): pe Vercel nu exista listener APScheduler, scriem direct
+        from agent_journal import _write
+        await _write({"job_id": job["id"], "status": "ok" if res["ok"] else "error", "error": res["error"],
+                      "scheduled_for": job["due"].isoformat(), "ts": datetime.now(timezone.utc).isoformat()})
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"[cron] agent_runs: {e}")
     return res
 
 
