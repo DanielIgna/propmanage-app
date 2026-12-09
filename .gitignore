@@ -290,3 +290,6 @@ frontend/node_modules/.cache/default-development/5.pack_
 frontend/.next-*/
 frontend/AGENTS.md
 frontend/CLAUDE.md
+!.env.example
+!backend/.env.example
+!frontend/.env.example
