@@ -162,6 +162,19 @@ def test_prefill_bloc_fara_date_harta():
     assert out["answers"] == {"dwelling_type": "apartment"}
 
 
+def test_prefill_fara_an_foloseste_era_doar_daca_e_neambigua():
+    def bloc(era, facts=None):
+        return {"_id": BLOC["_id"], "name": "X", "context": {
+            "community_facts": facts or [],
+            "external_sources": {"hartablocuri": {"raw": {"an_finalizare_raw": "an necunoscut", "era": era}}}}}
+    out = energy_estimate_public.prefill_from_building(bloc("comunist 1978-1989"))
+    assert out["answers"]["year_band"] == "1978_1989" and out["building"]["year_source"] == "interval_era"
+    assert "year_band" not in energy_estimate_public.prefill_from_building(bloc("comunist 1970-1990"))["answers"]
+    facts = [{"field": "an_finalizare", "value": 1975, "user_id": u, "created_at": "1"} for u in ("a", "b")]
+    out = energy_estimate_public.prefill_from_building(bloc("comunist 1970-1990", facts))
+    assert out["answers"]["year_band"] == "1960_1977" and out["building"]["year_source"] == "confirmat_de_vecini"
+
+
 def test_prefill_endpoint(env, monkeypatch):
     class Coll:
         async def find_one(self, q):

@@ -136,3 +136,10 @@ Corectitudinea datelor, Contextul clădirii, Admin Import Center, rezolvarea con
 - **ENV necesare (activare, NEsetate acum):** `GOOGLE_MAPS_API_KEY` (browser, restricționat propmanage.ro + API-uri necesare), `GOOGLE_MAPS_SERVER_API_KEY` (server-side, restricții server, niciodată la client), `GOOGLE_MAPS_ENABLED=true`.
 - **Teste:** privacy/authz A-I + boundary + regression — iteration_227.json backend 100%, frontend 100%, 0 issues. 64 unit pass.
 - **NESCHIMBAT:** raw/import/Truth Layer/66 INDEX+41 PREPARED+59 CANDIDATE/sitemap-blocuri.xml/Marketplace/House Health/Digital Twin/OAuth/root sitemap. Integritate 3408/3406/2.
+
+## 19. Profilul blocului + corecturi de la locatari — 2026-12
+- `backend/building_profile.py`: construiește din `raw` 18 câmpuri cu statut `sigur` / `estimat` / `partial` / `de_completat`. Estimările NU se șterg: se păstrează valoarea și textul brut, marcate „estimat”. Anul lipsă → intervalul erei (estimat).
+- Volumetrie (`massing`) pentru 3D: niveluri din regim (`parter + N`, `P+N`, `S+P+N+M`), amprentă din „proiect” (ex. 19x10m × scări) sau estimată după formă.
+- Strat comunitar `context.community_facts`: propunerile locatarilor (`POST /api/public/buildings/{id}/facts`, autentificat, 403 dacă locuința nu e legată de bloc). 2 locatari cu aceeași valoare → `confirmat_de_vecini`; altfel `propus`. Sursa HartaBlocuri nu se suprascrie.
+- Fișa publică include `profile`, `residents_count`, `cta.facts`; tot fără coordonate exacte și fără user_id.
+- Calculatorul (`/api/public/energy-estimate/prefill`) folosește anul confirmat de vecini, apoi anul din hartă, apoi intervalul erei (doar dacă e într-o singură bandă); `year_source` arată de unde vine.

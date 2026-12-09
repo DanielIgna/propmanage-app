@@ -184,7 +184,48 @@ async def public_building_detail(building_id: str):
         # Discovery public → identificare → login → asociere → Private Property GIS (coordonate exacte).
         card["cta"] = {"identify": f"/register?binvite={card['id']}", "cartea_casei": "/cartea-casei"}
         card["private_note"] = "Coordonatele exacte și contextul complet sunt disponibile după conectarea proprietății."
+    # Profil complet: toate câmpurile sursă + starea lor (sursă / estimat / de completat) + propunerile
+    # agregate ale locatarilor + parametri volumetrici. Propunerile individuale (cine a spus ce) nu se expun.
+    from building_profile import build_profile
+    form = ((card.get("truth_layer") or {}).get("form") or {}).get("value")
+    proposals = ((b.get("context") or {}).get("community_facts") or [])
+    card["profile"] = build_profile(hb_raw, hb.get("plan_urls"), proposals, form) if hb else None
+    card["residents_count"] = len(await db.properties.distinct("owner_id", {"building_id": card["id"]}))
+    card["cta"] = {**(card.get("cta") or {}), "facts": f"/api/buildings/{card['id']}/facts"}
     return {"building": card}
+
+
+class FactIn(BaseModel):
+    field: str = Field(..., max_length=40)
+    value: str | int = Field(...)
+
+
+@router.post("/buildings/{building_id}/facts")
+async def propose_building_fact(building_id: str, body: FactIn, user: dict = Depends(require_role("client"))):
+    """Un locatar (proprietate conectată la bloc) propune o valoare. Sursa HartaBlocuri nu se suprascrie:
+    propunerea intră în stratul comunitar; de la 2 locatari care spun același lucru devine „confirmat de vecini”."""
+    from datetime import datetime, timezone
+    from building_profile import validate_proposal, build_profile
+    if not ObjectId.is_valid(building_id):
+        raise HTTPException(404, "Blocul nu există")
+    b = await db.buildings.find_one({"_id": ObjectId(building_id)})
+    if not b:
+        raise HTTPException(404, "Blocul nu există")
+    if not await db.properties.find_one({"building_id": building_id, "owner_id": user["id"]}, {"_id": 1}):
+        raise HTTPException(403, "Doar locatarii care și-au conectat locuința la acest bloc pot completa datele.")
+    try:
+        value = validate_proposal(body.field, body.value)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+    facts = [f for f in ((b.get("context") or {}).get("community_facts") or [])
+             if not (f.get("field") == body.field and f.get("user_id") == user["id"])]
+    facts.append({"field": body.field, "value": value, "user_id": user["id"],
+                  "created_at": datetime.now(timezone.utc).isoformat()})
+    await db.buildings.update_one({"_id": ObjectId(building_id)}, {"$set": {"context.community_facts": facts}})
+    hb = _hb(b) or {}
+    profile = build_profile(hb.get("raw") or {}, hb.get("plan_urls"), facts)
+    field = next((f for f in (profile or {}).get("fields", []) if f["key"] == body.field), None)
+    return {"ok": True, "field": field, "completeness": (profile or {}).get("completeness")}
 
 
 # ============= PUBLIC MAP + SEO CLUSTERS =============

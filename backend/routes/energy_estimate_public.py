@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, HTTPException, Query
 
 import energy_estimate as ee
 from db import db
+from building_profile import build_profile, community_layer
 from hartablocuri_read_layer import build_truth_layer, derive_typology_profiles
 
 router = APIRouter(prefix="/api/public/energy-estimate", tags=["energy-estimate"])
@@ -79,8 +80,17 @@ def prefill_from_building(b: dict) -> dict:
     hb = ((ctx.get("external_sources") or {}).get("hartablocuri")) or {}
     raw = hb.get("raw") or {}
     tl = build_truth_layer(raw) if raw else None
+    community = community_layer(ctx.get("community_facts") or [])
+
+    def confirmed(key):
+        c = community.get(key) or {}
+        return c.get("value") if c.get("status") == "confirmat_de_vecini" else None
+
     year = ctx.get("construction_year") or raw.get("construction_year")
-    floors = ctx.get("floors")
+    year_source = "hartablocuri" if year else None
+    if confirmed("an_finalizare"):
+        year, year_source = confirmed("an_finalizare"), "confirmat_de_vecini"
+    floors = confirmed("niveluri") or ctx.get("floors")
     if not isinstance(floors, int):
         floors = ((tl or {}).get("regime") or {}).get("derived_floors")
     county = ee.county_key(raw.get("judet") or b.get("county"))
@@ -88,6 +98,12 @@ def prefill_from_building(b: dict) -> dict:
     typology = next((p["code"] for p in profiles if p.get("code") in ("C1", "C4")), None)
     answers = {"dwelling_type": "apartment"}
     band = ee.year_to_band(year)
+    if not band and raw:
+        # fără an: intervalul erei, doar dacă ambele capete cad în aceeași bandă (altfel nu ghicim)
+        span = next((f["value"] for f in build_profile(raw)["fields"]
+                     if f["key"] == "an_finalizare" and isinstance(f["value"], list)), None)
+        if span and ee.year_to_band(span[0]) == ee.year_to_band(span[1]):
+            band, year_source = ee.year_to_band(span[0]), "interval_era"
     if band:
         answers["year_band"] = band
     if county:
@@ -101,6 +117,7 @@ def prefill_from_building(b: dict) -> dict:
             "address": b.get("address"),
             "city": b.get("city") or raw.get("city"),
             "construction_year": year if isinstance(year, int) else None,
+            "year_source": year_source if band else None,
             "floors_above_ground": floors if isinstance(floors, int) else None,
             "regime": raw.get("regim_inaltime"),
             "structure": raw.get("structura"),

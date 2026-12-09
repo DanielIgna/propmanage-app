@@ -4,6 +4,7 @@ import { useSEO } from "../hooks/useSEO";
 import axios from "axios";
 import { Building2, MapPin, ArrowRight, Info, ExternalLink, Search, Layers, Home, ShieldCheck } from "lucide-react";
 import { PmMarkersMap } from "../components/PmMap";
+import BuildingProfile from "../components/BuildingProfile";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -160,7 +161,8 @@ export const BlocuriBuildingDetail = () => {
   const { id } = useParams();
   const [b, setB] = useState(null);
   const [err, setErr] = useState(false);
-  useEffect(() => { axios.get(`${API}/public/buildings/${id}`).then(r => setB(r.data.building)).catch(() => setErr(true)); }, [id]);
+  const load = React.useCallback(() => axios.get(`${API}/public/buildings/${id}`).then(r => setB(r.data.building)).catch(() => setErr(true)), [id]);
+  useEffect(() => { load(); }, [load]);
 
   if (err) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center">Blocul nu a fost găsit.</div>;
   if (!b) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center">Se încarcă…</div>;
@@ -197,6 +199,8 @@ export const BlocuriBuildingDetail = () => {
           <a href={b.google_maps_url} target="_blank" rel="noreferrer nofollow" data-testid="blocuri-detail-gmaps"
             className="mt-4 inline-flex items-center gap-1.5 text-sm text-stone-400 hover:text-[#d4ff3a]"><MapPin className="w-4 h-4" /> Deschide în Google Maps <ExternalLink className="w-3 h-3" /></a>
         )}
+
+        <BuildingProfile building={b} onReload={load} />
 
         {/* Funnel CTA */}
         <div className="mt-8 rounded-2xl border border-[#d4ff3a]/25 bg-[#d4ff3a]/[0.04] p-6" data-testid="blocuri-detail-cta">
