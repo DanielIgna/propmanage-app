@@ -111,7 +111,9 @@ Ghidul gratuit explică ce spune legea. Conținutul plătit e **personalizat pe 
   - alegerea pompei de căldură.
 - **Actualizări:** emailuri când se schimbă legislația (transpunerea EPBD, calendarul ETS2).
 
-### 4.3 Cum se vinde — **[Decizie]**
+### 4.3 Cum se vinde — **Decis: varianta A (inclus în Pro)**
+
+> Decizie Daniel, 2026-12-09: raportul energetic personalizat intră în planul Pro (feature `energy_plan`). Plata unică (B) se reanalizează după pornirea Stripe, pe baza datelor de conversie.
 
 | Variantă | Cum | Pro | Contra |
 |---|---|---|---|
@@ -140,4 +142,4 @@ Ordinea propusă: 1 → 2 → 3 → 4 (lansabil fără plăți), apoi 5 → 6.
 - **Auditor partener:** **[Decizie]** cine validează metodologia (colaborare plătită sau parteneriat contra lead-uri).
 - **Transpunerea EPBD în România** poate schimba scara A–G. Calculatorul trebuie să aibă `method_version` și praguri în configurație, nu în cod.
 - **Finanțări** (Casa Verde, PNRR etc.): se schimbă des. Fiecare mențiune are data verificării, altfel se scoate.
-- **Prețul** raportului plătit și includerea în Pro: **[Decizie]**.
+- **Includerea în Pro:** decisă (varianta A). Prețul unei eventuale plăți unice rămâne deschis până la pornirea Stripe.
