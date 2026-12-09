@@ -55,7 +55,7 @@ Mergi la **GitHub repo → Settings → Secrets and variables → Actions**:
 **Variables** (Variables tab — publice, nu sensibile):
 | Nume | Valoare | Default dacă lipsește |
 |---|---|---|
-| `SMOKE_BASE_URL` | `https://phased-document.preview.emergentagent.com` | `https://phased-document.preview.emergentagent.com` |
+| `SMOKE_BASE_URL` | URL-ul de preview/staging (Vercel) | _fără valoare implicită — obligatoriu_ |
 | `SMOKE_ADMIN_EMAIL` | `admin@propmanage.io` | `admin@propmanage.io` |
 
 **Secrets** (Secrets tab — criptat):

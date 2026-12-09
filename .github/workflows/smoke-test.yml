@@ -1,6 +1,6 @@
 name: Dashboard Smoke Test
 
-# Runs a fast (~90s) end-to-end check against the live preview to catch
+# Runs a fast (~90s) end-to-end check against the configured preview to catch
 # broken imports, undefined references, ErrorBoundary triggers, and missing
 # data-testids BEFORE they reach production.
 #
@@ -10,7 +10,7 @@ name: Dashboard Smoke Test
 #   - Manual dispatch (Actions tab → "Run workflow")
 #
 # Configure in repo settings → Variables:
-#   - SMOKE_BASE_URL (e.g. https://phased-document.preview.emergentagent.com)
+#   - SMOKE_BASE_URL (obligatoriu, fără valoare implicită; ex. URL-ul de preview Vercel)
 #   - SMOKE_ADMIN_EMAIL (default: admin@propmanage.io)
 #   - SMOKE_ADMIN_PASSWORD (secret, required for impersonation)
 
@@ -45,7 +45,7 @@ jobs:
       - name: Run dashboard smoke test
         env:
           PYTHONPATH: ${{ github.workspace }}/backend
-          SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL || 'https://phased-document.preview.emergentagent.com' }}
+          SMOKE_BASE_URL: ${{ vars.SMOKE_BASE_URL }}
           SMOKE_ADMIN_EMAIL: ${{ vars.SMOKE_ADMIN_EMAIL || 'admin@propmanage.io' }}
           SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD || 'Admin123!' }}
         run: python backend/tests/test_dashboards_smoke.py
