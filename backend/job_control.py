@@ -360,9 +360,20 @@ def stop(scheduler, job_id: str) -> bool:
     return bool(tasks)
 
 
+def _cron_history(st: dict | None) -> dict | None:
+    if not st:
+        return None
+    return {"runs": st.get("runs", 0), "failures": 0 if st.get("ok", True) else 1, "ok": st.get("ok"),
+            "error": st.get("error"), "last_run": st.get("last_run"), "duration_ms": st.get("duration_ms")}
+
+
 async def snapshot(scheduler) -> dict:
     _capture(scheduler)
     settings = await load_settings()
+    try:  # ultima rulare dispecer (Vercel Cron), cand istoricul din memorie e gol
+        cron_state = {d["_id"]: d async for d in db.cron_state.find({})}
+    except Exception:  # noqa: BLE001
+        cron_state = {}
     jobs, deleted = [], []
     for job_id in list(_BASE) + [c["id"] for c in settings["custom_jobs"]]:
         try:
@@ -379,7 +390,7 @@ async def snapshot(scheduler) -> dict:
             "original_schedule": _describe_trigger(_BASE[job_id]["trigger"]) if job_id in _BASE else None,
             "throttled": plan["throttled"],
             "next_run": nxt.isoformat() if job and (nxt := getattr(job, "next_run_time", None)) else None,
-            "history": _HISTORY.get(job_id),
+            "history": _HISTORY.get(job_id) or _cron_history(cron_state.get(job_id)),
             "is_running": is_running(scheduler, job_id),
         }
         (deleted if plan["deleted"] else jobs).append(row)

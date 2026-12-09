@@ -45,6 +45,7 @@ from routes.admin_healthcheck import router as admin_healthcheck_router, briefin
 from routes.admin_data_integrity import router as admin_data_integrity_router
 from routes.admin_backups import router as admin_backups_router
 from routes.admin_bootstrap import router as admin_bootstrap_router
+from routes.internal_cron import router as internal_cron_router
 from routes.public_trust import router as public_trust_router
 from routes.admin_exec_briefing import router as admin_exec_briefing_router
 from routes.admin_qa_maintenance import router as admin_qa_maintenance_router
@@ -218,6 +219,7 @@ ALL_ROUTERS = (
     admin_data_integrity_router,
     admin_backups_router,
     admin_bootstrap_router,
+    internal_cron_router,
     public_trust_router,
     admin_exec_briefing_router,
     admin_qa_maintenance_router,

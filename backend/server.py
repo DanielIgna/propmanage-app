@@ -271,90 +271,16 @@ async def _run_deferred_init():
         logger.error(f"[cold-start] deferred init failed: {e}", exc_info=True)
 
 
-async def _startup_impl():
-    await seed()
-    try:
-        from tenancy import ensure_main_tenant, backfill_user_tenants, backfill_tier1_tenant_data
-        await ensure_main_tenant()
-        await backfill_user_tenants()
-        await backfill_tier1_tenant_data()
-        from kg.registry import seed_registry
-        await seed_registry()
-    except Exception as e:
-        logger.warning(f"Tenant seed failed: {e}")
-    try:
-        await hh_seed_default_plans()
-    except Exception as e:
-        logger.warning(f"House Health plans seed failed: {e}")
-    # Demo seeds — DOAR când SEED_DEMO_DATA=true (EO-026: producția rulează fără date demo)
-    seed_demo = (os.environ.get("SEED_DEMO_DATA") or "").strip().lower() == "true"
-    if seed_demo:
-        try:
-            await seed_verified_estate_demo()
-        except Exception as e:
-            logger.warning(f"Verified Estate demo seed failed: {e}")
-        try:
-            await seed_community_demo()
-        except Exception as e:
-            logger.warning(f"Community demo seed failed: {e}")
-        try:
-            from tier_demo_seed import seed_tier_demo_users
-            await seed_tier_demo_users()
-        except Exception as e:
-            logger.warning(f"Tier demo seed failed: {e}")
-    # GDPR Phase 1 — backfill existing users with consent + verification fields (idempotent)
-    try:
-        from consent_backfill import run_consent_backfill
-        await run_consent_backfill()
-    except Exception as e:
-        logger.warning(f"Consent backfill failed: {e}")
-    # Autonomy autopilot — enable smoke-monitor, auto-match schedule, fresh snapshot (idempotent)
-    try:
-        await bootstrap_autonomy_defaults()
-    except Exception as e:
-        logger.warning(f"Autonomy autopilot bootstrap failed: {e}")
-    # CIP-A: seed nomenclator construcții + gate inițial de vizibilitate (idempotent)
-    try:
-        from construction.taxonomy import seed_construction_taxonomy, refresh_category_visibility, sync_taxonomy_additions
-        await seed_construction_taxonomy()
-        await sync_taxonomy_additions()
-        await refresh_category_visibility()
-        try:
-            from db import db as _db
-            await _db.suggested_services.create_index("normalized", unique=True)
-            # Perf: public /blocuri search + map filter by city (TD perf Iun 2026).
-            await _db.buildings.create_index("city")
-            # Perf: public /imobile-verificate listing (status + recent first).
-            await _db.verified_estate_listings.create_index([("status", 1), ("published_at", -1)])
-        except Exception as _e:
-            logger.warning(f"[startup] index ensure failed: {_e}")
-    except Exception as e:
-        logger.warning(f"Construction taxonomy bootstrap failed: {e}")
-    # CIP-B: seed Price Observatory cu date orientative (idempotent)
-    try:
-        from construction.prices import seed_price_observations
-        await seed_price_observations()
-    except Exception as e:
-        logger.warning(f"Price observatory bootstrap failed: {e}")
-    # Sub-admin RBAC — seed demo scoped admins (testing/frontend/backend/security)
-    if seed_demo:
-        try:
-            from sub_admin_seed import seed_sub_admins
-            await seed_sub_admins()
-        except Exception as e:
-            logger.warning(f"Sub-admin seed failed: {e}")
-    try:
-        await seed_default_legal_documents()
-    except Exception as e:
-        logger.warning(f"Legal docs seed failed: {e}")
-    # SEO — scrie sitemap.xml la rădăcina domeniului (frontend/public/sitemap.xml)
-    try:
-        from job_control import scheduler_enabled
-        if scheduler_enabled():  # local runs must not rewrite frontend/public/sitemap*.xml from prod data
-            from routes.public import write_sitemap_file
-            await write_sitemap_file()
-    except Exception as e:
-        logger.warning(f"Sitemap file generation failed: {e}")
+_JOBS_REGISTERED = False
+
+
+async def register_jobs() -> None:
+    """Inregistreaza toate joburile pe `scheduler` (idempotent, fara a porni scheduler-ul).
+    Folosit de startup (APScheduler) si de /api/internal/cron/tick (Vercel Cron). Ruleaza o singura data per proces."""
+    global _JOBS_REGISTERED
+    if _JOBS_REGISTERED:
+        return
+    _JOBS_REGISTERED = True
     if not scheduler.running:
         scheduler.add_job(
             _lead_followup_tick,
@@ -961,6 +887,94 @@ async def _startup_impl():
             CronTrigger(hour=7, minute=20, timezone=pytz.timezone("Europe/Bucharest")),
             id="learning_outcomes_daily", replace_existing=True, misfire_grace_time=3600,
         )
+
+
+async def _startup_impl():
+    await seed()
+    try:
+        from tenancy import ensure_main_tenant, backfill_user_tenants, backfill_tier1_tenant_data
+        await ensure_main_tenant()
+        await backfill_user_tenants()
+        await backfill_tier1_tenant_data()
+        from kg.registry import seed_registry
+        await seed_registry()
+    except Exception as e:
+        logger.warning(f"Tenant seed failed: {e}")
+    try:
+        await hh_seed_default_plans()
+    except Exception as e:
+        logger.warning(f"House Health plans seed failed: {e}")
+    # Demo seeds — DOAR când SEED_DEMO_DATA=true (EO-026: producția rulează fără date demo)
+    seed_demo = (os.environ.get("SEED_DEMO_DATA") or "").strip().lower() == "true"
+    if seed_demo:
+        try:
+            await seed_verified_estate_demo()
+        except Exception as e:
+            logger.warning(f"Verified Estate demo seed failed: {e}")
+        try:
+            await seed_community_demo()
+        except Exception as e:
+            logger.warning(f"Community demo seed failed: {e}")
+        try:
+            from tier_demo_seed import seed_tier_demo_users
+            await seed_tier_demo_users()
+        except Exception as e:
+            logger.warning(f"Tier demo seed failed: {e}")
+    # GDPR Phase 1 — backfill existing users with consent + verification fields (idempotent)
+    try:
+        from consent_backfill import run_consent_backfill
+        await run_consent_backfill()
+    except Exception as e:
+        logger.warning(f"Consent backfill failed: {e}")
+    # Autonomy autopilot — enable smoke-monitor, auto-match schedule, fresh snapshot (idempotent)
+    try:
+        await bootstrap_autonomy_defaults()
+    except Exception as e:
+        logger.warning(f"Autonomy autopilot bootstrap failed: {e}")
+    # CIP-A: seed nomenclator construcții + gate inițial de vizibilitate (idempotent)
+    try:
+        from construction.taxonomy import seed_construction_taxonomy, refresh_category_visibility, sync_taxonomy_additions
+        await seed_construction_taxonomy()
+        await sync_taxonomy_additions()
+        await refresh_category_visibility()
+        try:
+            from db import db as _db
+            await _db.suggested_services.create_index("normalized", unique=True)
+            # Perf: public /blocuri search + map filter by city (TD perf Iun 2026).
+            await _db.buildings.create_index("city")
+            # Perf: public /imobile-verificate listing (status + recent first).
+            await _db.verified_estate_listings.create_index([("status", 1), ("published_at", -1)])
+        except Exception as _e:
+            logger.warning(f"[startup] index ensure failed: {_e}")
+    except Exception as e:
+        logger.warning(f"Construction taxonomy bootstrap failed: {e}")
+    # CIP-B: seed Price Observatory cu date orientative (idempotent)
+    try:
+        from construction.prices import seed_price_observations
+        await seed_price_observations()
+    except Exception as e:
+        logger.warning(f"Price observatory bootstrap failed: {e}")
+    # Sub-admin RBAC — seed demo scoped admins (testing/frontend/backend/security)
+    if seed_demo:
+        try:
+            from sub_admin_seed import seed_sub_admins
+            await seed_sub_admins()
+        except Exception as e:
+            logger.warning(f"Sub-admin seed failed: {e}")
+    try:
+        await seed_default_legal_documents()
+    except Exception as e:
+        logger.warning(f"Legal docs seed failed: {e}")
+    # SEO — scrie sitemap.xml la rădăcina domeniului (frontend/public/sitemap.xml)
+    try:
+        from job_control import scheduler_enabled
+        if scheduler_enabled():  # local runs must not rewrite frontend/public/sitemap*.xml from prod data
+            from routes.public import write_sitemap_file
+            await write_sitemap_file()
+    except Exception as e:
+        logger.warning(f"Sitemap file generation failed: {e}")
+    if not scheduler.running:
+        await register_jobs()
         # Runs only on Railway (or SCHEDULER_ENABLED=true); profile + overrides from /admin/scheduler.
         from job_control import apply_job_settings, attach_history, scheduler_enabled
         if scheduler_enabled():

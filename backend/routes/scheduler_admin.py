@@ -8,7 +8,13 @@ from pydantic import BaseModel
 import job_control as jc
 from deps import require_role
 
-admin_router = APIRouter(prefix="/api/admin/scheduler", tags=["scheduler-admin"])
+async def _ensure_registry():
+    """Pe Vercel startup-ul greu e sarit: inregistreaza joburile (o data per proces) ca pagina sa le poata lista."""
+    from server import register_jobs
+    await register_jobs()
+
+
+admin_router = APIRouter(prefix="/api/admin/scheduler", tags=["scheduler-admin"], dependencies=[Depends(_ensure_registry)])
 CATEGORIES = {"business", "monitoring", "ai", "reports", "other"}
 
 
