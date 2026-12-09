@@ -247,7 +247,21 @@ async def startup():
     # (they are idempotent and the production DB is persistent, so a normal boot
     # creates nothing — it was only blocking on redundant existence checks).
     import asyncio
+    # Pe Vercel (serverless) nu rulam seed/migrari/indexuri la fiecare cold start:
+    # se fac o singura data prin scripts/bootstrap_db.py sau POST /api/admin/bootstrap,
+    # sau se forteaza cu RUN_STARTUP_TASKS=true.
+    if os.environ.get("VERCEL") and (os.environ.get("RUN_STARTUP_TASKS") or "").strip().lower() not in ("true", "1", "yes"):
+        logger.info("[startup] Vercel: sarit peste taskurile grele (RUN_STARTUP_TASKS neactivat)")
+        return
     asyncio.create_task(_run_deferred_init())
+
+
+async def run_bootstrap() -> dict:
+    """Taskurile grele de initializare (seed, backfill, indexuri). Idempotent; fara scheduler."""
+    import time as _t
+    t0 = _t.time()
+    await _startup_impl()
+    return {"ok": True, "duration_s": round(_t.time() - t0, 1)}
 
 
 async def _run_deferred_init():

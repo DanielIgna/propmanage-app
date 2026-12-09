@@ -142,12 +142,16 @@ STOPPED = "oprit manual"
 
 
 def scheduler_enabled() -> bool:
+    """APScheduler porneste doar intr-un proces de lunga durata. Pe Vercel (functii
+    serverless) nu porneste NICIODATA; joburile ruleaza prin Vercel Cron."""
+    if os.environ.get("VERCEL"):
+        return False
     flag = (os.environ.get("SCHEDULER_ENABLED") or "").strip().lower()
     if flag in ("true", "1", "yes"):
         return True
     if flag in ("false", "0", "no"):
         return False
-    return bool(os.environ.get("RAILWAY_ENVIRONMENT") or os.environ.get("RAILWAY_PROJECT_ID"))
+    return False  # implicit oprit; pe un host cu proces permanent: SCHEDULER_ENABLED=true
 
 
 def parse_cron(expr: str) -> CronTrigger:
