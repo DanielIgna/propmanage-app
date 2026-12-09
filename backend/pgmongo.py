@@ -14,6 +14,7 @@ Documents are stored as MongoDB Extended JSON (relaxed): ObjectId -> {"$oid"}, d
 """
 import asyncio
 import logging
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -826,8 +827,15 @@ class PgDatabase:
     async def _get_pool(self) -> asyncpg.Pool:
         loop = asyncio.get_running_loop()
         if self._pool is None or self._loop is not loop:
-            self._pool = await asyncpg.create_pool(self._dsn, min_size=1, max_size=self._max,
-                                                   statement_cache_size=0, command_timeout=60)
+            # statement_cache_size=0 => compatibil cu Supavisor în modul tranzacție (6543): fără prepared statements.
+            # Pe Vercel (funcții efemere): pool mic, conexiuni create la cerere, închise repede, timeouturi scurte.
+            serverless = bool(os.environ.get("VERCEL"))
+            cmd_t = float(os.environ.get("PG_COMMAND_TIMEOUT", "55" if serverless else "60"))
+            self._pool = await asyncpg.create_pool(
+                self._dsn, min_size=0 if serverless else 1, max_size=self._max,
+                statement_cache_size=0, command_timeout=cmd_t,
+                timeout=float(os.environ.get("PG_CONNECT_TIMEOUT", "10")),
+                max_inactive_connection_lifetime=30 if serverless else 300)
             self._loop = loop
         return self._pool
 
