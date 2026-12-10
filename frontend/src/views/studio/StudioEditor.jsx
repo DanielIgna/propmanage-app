@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
-  ArrowLeft, MousePointer2, PenLine, Square, DoorOpen, AppWindow, RectangleHorizontal, Ruler, Maximize,
+  ArrowLeft, MousePointer2, Maximize,
   Undo2, Redo2, Sparkles, Trash2, Upload, Wand2, Image as ImageIcon, Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -14,17 +14,25 @@ import { API } from "../DashShared";
 import { useAuth } from "../../auth";
 import Plan2D from "./Plan2D";
 import View3D from "./View3D";
+import TourBar from "./TourBar";
+import Elevation from "./Elevation";
 import { MATERIALS, scaleModel } from "./studioLib";
-import { findElement } from "./model/schema";
+import { findElement, isLocked } from "./model/schema";
 import useStudioStore, { errMsg } from "./model/useStudioStore";
 import { TOOLS, TOOL_BY_KEY, toolTitle } from "./tools";
 import { PANELS } from "./panels";
+import { LevelMenu, VariantMenu } from "./ProjectMenus";
 import { useBlobUrl } from "./ui";
 
-const TOOL_ICONS = { select: MousePointer2, wall: PenLine, room: Square, door: DoorOpen, window: AppWindow, opening: RectangleHorizontal, calibrate: Ruler };
 const SAVE_LABEL = { saved: "Salvat", saving: "Se salvează…", dirty: "Modificări nesalvate", error: "Salvare eșuată" };
 
+/** Cheie pe id: la trecerea pe altă variantă, editorul pornește curat (istoric, selecție, salvare). */
 export default function StudioEditor() {
+  const { id } = useParams();
+  return <Editor key={id} />;
+}
+
+function Editor() {
   const { id } = useParams();
   const nav = useNavigate();
   const { user } = useAuth();
@@ -43,6 +51,9 @@ export default function StudioEditor() {
   const [busy, setBusy] = useState(null);
   const [quota, setQuota] = useState(null);
   const api3d = useRef(null);
+  const moveRef = useRef({ x: 0, y: 0 });
+  const [walk, setWalk] = useState(false);
+  const [eye, setEye] = useState(null);
   const fileRef = useRef(null);
 
   const canEdit = !!proj?.can_edit;
@@ -66,6 +77,7 @@ export default function StudioEditor() {
 
   const removeSelection = useCallback(() => {
     if (!selection || !canEdit) return;
+    if (isLocked(modelRef.current, selection)) { toast.message("Elementul e blocat. Deblochează-l din Proprietăți ca să-l ștergi."); return; }
     remove(selection.type, selection.id);
     setSelection(null);
   }, [selection, canEdit, remove]);
@@ -80,7 +92,7 @@ export default function StudioEditor() {
       if (mod && k === "y") { e.preventDefault(); redo(); return; }
       if (mod && k === "s") { e.preventDefault(); flush(); return; }
       if ((e.key === "Delete" || e.key === "Backspace") && selection) { e.preventDefault(); removeSelection(); return; }
-      if (!mod && !e.altKey && TOOL_BY_KEY[k] && canEdit) { setTool(TOOL_BY_KEY[k]); setPlacing(null); }
+      if (!mod && !e.altKey && TOOL_BY_KEY[k] && (canEdit || TOOLS.find((t) => t.id === TOOL_BY_KEY[k])?.readOnlyOk)) { setTool(TOOL_BY_KEY[k]); setPlacing(null); }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
@@ -135,7 +147,7 @@ export default function StudioEditor() {
     setPlacing(spec);
     setTool("place");
     if (view === "3d") setView("split");
-    toast.message("Click pe plan unde vrei să pui obiectul. Se lipește singur de perete.");
+    toast.message(spec.hint || "Click pe plan unde vrei să pui obiectul. Se lipește singur de perete.");
   };
 
   const onPaint = ({ wall, side, room }) => {
@@ -172,32 +184,37 @@ export default function StudioEditor() {
   const plan = (
     <Plan2D model={model} setModel={setModel} checkpoint={checkpoint} tool={canEdit ? tool : "select"} setTool={setTool}
       selection={selection} setSelection={setSelection} planUrl={planUrl} placing={placing} onCalibrate={onCalibrate}
-      readOnly={!canEdit} fitSignal={fitSignal} products={products} />
+      readOnly={!canEdit} fitSignal={fitSignal} products={products} eye={walk ? eye : null}
+      onGoView={(view === "split" || view === "3d") ? (v) => api3d.current?.goTo(v, 1100) : undefined} />
   );
   const three = (
     <div className="relative h-full w-full">
       <View3D model={model} setModel={setModel} checkpoint={checkpoint} selection={selection} setSelection={setSelection}
-        lowWalls={lowWalls} paint={paint} onPaint={onPaint} apiRef={api3d} products={products} readOnly={!canEdit} />
+        lowWalls={lowWalls} paint={paint} onPaint={onPaint} apiRef={api3d} products={products} readOnly={!canEdit}
+        walk={walk} moveRef={moveRef} onPose={setEye} />
+      <TourBar model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} api3d={api3d} walk={walk} setWalk={(f) => { setWalk(f); setEye(null); }} moveRef={moveRef} />
       <div className="absolute left-2 top-2 flex gap-1">
         <button type="button" onClick={() => setLowWalls((v) => !v)} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">{lowWalls ? "Pereți întregi" : "Pereți joși"}</button>
         <button type="button" onClick={() => api3d.current?.view("persp")} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">Resetează vederea</button>
       </div>
-      {paint && <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : "o podea"}.</div>}
+      {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : "o podea"}.</div>}
     </div>
   );
 
   return (
     <div className="flex h-screen flex-col bg-slate-100 text-slate-800" data-testid="studio-editor">
-      <header className="flex items-center gap-2 border-b bg-white px-3 py-2">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b bg-white px-3 py-2">
         <button type="button" onClick={async () => { if (pending()) await flush(); nav("/studio"); }} className="rounded p-1 hover:bg-slate-100" title="Înapoi"><ArrowLeft className="h-4 w-4" /></button>
         <input defaultValue={proj.name} disabled={!canEdit} onBlur={(e) => rename(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="min-w-0 max-w-xs flex-1 rounded px-1.5 py-0.5 text-sm font-semibold hover:bg-slate-50 focus:bg-white focus:outline-sky-500" />
-        <span className={`text-[11px] ${saveState === "error" ? "text-red-600" : "text-slate-400"}`} data-testid="studio-save-state">
+          className="min-w-[8rem] max-w-xs flex-1 rounded px-1.5 py-0.5 text-sm font-semibold hover:bg-slate-50 focus:bg-white focus:outline-sky-500" />
+        <VariantMenu proj={proj} setProj={setProj} canEdit={canEdit} flush={flush} pending={pending} nav={nav} />
+        <LevelMenu model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} onSwitch={() => { setSelection(null); setPlacing(null); setWalk(false); setFitSignal((s) => s + 1); }} />
+        <span className={`hidden text-[11px] sm:inline ${saveState === "error" ? "text-red-600" : "text-slate-400"}`} data-testid="studio-save-state">
           {!canEdit ? "doar vizualizare" : SAVE_LABEL[saveState]}
         </span>
         <div className="ml-auto flex items-center gap-1">
           <div className="hidden overflow-hidden rounded border sm:flex">
-            {[["2d", "2D"], ["split", "2D + 3D"], ["3d", "3D"]].map(([k, l]) => (
+            {[["2d", "2D"], ["split", "2D + 3D"], ["elev", "Pereți"], ["3d", "3D"]].map(([k, l]) => (
               <button key={k} type="button" onClick={() => setView(k)} className={`px-2.5 py-1 text-xs ${view === k ? "bg-slate-800 text-white" : "hover:bg-slate-50"}`}>{l}</button>
             ))}
           </div>
@@ -210,7 +227,7 @@ export default function StudioEditor() {
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-11 flex-col items-center gap-1 border-r bg-white py-2">
           {TOOLS.map((t) => {
-            const Icon = TOOL_ICONS[t.id] || MousePointer2;
+            const Icon = t.icon || MousePointer2;
             return (
               <button key={t.id} type="button" title={toolTitle(t)} disabled={!canEdit && !t.readOnlyOk}
                 onClick={() => { setTool(t.id); setPlacing(null); }}
@@ -238,9 +255,9 @@ export default function StudioEditor() {
           )}
         </aside>
 
-        <main className={`grid min-w-0 flex-1 ${view === "split" ? "grid-cols-1 grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : "grid-cols-1"}`}>
+        <main className={`grid min-w-0 flex-1 ${view === "split" || view === "elev" ? "grid-cols-1 grid-rows-2 lg:grid-cols-2 lg:grid-rows-1" : "grid-cols-1"}`}>
           {view !== "3d" && <section className="relative min-h-0 border-r bg-white">{plan}
-            {tool === "place" && placing && <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Plasezi: {placing.label}. Esc anulează.</div>}
+            {tool === "place" && placing && <div className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Plasezi: {placing.label}. {placing.run ? "Click pe puncte, Enter sau dublu-click termină." : ""} Esc anulează.</div>}
             {!model.walls.length && !proj.plan_image && (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
                 <div className="pointer-events-auto max-w-sm rounded-lg bg-white/95 p-5 text-center text-sm shadow-lg">
@@ -259,11 +276,15 @@ export default function StudioEditor() {
               </div>
             )}
           </section>}
-          {view !== "2d" && <section className="relative min-h-0">{three}</section>}
+          {view === "elev" && <section className="relative min-h-0">
+            <Elevation model={model} setModel={setModel} checkpoint={checkpoint} selection={selection} setSelection={setSelection}
+              readOnly={!canEdit} tool={canEdit ? tool : "select"} setTool={setTool} placing={placing} />
+          </section>}
+          {(view === "split" || view === "3d") && <section className="relative min-h-0">{three}</section>}
         </main>
 
         <aside className="flex w-72 shrink-0 flex-col border-l bg-white">
-          <nav className="grid grid-cols-6 border-b">
+          <nav className="grid grid-cols-7 border-b">
             {PANELS.map((t) => (
               <button key={t.id} type="button" title={t.label} onClick={() => setTab(t.id)}
                 className={`flex flex-col items-center gap-0.5 py-1.5 text-[9px] ${tab === t.id ? "border-b-2 border-sky-600 text-sky-700" : "text-slate-500 hover:bg-slate-50"}`}>

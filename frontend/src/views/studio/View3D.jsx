@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS } from "./studioLib";
 import { textureFor } from "./textures";
 import { hugWall } from "./Plan2D";
 import { loadModel } from "./modelLib";
+import { blockers, step, lerpPose, collides, roomStart, freeRun, openYaw, EYE } from "./model/tour";
+import { pointInPolygon } from "./studioLib";
 
 const M = 0.01; // cm → m
 const DEFAULT_WALL = "vopsea_alb";
@@ -200,6 +202,36 @@ function Floor({ room, selected, onPick }) {
   return (
     <mesh geometry={geo} material={mat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow
       onClick={(e) => { e.stopPropagation(); onPick({ type: "room", id: room.id }); }} />
+  );
+}
+
+// ------------------------------------------------------------------ alte etaje (fantomă, needitabile)
+const noRay = () => null;
+function GhostLevel({ data, dy, wallHeight, opacity }) {
+  const mat = useDisposable(() => new THREE.MeshStandardMaterial({ color: "#94a3b8", transparent: true, opacity, depthWrite: false }), [opacity]);
+  const floorMat = useDisposable(() => new THREE.MeshStandardMaterial({ color: "#cbd5e1", transparent: true, opacity: opacity * 0.6, depthWrite: false, side: THREE.DoubleSide }), [opacity]);
+  const floors = useDisposable(() => (data.rooms || []).filter((r) => (r.points || []).length >= 3)
+    .map((r) => new THREE.ShapeGeometry(new THREE.Shape(r.points.map(([x, y]) => new THREE.Vector2(x * M, -y * M))))),
+  [JSON.stringify((data.rooms || []).map((r) => r.points))]);
+  const ops = data.openings || [];
+  return (
+    <group position={[0, dy * M, 0]}>
+      {floors.map((g, i) => <mesh key={i} geometry={g} material={floorMat} rotation={[-Math.PI / 2, 0, 0]} raycast={noRay} />)}
+      {(data.walls || []).map((w) => {
+        const L = wallLen(w), t = w.thickness || 15;
+        if (L < 1) return null;
+        return wallSegments(w, ops, wallHeight).filter((s) => !s.opening).map((s, i) => {
+          const len = s.b - s.a, h = s.y1 - s.y0;
+          if (len <= 0.5 || h <= 0.5) return null;
+          const mid = pointOnWall(w, (s.a + s.b) / 2);
+          return (
+            <mesh key={`${w.id}-${i}`} material={mat} raycast={noRay} position={[mid.x * M, ((s.y0 + s.y1) / 2) * M, mid.y * M]} rotation={[0, -wallAngle(w), 0]}>
+              <boxGeometry args={[len * M, h * M, t * M]} />
+            </mesh>
+          );
+        });
+      })}
+    </group>
   );
 }
 
@@ -501,9 +533,181 @@ function Capture({ apiRef, center, rooms, span }) {
   return null;
 }
 
+
+// ------------------------------------------------------------------ tur virtual
+const poseOfCamera = (camera) => {
+  const d = new THREE.Vector3(); camera.getWorldDirection(d);
+  return { x: camera.position.x / M, y: camera.position.z / M, z: camera.position.y / M, yaw: Math.atan2(d.z, d.x), pitch: Math.asin(Math.max(-1, Math.min(1, d.y))) };
+};
+const applyPose = (camera, p) => {
+  camera.position.set(p.x * M, p.z * M, p.y * M);
+  const c = Math.cos(p.pitch);
+  camera.lookAt(camera.position.x + Math.cos(p.yaw) * c, camera.position.y + Math.sin(p.pitch), camera.position.z + Math.sin(p.yaw) * c);
+};
+
+/** Pornire plimbare: rămânem unde e camera dacă e deja la nivelul ochilor, altfel în mijlocul celei mai mari camere. */
+function startPose(cur, rooms, bl) {
+  if (cur.z < 300 && !collides(cur.x, cur.y, bl)) {
+    // dacă privim spre un perete apropiat, ne întoarcem spre spațiul liber
+    const yaw = freeRun(cur.x, cur.y, cur.yaw, bl, 120) < 120 ? openYaw(cur.x, cur.y, bl) : cur.yaw;
+    return { ...cur, yaw, z: EYE, pitch: 0 };
+  }
+  const area = (pts) => Math.abs(pts.reduce((a, p, i) => { const q = pts[(i + 1) % pts.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+  const r = [...rooms].sort((a, b) => area(b.points) - area(a.points))[0];
+  if (!r) return { ...cur, z: EYE, pitch: 0 };
+  return { ...roomStart(r.points, bl), z: EYE, pitch: 0 };
+}
+
+function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
+  const { gl, camera, scene, controls } = useThree();
+  const bl = useMemo(() => blockers(model), [model]);
+  const pose = useRef(null);
+  const anim = useRef(null);
+  const goal = useRef(null);
+  const keys = useRef({});
+  const last = useRef(0);
+  const rooms = model.rooms || [];
+
+  // API comun (orbită și plimbare): poza curentă, mers lin la o poză, zoom
+  useEffect(() => {
+    if (!apiRef?.current) return;
+    Object.assign(apiRef.current, {
+      getPose: () => (walk && pose.current ? { ...pose.current } : poseOfCamera(camera)),
+      goTo: (p, ms = 900) => { goal.current = null; anim.current = { from: walk && pose.current ? { ...pose.current } : poseOfCamera(camera), to: p, t0: performance.now(), ms }; },
+      zoom: (k) => {
+        if (walk) { camera.fov = Math.max(25, Math.min(90, camera.fov / k)); camera.updateProjectionMatrix(); return; }
+        if (!controls) return;
+        const off = camera.position.clone().sub(controls.target).multiplyScalar(1 / k);
+        if (off.length() < 0.5) return;
+        camera.position.copy(controls.target).add(off); controls.update();
+      },
+      roomAt: (x, y) => rooms.find((r) => pointInPolygon(x, y, r.points))?.name || "",
+    });
+  });
+
+  useEffect(() => {
+    if (walk) { pose.current = startPose(poseOfCamera(camera), rooms, bl); applyPose(camera, pose.current); }
+    else {
+      pose.current = null; goal.current = null;
+      camera.fov = 50; camera.updateProjectionMatrix();
+      if (controls) { const d = new THREE.Vector3(); camera.getWorldDirection(d); controls.target.copy(camera.position).addScaledVector(d, 2); controls.update(); }
+    }
+    controlsOff(walk);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walk]);
+
+  // tastatură
+  useEffect(() => {
+    if (!walk) return undefined;
+    const typing = (e) => /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || "") || e.target?.isContentEditable;
+    const dn = (e) => { if (typing(e)) return; keys.current[e.key.toLowerCase()] = true; keys.current.shift = e.shiftKey; if (/^arrow/.test(e.key.toLowerCase())) e.preventDefault(); };
+    const up = (e) => { keys.current[e.key.toLowerCase()] = false; keys.current.shift = e.shiftKey; };
+    window.addEventListener("keydown", dn); window.addEventListener("keyup", up);
+    return () => { window.removeEventListener("keydown", dn); window.removeEventListener("keyup", up); keys.current = {}; };
+  }, [walk]);
+
+  // privire: tragi cu un deget/mouse-ul („apuci” imaginea); ciupit = zoom; atingere scurtă pe podea = mergi acolo
+  useEffect(() => {
+    if (!walk) return undefined;
+    const el = gl.domElement;
+    const pts = new Map();
+    let down = null, pinch = 0;
+    const onDown = (e) => {
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      el.setPointerCapture?.(e.pointerId);
+      down = pts.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now(), moved: false } : null;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+    };
+    const onMove = (e) => {
+      const prev = pts.get(e.pointerId);
+      if (!prev || !pose.current) return;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 2) {
+        const [a, b] = [...pts.values()]; const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (pinch) apiRef.current?.zoom(d / pinch);
+        pinch = d; return;
+      }
+      const dx = e.clientX - prev[0], dy = e.clientY - prev[1];
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
+      const k = (camera.fov / 50) * 0.0045;
+      anim.current = null;
+      pose.current.yaw -= dx * k;
+      pose.current.pitch = Math.max(-1.2, Math.min(1.2, pose.current.pitch + dy * k));
+    };
+    const onUp = (e) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = 0;
+      if (!down || down.moved || performance.now() - down.t > 350) { down = null; return; }
+      down = null;
+      const r = el.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera({ x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1 }, camera);
+      const hit = ray.intersectObjects(scene.children, true).find((h) => h.object.visible !== false);
+      if (hit && hit.point.y < 0.3) { anim.current = null; goal.current = [hit.point.x / M, hit.point.z / M]; }
+    };
+    const onWheel = (e) => { e.preventDefault(); apiRef.current?.zoom(e.deltaY < 0 ? 1.1 : 1 / 1.1); };
+    el.addEventListener("pointerdown", onDown); el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp); el.addEventListener("pointercancel", onUp);
+    el.addEventListener("wheel", onWheel, { passive: false });
+    const ta = el.style.touchAction; el.style.touchAction = "none";
+    return () => {
+      el.removeEventListener("pointerdown", onDown); el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp); el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("wheel", onWheel); el.style.touchAction = ta;
+    };
+  }, [walk, gl, camera, scene, apiRef]);
+
+  useFrame((_, dt0) => {
+    const dt = Math.min(dt0, 0.1);
+    const now = performance.now();
+    if (anim.current) {
+      const a = anim.current; const t = Math.min(1, (now - a.t0) / a.ms);
+      const p = lerpPose(a.from, a.to, t);
+      if (walk) pose.current = p; else applyPose(camera, p);
+      if (t >= 1) {
+        anim.current = null;
+        if (!walk && controls) { const d = new THREE.Vector3(); camera.getWorldDirection(d); controls.target.copy(camera.position).addScaledVector(d, 2); controls.update(); }
+      }
+      if (!walk) return;
+    }
+    if (!walk || !pose.current) return;
+    const p = pose.current, k = keys.current, mv = moveRef?.current || { x: 0, y: 0 };
+    let f = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0) + (-mv.y || 0);
+    let sd = (k.d ? 1 : 0) - (k.a ? 1 : 0);
+    p.yaw += ((k.arrowright || k.e ? 1 : 0) - (k.arrowleft || k.q ? 1 : 0) + (mv.x || 0)) * 1.8 * dt;
+    if (goal.current && (f || sd)) goal.current = null;
+    const speed = (k.shift ? 260 : 130) * dt;
+    let dx = 0, dy = 0;
+    if (goal.current) {
+      const [gx, gy] = goal.current; const d = Math.hypot(gx - p.x, gy - p.y);
+      if (d < 8) goal.current = null;
+      else {
+        const want = Math.atan2(gy - p.y, gx - p.x);
+        let da = want - p.yaw; da = Math.atan2(Math.sin(da), Math.cos(da));
+        p.yaw += da * Math.min(1, dt * 4);
+        const s = Math.min(d, speed * 1.4); dx = Math.cos(want) * s; dy = Math.sin(want) * s;
+      }
+    } else if (f || sd) {
+      const n = Math.max(1, Math.hypot(f, sd)); f /= n; sd /= n;
+      dx = (Math.cos(p.yaw) * f - Math.sin(p.yaw) * sd) * speed;
+      dy = (Math.sin(p.yaw) * f + Math.cos(p.yaw) * sd) * speed;
+    }
+    if (dx || dy) {
+      const [nx, ny] = step(p.x, p.y, dx, dy, bl);
+      if (goal.current && Math.hypot(nx - p.x, ny - p.y) < 0.05) goal.current = null; // blocat de un obstacol
+      p.x = nx; p.y = ny;
+    }
+    applyPose(camera, p);
+    if (onPose && now - last.current > 100) { last.current = now; onPose({ x: p.x, y: p.y, yaw: p.yaw }); }
+  });
+  return null;
+}
+
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
+  walk = false, moveRef, onPose,
 }) {
+  const [orbitOff, setOrbitOff] = useState(false);
   const walls = model.walls || [];
   const openings = model.openings || [];
   const rooms = model.rooms || [];
@@ -519,6 +723,7 @@ export default function View3D({
   const modelOf = (it) => (it.product_id ? (products || []).find((p) => p.id === it.product_id)?.model_url : null) || it.model || null;
 
   const pick = (sel) => {
+    if (walk) return;
     if (paint && sel.type === "wall" && sel.side) { onPaint?.({ wall: sel.id, side: sel.side }); return; }
     if (paint && sel.type === "room") { onPaint?.({ room: sel.id }); return; }
     setSelection({ type: sel.type, id: sel.id });
@@ -543,7 +748,7 @@ export default function View3D({
       dpr={[1, 2]}
       gl={{ preserveDrawingBuffer: true, antialias: true }}
       camera={{ position: [center[0] + span * 0.7, span * 0.9 + 2, center[1] + span * 0.9 + 1], fov: 50, near: 0.05, far: 500 }}
-      onPointerMissed={() => !paint && setSelection(null)}
+      onPointerMissed={() => !paint && !walk && setSelection(null)}
       onPointerUp={endDrag}
       data-testid="studio-view3d"
     >
@@ -555,8 +760,9 @@ export default function View3D({
         shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span}
         shadow-camera-top={span} shadow-camera-bottom={-span} shadow-bias={-0.0005}
       />
-      <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
+      <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId && !orbitOff} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
       <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
+      <Walker walk={walk} model={model} apiRef={apiRef} moveRef={moveRef} onPose={onPose} controlsOff={setOrbitOff} />
 
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.01, center[1]]} receiveShadow onPointerMove={onGroundMove}>
         <planeGeometry args={[span * 6, span * 6]} />
@@ -569,6 +775,11 @@ export default function View3D({
         </mesh>
       )}
 
+      {(model.levels || []).map((l) => {
+        const dy = (l.elev || 0) - (model.level?.elev || 0);
+        if (walk && dy > 0) return null; // în plimbare nu te uiți prin tavan
+        return <GhostLevel key={l.id} data={l} dy={dy} wallHeight={wallHeight} opacity={dy < 0 ? 0.35 : 0.1} />;
+      })}
       {rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} />)}
       {walls.map((w) => (
         <Wall key={w.id} w={w} openings={openings} wallHeight={wallHeight} low={lowWalls} painting={paint}
@@ -578,9 +789,9 @@ export default function View3D({
         <Item key={it.id} it={it} image={imageOf(it.product_id)} modelUrl={modelOf(it)} selected={selection?.type === "item" && selection.id === it.id}
           onDown={(e) => {
             e.stopPropagation();
-            if (paint) return;
+            if (paint || walk) return;
             setSelection({ type: "item", id: it.id });
-            if (readOnly) return;
+            if (readOnly || it.locked) return;
             dragStart.current = { x: e.point.x / M, y: e.point.z / M, model, moved: false };
             setDragId(it.id);
           }} />

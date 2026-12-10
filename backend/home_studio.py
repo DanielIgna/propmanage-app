@@ -36,17 +36,22 @@ MAX_FIXTURES = 600
 MAX_RUNS = 600
 MAX_RUN_POINTS = 200
 MODEL_VERSION = 2
+MAX_LEVELS = 6  # etajul activ + încă 5 (subsol, etaje)
+LEVEL_KEYS = ("walls", "openings", "rooms", "items", "fixtures", "runs")
 
 # Oglinda lui frontend/src/views/studio/model/schema.js (ELEMENT_TYPES) — țineți-le sincron.
-DISCIPLINES = ("arhitectura", "mobilier", "apa", "canalizare", "electric", "hvac")
+DISCIPLINES = ("arhitectura", "mobilier", "apa", "canalizare", "electric", "hvac", "incalzire", "gaz")
 FIXTURE_TYPES = {
     "apa_rece", "apa_calda", "robinet_trecere", "contor_apa", "centrala",
     "scurgere", "sifon_pardoseala", "coloana",
     "priza", "priza_dubla", "intrerupator", "lampa", "tablou", "doza",
     "gura_refulare", "gura_absorbtie", "ventilator", "hota", "ac_interior", "ac_exterior",
     "recuperator", "termostat",
+    "calorifer", "distribuitor", "robinet_calorifer",
+    "contor_gaz", "robinet_gaz", "racord_aragaz",
 }
-RUN_TYPES = {"teava_rece", "teava_calda", "teava_canal", "cablu", "tubulatura", "traseu_freon", "condens"}
+RUN_TYPES = {"teava_rece", "teava_calda", "teava_canal", "cablu", "tubulatura", "traseu_freon", "condens",
+             "teava_tur", "teava_retur", "incalzire_pardoseala", "teava_gaz"}
 # Oglinda lui OPENING_STYLES / FRAME_COLORS / LEAF_COLORS din studioLib.js.
 OPENING_STYLES = {
     "door": {"plina", "geam", "panouri", "dubla", "glisanta", "intrare"},
@@ -74,7 +79,8 @@ def new_id() -> str:
 def empty_model() -> dict:
     return {"version": MODEL_VERSION, "walls": [], "openings": [], "rooms": [], "items": [],
             "fixtures": [], "runs": [], "layers": {d: True for d in DISCIPLINES},
-            "underlay": None, "settings": {"wall_height": 260}}
+            "underlay": None, "settings": {"wall_height": 260}, "views": [],
+            "level": {"id": "L0", "name": "Parter", "elev": 0}, "levels": []}
 
 
 def rect_template(w: float = 600, h: float = 450, name: str = "Living", rtype: str = "living") -> dict:
@@ -145,7 +151,7 @@ def check_glb(data: bytes) -> None:
         raise StudioError("Modelul trimite la fișiere externe. Exportă-l ca GLB cu totul inclus.")
 
 
-def clean_model(raw: Any) -> dict:
+def clean_model(raw: Any, _nested: bool = False) -> dict:
     """Validează și normalizează un model trimis de client (nu are încredere în nimic)."""
     if not isinstance(raw, dict):
         raise StudioError("Modelul trebuie să fie un obiect.")
@@ -170,6 +176,7 @@ def clean_model(raw: Any) -> dict:
             "thickness": _num(w.get("thickness"), 5, 80, 20),
             "height": _num(w.get("height"), 100, 600, m["settings"]["wall_height"]),
             "finish": {"a": _str(fin.get("a"), 40) or None, "b": _str(fin.get("b"), 40) or None},
+            "locked": bool(w.get("locked")),
         })
         ids.add(wid)
     ops = raw.get("openings") or []
@@ -184,7 +191,7 @@ def clean_model(raw: Any) -> dict:
             "offset": _num(o.get("offset"), 0, L, 0), "width": _num(o.get("width"), 30, 600, 90),
             "height": _num(o.get("height"), 30, 400, 210 if kind == "door" else 140),
             "sill": _num(o.get("sill"), 0, 300, 0 if kind != "window" else 90),
-            "flip": bool(o.get("flip")),
+            "flip": bool(o.get("flip")), "locked": bool(o.get("locked")),
         }
         if kind in OPENING_STYLES:
             op["style"] = o.get("style") if o.get("style") in OPENING_STYLES[kind] else ("plina" if kind == "door" else "c2")
@@ -204,7 +211,8 @@ def clean_model(raw: Any) -> dict:
             continue
         rtype = r.get("type") if r.get("type") in ROOM_TYPES else "alta"
         m["rooms"].append({"id": _str(r.get("id"), 40) or new_id(), "name": _str(r.get("name"), 60) or ROOM_TYPES[rtype],
-                           "type": rtype, "points": pts, "floor": _str(r.get("floor"), 40) or None})
+                           "type": rtype, "points": pts, "floor": _str(r.get("floor"), 40) or None,
+                           "locked": bool(r.get("locked"))})
     items = raw.get("items") or []
     if len(items) > MAX_ITEMS:
         raise StudioError("Prea multe obiecte.")
@@ -218,7 +226,7 @@ def clean_model(raw: Any) -> dict:
             "w": _num(it.get("w"), 1, 2000, 60), "d": _num(it.get("d"), 1, 2000, 60), "h": _num(it.get("h"), 1, 600, 80),
             "color": _str(it.get("color"), 20) or None, "material": _str(it.get("material"), 40) or None,
             "label": _str(it.get("label"), 80) or None, "product_id": _str(it.get("product_id"), 40) or None,
-            "model": clean_model_url(it.get("model")),
+            "model": clean_model_url(it.get("model")), "locked": bool(it.get("locked")),
         })
     fixtures = raw.get("fixtures") or []
     if not isinstance(fixtures, list) or len(fixtures) > MAX_FIXTURES:
@@ -236,6 +244,11 @@ def clean_model(raw: Any) -> dict:
             "w": _num(f.get("w"), 1, 300, 10), "d": _num(f.get("d"), 1, 300, 10), "h": _num(f.get("h"), 1, 600, 10),
             "room": _str(f.get("room"), 40) or None, "circuit": _str(f.get("circuit"), 40) or None,
             "label": _str(f.get("label"), 80) or None,
+            # prins de perete: poziția se calculează din perete + offset + fața peretelui
+            "wall": f.get("wall") if f.get("wall") in ids else None,
+            "offset": _num(f.get("offset"), 0, L, 0),
+            "side": -1 if f.get("side") == -1 else 1,
+            "locked": bool(f.get("locked")),
         })
     runs = raw.get("runs") or []
     if not isinstance(runs, list) or len(runs) > MAX_RUNS:
@@ -254,7 +267,8 @@ def clean_model(raw: Any) -> dict:
                "from": r.get("from") if r.get("from") in fids else None,
                "to": r.get("to") if r.get("to") in fids else None,
                "diameter": _num(r.get("diameter"), 0.5, 30, 2),
-               "circuit": _str(r.get("circuit"), 40) or None}
+               "circuit": _str(r.get("circuit"), 40) or None,
+               "wall": r.get("wall") if r.get("wall") in ids else None, "locked": bool(r.get("locked"))}
         if r["type"] == "cablu":
             run["section"] = _num(r.get("section"), 0.5, 50, 2.5)
         m["runs"].append(run)
@@ -264,7 +278,39 @@ def clean_model(raw: Any) -> dict:
     if isinstance(u, dict) and u.get("path"):
         m["underlay"] = {"path": _str(u.get("path"), 200), "x": _num(u.get("x"), -L, L, 0), "y": _num(u.get("y"), -L, L, 0),
                          "scale": _num(u.get("scale"), 0.001, 1000, 1), "opacity": _num(u.get("opacity"), 0, 1, 0.5),
-                         "w": _num(u.get("w"), 1, 20000, 1000), "h": _num(u.get("h"), 1, 20000, 1000)}
+                         "w": _num(u.get("w"), 1, 20000, 1000), "h": _num(u.get("h"), 1, 20000, 1000),
+                         "locked": bool(u.get("locked"))}
+    views = raw.get("views") if isinstance(raw.get("views"), list) else []
+    for v in views[:40]:
+        if not isinstance(v, dict):
+            continue
+        m["views"].append({
+            "id": _str(v.get("id"), 40) or new_id(), "name": _str(v.get("name"), 60) or "Vedere",
+            "x": _num(v.get("x"), -L, L, 0), "y": _num(v.get("y"), -L, L, 0), "z": _num(v.get("z"), 20, 3000, 160),
+            "yaw": _num(v.get("yaw"), -100, 100, 0), "pitch": _num(v.get("pitch"), -1.4, 1.4, 0),
+        })
+        lvl = _str(v.get("level"), 40)
+        if lvl:
+            m["views"][-1]["level"] = lvl
+    # etaje: cel activ e în colecțiile de sus; celelalte stau în `levels` cu aceleași colecții
+    lv = raw.get("level") if isinstance(raw.get("level"), dict) else {}
+    m["level"] = {"id": _str(lv.get("id"), 40) or "L0", "name": _str(lv.get("name"), 40) or "Parter",
+                  "elev": _num(lv.get("elev"), -3000, 10000, 0)}
+    if _nested:
+        return m
+    seen = {m["level"]["id"]}
+    levels = raw.get("levels") if isinstance(raw.get("levels"), list) else []
+    for lraw in levels:
+        if len(m["levels"]) >= MAX_LEVELS - 1:
+            break
+        if not isinstance(lraw, dict):
+            continue
+        sub = clean_model({**{k: lraw.get(k) for k in LEVEL_KEYS}, "settings": raw.get("settings"), "level": lraw}, _nested=True)
+        lid = sub["level"]["id"]
+        if lid in seen:
+            lid = new_id()
+        seen.add(lid)
+        m["levels"].append({**sub["level"], "id": lid, **{k: sub[k] for k in LEVEL_KEYS}})
     return m
 
 
@@ -277,10 +323,13 @@ def model_stats(m: dict) -> dict:
             x2, y2 = pts[(i + 1) % len(pts)]
             a += x1 * y2 - x2 * y1
         return abs(a) / 2 / 10_000
-    floor = sum(area(r["points"]) for r in m.get("rooms", []))
-    wall_len = sum(math.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"]) for w in m.get("walls", [])) / 100
-    return {"floor_m2": round(floor, 2), "rooms": len(m.get("rooms", [])), "walls": len(m.get("walls", [])),
-            "wall_length_m": round(wall_len, 2), "items": len(m.get("items", []))}
+    lv = [m] + [x for x in m.get("levels") or [] if isinstance(x, dict)]
+    rooms = [r for x in lv for r in x.get("rooms") or []]
+    walls = [w for x in lv for w in x.get("walls") or []]
+    floor = sum(area(r["points"]) for r in rooms)
+    wall_len = sum(math.hypot(w["x2"] - w["x1"], w["y2"] - w["y1"]) for w in walls) / 100
+    return {"floor_m2": round(floor, 2), "rooms": len(rooms), "walls": len(walls), "levels": len(lv),
+            "wall_length_m": round(wall_len, 2), "items": sum(len(x.get("items") or []) for x in lv)}
 
 
 # ------------------------------------------------------------------ poza planului

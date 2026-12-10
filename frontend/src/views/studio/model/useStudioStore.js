@@ -7,6 +7,7 @@ import axios from "axios";
 import { toast } from "sonner";
 import { API } from "../../DashShared";
 import { migrateModel, removeElement, updateElement } from "./schema";
+import { syncAttached } from "./geometry";
 
 const HISTORY = 80;
 const SAVE_DELAY = 1500;
@@ -35,7 +36,9 @@ export default function useStudioStore(projectId, canEdit) {
   }, [projectId]);
 
   /** Schimbare fără punct în istoric (ex. în timpul unei trageri). */
-  const setModel = useCallback((m) => {
+  const setModel = useCallback((m0) => {
+    // instalațiile prinse de pereți urmează peretele (mutat, rotit, îngroșat) sau offset-ul editat
+    const m = m0 && syncAttached(m0);
     modelRef.current = m;
     setModelRaw(m);
     if (!canEdit) return;

@@ -173,6 +173,11 @@ class _Coll:
         if d:
             d.update(upd.get("$set", {}))
 
+    async def update_many(self, q, upd):
+        for d in self.docs:
+            if _match(d, q):
+                d.update(upd.get("$set", {}))
+
     async def delete_one(self, q):
         self.docs = [d for d in self.docs if not _match(d, q)]
 
@@ -367,7 +372,7 @@ def test_clean_model_v2_installations_layers_and_opening_styles():
     r1 = m["runs"][0]
     assert r1["points"] == [[0, 0, 0], [10, 0, 250]]
     assert (r1["from"], r1["to"], r1["section"]) == ("f1", None, 50)
-    assert m["layers"] == {"arhitectura": True, "mobilier": True, "apa": True, "canalizare": True, "electric": False, "hvac": True}
+    assert m["layers"] == {"arhitectura": True, "mobilier": True, "apa": True, "canalizare": True, "electric": False, "hvac": True, "incalzire": True, "gaz": True}
 
 
 def test_clean_model_v2_limits_and_v1_compat():
@@ -391,3 +396,74 @@ def test_hvac_fixtures_and_runs_kept():
     assert [f["type"] for f in m["fixtures"]] == ["ac_interior"]
     assert m["runs"][0]["diameter"] == 12.5
     assert m["layers"]["hvac"] is False
+
+
+def test_wall_attached_heating_gas():
+    m = hs.clean_model({
+        "walls": [{"id": "w1", "x1": 0, "y1": 0, "x2": 400, "y2": 0, "thickness": 20, "height": 260}],
+        "fixtures": [
+            {"id": "c1", "type": "calorifer", "wall": "w1", "offset": 120, "side": -1, "z": 15},
+            {"id": "g1", "type": "robinet_gaz", "wall": "lipsa", "offset": 50, "side": 7},
+        ],
+        "runs": [{"id": "t1", "type": "teava_tur", "points": [[0, 5, 10], [100, 5, 10]], "wall": "w1"},
+                 {"id": "g2", "type": "teava_gaz", "points": [[0, 0], [10, 0]]}],
+        "layers": {"gaz": False},
+    })
+    c, g = m["fixtures"]
+    assert (c["wall"], c["offset"], c["side"]) == ("w1", 120, -1)
+    assert (g["wall"], g["side"]) == (None, 1)
+    assert [r["wall"] for r in m["runs"]] == ["w1", None]
+    assert m["layers"]["gaz"] is False and m["layers"]["incalzire"] is True
+
+
+def test_locked_flag_kept():
+    m = hs.clean_model({
+        "walls": [{"id": "w1", "x1": 0, "y1": 0, "x2": 400, "y2": 0, "thickness": 20, "height": 260, "locked": True}],
+        "openings": [{"id": "o1", "wall": "w1", "kind": "door", "offset": 100, "width": 90, "locked": 1}],
+        "items": [{"id": "i1", "x": 10, "y": 10, "w": 50, "d": 50, "locked": "da"}, {"id": "i2", "x": 0, "y": 0}],
+    })
+    assert m["walls"][0]["locked"] is True and m["openings"][0]["locked"] is True
+    assert [i["locked"] for i in m["items"]] == [True, False]
+
+
+def test_levels_cleaned_and_stats_summed():
+    w = {"x1": 0, "y1": 0, "x2": 400, "y2": 0}
+    raw = {"walls": [w], "level": {"id": "L0", "name": "Parter", "elev": 0},
+           "levels": [{"id": "L1", "name": "Etaj 1", "elev": 280, "walls": [w, w], "items": [{"kind": "bed", "x": 1, "y": 1}]},
+                      {"id": "L1", "name": "Subsol", "elev": -260, "walls": [w]}] + [{"name": f"E{i}", "elev": 300 * i} for i in range(9)],
+           "views": [{"x": 1, "y": 2, "level": "L1"}]}
+    m = hs.clean_model(raw)
+    assert m["level"]["id"] == "L0" and len(m["levels"]) == hs.MAX_LEVELS - 1
+    ids = [lv["id"] for lv in m["levels"]]
+    assert len(set(ids)) == len(ids) and "L0" not in ids
+    assert m["levels"][0]["elev"] == 280 and len(m["levels"][0]["walls"]) == 2
+    assert "levels" not in m["levels"][0]  # fără niveluri imbricate
+    assert m["views"][0]["level"] == "L1"
+    st = hs.model_stats(m)
+    assert st["levels"] == hs.MAX_LEVELS and st["walls"] == 4
+
+
+def test_duplicate_variants_and_chosen(client):
+    pid = client.post("/api/studio/projects", json={"name": "Casa", "template": "apartment"}).json()["id"]
+    r = client.post(f"/api/studio/projects/{pid}/duplicate", json={"variant": ""})
+    assert r.status_code == 200, r.text
+    v2 = r.json()
+    assert v2["id"] != pid and v2["name"] == "Casa · Varianta B" and v2["stats"]["rooms"] == 5
+    v3 = client.post(f"/api/studio/projects/{v2['id']}/duplicate", json={"variant": "Open space"}).json()
+    lst = client.get(f"/api/studio/projects/{pid}/variants").json()
+    assert [v["variant"] for v in lst["variants"]] == ["Varianta A", "Varianta B", "Open space"]
+    assert {v["group_id"] for v in lst["variants"]} == {pid}
+
+    assert client.put(f"/api/studio/projects/{v3['id']}", json={"chosen": True}).status_code == 200
+    assert client.put(f"/api/studio/projects/{v2['id']}", json={"chosen": True}).status_code == 200
+    chosen = [v["id"] for v in client.get(f"/api/studio/projects/{v3['id']}/variants").json()["variants"] if v["chosen"]]
+    assert chosen == [v2["id"]]
+
+    # străinul nu vede variantele și nu poate clona
+    client.who["u"] = {"id": "stranger", "role": "client", "email": "s@x.ro"}
+    assert client.get(f"/api/studio/projects/{pid}/variants").status_code == 404
+    assert client.post(f"/api/studio/projects/{pid}/duplicate", json={}).status_code == 404
+    # ștergerea unei variante nu le atinge pe celelalte
+    client.who["u"] = {"id": "owner1", "role": "client", "email": "o@x.ro"}
+    assert client.delete(f"/api/studio/projects/{pid}").status_code == 200
+    assert len(client.get(f"/api/studio/projects/{v2['id']}/variants").json()["variants"]) == 2

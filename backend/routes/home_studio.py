@@ -81,6 +81,8 @@ def _summary(p: dict, role: str) -> dict:
         "cover": (p.get("renders") or [{}])[-1].get("name") if p.get("renders") else None,
         "updated_at": p.get("updated_at"), "created_at": p.get("created_at"),
         "owner_email": p.get("owner_email"),
+        "group_id": p.get("group_id") or str(p["_id"]), "variant": p.get("variant") or "",
+        "chosen": bool(p.get("chosen")),
     }
 
 
@@ -107,6 +109,12 @@ class ProjectIn(BaseModel):
 class ProjectPut(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=120)
     model: Optional[dict[str, Any]] = None
+    variant: Optional[str] = Field(None, max_length=40)
+    chosen: Optional[bool] = None
+
+
+class VariantIn(BaseModel):
+    variant: str = Field("", max_length=40)
 
 
 def _apartment_template() -> dict:
@@ -173,6 +181,15 @@ async def update_project(pid: str, payload: ProjectPut, user: dict = Depends(get
     upd: dict[str, Any] = {"updated_at": _now()}
     if payload.name is not None:
         upd["name"] = payload.name.strip()
+    if payload.variant is not None:
+        upd["variant"] = payload.variant.strip()
+    if payload.chosen is not None:
+        if role not in ("owner", "admin"):
+            raise HTTPException(403, "Doar proprietarul alege varianta finală")
+        gid = p.get("group_id") or str(p["_id"])
+        if payload.chosen:  # o singură variantă aleasă pe grup
+            await db.studio_projects.update_many({"$or": [{"group_id": gid}, {"_id": ObjectId(gid)}]}, {"$set": {"chosen": False}})
+        upd["chosen"] = payload.chosen
     if payload.model is not None:
         try:
             upd["model"] = hs.clean_model(payload.model)
@@ -185,6 +202,50 @@ async def update_project(pid: str, payload: ProjectPut, user: dict = Depends(get
     await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": upd})
     p.update(upd)
     return {"ok": True, "updated_at": upd["updated_at"], "stats": hs.model_stats(p.get("model") or {})}
+
+
+@router.get("/projects/{pid}/variants")
+async def list_variants(pid: str, user: dict = Depends(get_current_user)):
+    """Variantele aceluiași proiect (clone) la care utilizatorul are acces."""
+    p, _ = await _project(pid, user)
+    gid = p.get("group_id") or str(p["_id"])
+    q: dict[str, Any] = {"group_id": gid}
+    if ObjectId.is_valid(gid):
+        q = {"$or": [q, {"_id": ObjectId(gid)}]}
+    out = []
+    async for v in db.studio_projects.find(q).sort("created_at", 1):
+        role = _role_in(v, user)
+        if role:
+            out.append(_summary(v, role))
+    return {"group_id": gid, "variants": out}
+
+
+@router.post("/projects/{pid}/duplicate")
+async def duplicate_project(pid: str, payload: VariantIn, user: dict = Depends(get_current_user)):
+    """Clonează proiectul ca variantă nouă (același grup, aceiași membri). Randările nu se copiază."""
+    p, _ = await _project(pid, user, write=True)
+    uid = _uid(user)
+    if await db.studio_projects.count_documents({"owner_id": uid}) >= MAX_PROJECTS:
+        raise HTTPException(400, f"Maxim {MAX_PROJECTS} proiecte.")
+    gid = p.get("group_id") or str(p["_id"])
+    n = await db.studio_projects.count_documents({"group_id": gid}) + 1
+    label = payload.variant.strip() or f"Varianta {chr(64 + min(n + 1, 26))}"
+    model = hs.clean_model(p.get("model") or hs.empty_model())
+    model["underlay"] = None  # poza planului rămâne la proiectul sursă
+    owner_id = p.get("owner_id")
+    members = list(p.get("members") or [])
+    if owner_id != uid:  # cine clonează devine proprietar; fostul proprietar rămâne designer
+        members = [m for m in members if m.get("user_id") != uid]
+        members.append({"user_id": owner_id, "email": p.get("owner_email"), "role": "designer"})
+    if not p.get("group_id"):
+        await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"group_id": gid, "variant": p.get("variant") or "Varianta A"}})
+    base = (p.get("name") or "Proiect").split(" · ")[0]
+    doc = {"owner_id": uid, "owner_email": user.get("email"), "name": f"{base} · {label}"[:120], "model": model,
+           "members": members, "member_ids": [m.get("user_id") for m in members], "renders": [], "plan_image": None,
+           "group_id": gid, "variant": label, "chosen": False, "created_at": _now(), "updated_at": _now()}
+    res = await db.studio_projects.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return _full(doc, "owner")
 
 
 @router.delete("/projects/{pid}")

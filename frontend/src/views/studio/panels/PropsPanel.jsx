@@ -1,6 +1,7 @@
 /** Panoul Proprietăți: editorul elementului selectat. Fiecare tip de selecție are editorul lui în EDITORS. */
 import { useMemo } from "react";
 import { toast } from "sonner";
+import { Lock, Unlock } from "lucide-react";
 import {
   ROOM_TYPES, MATERIALS, FURNITURE, OPENING_STYLES, OPENING_DEFAULT_STYLE, FRAME_COLORS, LEAF_COLORS,
   wallMaterials, floorMaterials, wallLen, polygonArea, uid,
@@ -143,7 +144,42 @@ function FixtureEditor({ sel, ctx }) {
       <h4 className="text-sm font-semibold">{t?.label || sel.type}</h4>
       <p className="text-[11px]" style={{ color: DISCIPLINES[t?.discipline]?.color }}>{DISCIPLINES[t?.discipline]?.label}</p>
       <Num label="Înălțime de montaj" value={sel.z || 0} min={0} max={600} disabled={!canEdit} onChange={(v) => up({ z: v })} />
-      <Num label="Rotație" value={sel.rot || 0} min={-360} max={360} step={15} suffix="°" disabled={!canEdit} onChange={(v) => up({ rot: ((v % 360) + 360) % 360 })} />
+      {sel.wall ? (
+        <>
+          <Num label="Poziție pe perete" value={sel.offset || 0} min={0} max={5000} disabled={!canEdit} onChange={(v) => up({ offset: v })} />
+          <div className="flex gap-1">
+            <button type="button" disabled={!canEdit} className="flex-1 rounded border border-slate-200 px-2 py-1 text-xs" onClick={() => up({ side: (sel.side || 1) === 1 ? -1 : 1 })}>Cealaltă față</button>
+            <button type="button" disabled={!canEdit} className="flex-1 rounded border border-slate-200 px-2 py-1 text-xs" onClick={() => up({ wall: null, offset: null })}>Desprinde</button>
+          </div>
+        </>
+      ) : (
+        <Num label="Rotație" value={sel.rot || 0} min={-360} max={360} step={15} suffix="°" disabled={!canEdit} onChange={(v) => up({ rot: ((v % 360) + 360) % 360 })} />
+      )}
+      {"circuit" in (t?.defaults || {}) && (
+        <label className="flex items-center justify-between text-xs"><span className="text-slate-500">Circuit</span>
+          <input className="w-24 rounded border border-slate-300 px-1 py-1 text-xs" value={sel.circuit || ""} disabled={!canEdit} placeholder="ex. C3"
+            onChange={(e) => up({ circuit: e.target.value.slice(0, 20) || null })} />
+        </label>
+      )}
+      <button type="button" disabled={!canEdit} className="w-full rounded border border-red-200 px-2 py-1 text-xs text-red-600" onClick={removeSelection}>Șterge</button>
+    </div>
+  );
+}
+
+function RunEditor({ sel, ctx }) {
+  const { update, canEdit, removeSelection } = ctx;
+  const t = ELEMENT_TYPES[sel.type];
+  const pts = sel.points || [];
+  const len = pts.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], (p[2] || 0) - (pts[i - 1][2] || 0)) : 0), 0);
+  const same = Object.entries(ELEMENT_TYPES).filter(([, x]) => x.collection === "runs" && x.discipline === t?.discipline);
+  return (
+    <div className="space-y-2">
+      <h4 className="text-sm font-semibold">{t?.label || sel.type} · {(len / 100).toFixed(2)} m</h4>
+      <p className="text-[11px]" style={{ color: DISCIPLINES[t?.discipline]?.color }}>{DISCIPLINES[t?.discipline]?.label}{sel.wall ? " · în perete" : ""}</p>
+      {same.length > 1 && <Select label="Tip" value={sel.type} options={same.map(([k, x]) => [k, x.label])} disabled={!canEdit} onChange={(v) => update("run", sel.id, { type: v })} />}
+      <Num label="Înălțime traseu" value={pts[0]?.[2] || 0} min={0} max={600} disabled={!canEdit}
+        onChange={(v) => update("run", sel.id, { points: pts.map(([x, y]) => [x, y, v]) })} />
+      <Num label="Diametru" value={sel.diameter || 0} min={0.5} max={60} step={0.5} disabled={!canEdit} onChange={(v) => update("run", sel.id, { diameter: v })} />
       <button type="button" disabled={!canEdit} className="w-full rounded border border-red-200 px-2 py-1 text-xs text-red-600" onClick={removeSelection}>Șterge</button>
     </div>
   );
@@ -194,10 +230,25 @@ function Nothing({ ctx }) {
   );
 }
 
-const EDITORS = { wall: WallEditor, opening: OpeningEditor, room: RoomEditor, item: ItemEditor, fixture: FixtureEditor, underlay: UnderlayEditor };
+const EDITORS = { wall: WallEditor, opening: OpeningEditor, room: RoomEditor, item: ItemEditor, fixture: FixtureEditor, run: RunEditor, underlay: UnderlayEditor };
 
 export default function PropsPanel({ ctx }) {
   const { sel, selection } = ctx;
   const E = sel && EDITORS[selection?.type];
-  return E ? <E sel={sel} ctx={ctx} /> : <Nothing ctx={ctx} />;
+  if (!E) return <Nothing ctx={ctx} />;
+  const locked = !!sel.locked;
+  return (
+    <div>
+      {ctx.canEdit && (
+        <label className={`mx-3 mt-3 flex cursor-pointer items-center gap-2 rounded border px-2 py-1.5 text-xs ${locked ? "border-amber-300 bg-amber-50 text-amber-900" : "text-slate-600"}`} data-testid="studio-lock">
+          <input type="checkbox" checked={locked} onChange={(e) => ctx.update(selection.type, selection.id, { locked: e.target.checked })} />
+          {locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+          {locked ? "Blocat: nu se mută și nu se editează" : "Blochează pe loc"}
+        </label>
+      )}
+      <fieldset disabled={locked} className={locked ? "opacity-60" : ""}>
+        <E sel={sel} ctx={ctx} />
+      </fieldset>
+    </div>
+  );
 }

@@ -3,6 +3,9 @@ import {
   uid, wallLen, wallAngle, pointOnWall, projectOnWall, nearestWall, polygonArea, centroid,
   pointInPolygon, bounds, FURNITURE, OPENING_DEFAULT_STYLE,
 } from "./studioLib";
+import { ELEMENT_TYPES, DISCIPLINES, makeFixture, makeRun, visible, RUN_Z, isLocked } from "./model/schema";
+import { snapToWall, placeOnWall, projectSigned, wallPoint } from "./model/geometry";
+import { levelBelow } from "./model/levels";
 
 const ROOM_FILL = {
   living: "#fde68a", sufragerie: "#fde68a", dormitor: "#bfdbfe", camera_copii: "#c7d2fe", bucatarie: "#fecaca",
@@ -18,6 +21,65 @@ const OPENING_DEFAULTS = {
 };
 const GRID = 5;
 const r1 = (v) => Math.round(v * 10) / 10;
+
+/** Peretele pe a cărui față stau toate punctele traseului (în grosime sau lipite), altfel null. */
+export function runWall(walls, pts) {
+  for (const w of walls || []) {
+    const t = (w.thickness || 15) / 2;
+    let side = 0;
+    const ok = pts.every(([x, y]) => {
+      const q = projectSigned(x, y, w);
+      if (q.offset < -1 || q.offset > q.L + 1 || Math.abs(q.signed) > t + 5) return false;
+      const sg = Math.sign(q.signed) || side || 1;
+      if (side && sg !== side) return false;
+      side = sg;
+      return true;
+    });
+    if (ok && pts.length) return w.id;
+  }
+  return null;
+}
+
+/** Fixture nou sau mutat: cele de perete se prind de fața cea mai apropiată (Shift = liber). */
+function snapFixture(f, walls, free) {
+  const t = ELEMENT_TYPES[f.type];
+  if (!free && t?.mount === "wall") {
+    const s = snapToWall(walls, f.x, f.y, 60);
+    if (s) return placeOnWall({ ...f, ...s }, walls.find((w) => w.id === s.wall));
+  }
+  return { ...f, x: r1(f.x), y: r1(f.y), wall: null, offset: null };
+}
+
+/**
+ * Repere de ruletă: din punctul p, distanța perpendiculară până la fața fiecărui perete vizibil,
+ * câte una pe direcție (cea mai apropiată), maximum 4. `ext(dx,dy)` = cât ocupă obiectul pe direcția razei
+ * (0 pentru un punct), ca distanța să fie de la marginea obiectului, nu de la centru.
+ */
+export function wallRefs(walls, p, ext = () => 0, skipWall = null) {
+  const best = new Map();
+  for (const w of walls || []) {
+    if (w.id === skipWall) continue;
+    const q = projectSigned(p.x, p.y, w);
+    if (q.offset < 0 || q.offset > q.L) continue;
+    const t = (w.thickness || 15) / 2;
+    const side = q.signed >= 0 ? 1 : -1;
+    const gap = Math.abs(q.signed) - t;
+    if (gap < 0 || gap > 3000) continue;
+    const [fx, fy] = wallPoint(w, q.offset, side, t);
+    const dx = fx - p.x, dy = fy - p.y, L = Math.hypot(dx, dy) || 1;
+    const key = Math.round((Math.atan2(dy, dx) * 180) / Math.PI / 10) * 10 % 360;
+    const e = ext(dx / L, dy / L);
+    const cur = { x: fx, y: fy, sx: p.x + (dx / L) * e, sy: p.y + (dy / L) * e, dist: Math.max(0, gap - e) };
+    if (!best.has(key) || best.get(key).dist > cur.dist) best.set(key, cur);
+  }
+  return [...best.values()].sort((a, b) => a.dist - b.dist).slice(0, 4);
+}
+
+/** Cât ocupă un dreptunghi w×d rotit cu `rot` grade pe direcția (dx,dy). */
+const rectExt = (w, d, rot) => (dx, dy) => {
+  const a = ((rot || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return Math.abs(dx * c + dy * s) * (w || 0) / 2 + Math.abs(-dx * s + dy * c) * (d || 0) / 2;
+};
 
 export function hugWall(item, walls) {
   if (!WALL_HUG.has(item.kind) && !item.product_id) return item;
@@ -38,20 +100,25 @@ export function hugWall(item, walls) {
 
 export default function Plan2D({
   model, setModel, checkpoint, tool, setTool, selection, setSelection, planUrl, placing, onCalibrate,
-  readOnly, fitSignal, products,
+  readOnly, fitSignal, products, eye, onGoView,
 }) {
   const svgRef = useRef(null);
   const [vb, setVb] = useState(null);
   const [hover, setHover] = useState(null); // punctul de sub cursor (după snap)
-  const [draft, setDraft] = useState(null); // {pts: [...]} pentru pereți/camere/calibrare
+  const [draft, setDraft] = useState(null); // {pts: [...]} pentru pereți/camere/calibrare/trasee/ruletă
+  const [measure, setMeasure] = useState(null); // ultima măsurătoare {a, b}, rămâne până la Esc
   const drag = useRef(null);
   const pan = useRef(null);
   const [size, setSize] = useState({ w: 800, h: 600 });
 
   const walls = model.walls || [];
+  const below = useMemo(() => levelBelow(model), [model.level, model.levels]); // eslint-disable-line react-hooks/exhaustive-deps
   const openings = model.openings || [];
   const rooms = model.rooms || [];
   const items = model.items || [];
+  const fixtures = visible(model, "fixtures");
+  const runs = visible(model, "runs");
+  const drawingRun = tool === "place" && placing?.run;
 
   // --------------------------------------------------------------- viewport
   const fit = useCallback(() => {
@@ -114,8 +181,9 @@ export default function Plan2D({
     const v = [];
     walls.forEach((w) => { v.push({ x: w.x1, y: w.y1 }, { x: w.x2, y: w.y2 }); });
     rooms.forEach((r) => r.points.forEach(([x, y]) => v.push({ x, y })));
+    (model.fixtures || []).forEach((f) => v.push({ x: f.x, y: f.y }));
     return v;
-  }, [walls, rooms]);
+  }, [walls, rooms, model.fixtures]);
 
   const snapPoint = useCallback((p, from, opts = {}) => {
     let best = null;
@@ -138,8 +206,39 @@ export default function Plan2D({
     return { x, y };
   }, [vertices, walls, tol]);
 
+  // ruleta: colțuri, apoi fața pereților (nu axa), altfel la 1 cm; Shift blochează orizontal/vertical
+  const snapMeasure = useCallback((p, from, ortho) => {
+    let best = null;
+    for (const v of vertices) {
+      const d = Math.hypot(v.x - p.x, v.y - p.y);
+      if (d < tol && (!best || d < best.d)) best = { ...v, d };
+    }
+    if (best) return { x: best.x, y: best.y, snapped: "vertex" };
+    let q = { x: Math.round(p.x), y: Math.round(p.y) };
+    if (from && ortho) {
+      if (Math.abs(q.x - from.x) > Math.abs(q.y - from.y)) q.y = from.y; else q.x = from.x;
+    }
+    for (const w of walls) {
+      const pr = projectSigned(q.x, q.y, w);
+      const t = (w.thickness || 15) / 2;
+      if (pr.offset < 0 || pr.offset > pr.L || Math.abs(Math.abs(pr.signed) - t) > tol * 0.8) continue;
+      const [x, y] = wallPoint(w, pr.offset, pr.signed >= 0 ? 1 : -1, t);
+      return { x: r1(x), y: r1(y), snapped: "face" };
+    }
+    return q;
+  }, [vertices, walls, tol]);
+
   // --------------------------------------------------------------- acțiuni
   const finishDraft = useCallback(() => {
+    if (draft && drawingRun && draft.pts.length >= 2) {
+      const type = placing.run;
+      const z = RUN_Z[type] ?? 30;
+      const pts = draft.pts.map((p) => [r1(p.x), r1(p.y), z]);
+      const r = makeRun(type, pts, { wall: runWall(walls, pts) });
+      checkpoint();
+      setModel({ ...model, runs: [...(model.runs || []), r] }, false);
+      setSelection({ type: "run", id: r.id });
+    }
     if (draft && tool === "room" && draft.pts.length >= 3) {
       checkpoint();
       const room = { id: uid(), name: "Cameră nouă", type: "alta", points: draft.pts.map((p) => [r1(p.x), r1(p.y)]), floor: "parchet_stejar" };
@@ -147,14 +246,14 @@ export default function Plan2D({
       setSelection({ type: "room", id: room.id });
     }
     setDraft(null);
-  }, [draft, tool, model, rooms, setModel, checkpoint, setSelection]);
+  }, [draft, tool, model, rooms, walls, setModel, checkpoint, setSelection, drawingRun, placing]);
 
-  useEffect(() => { setDraft(null); }, [tool]);
+  useEffect(() => { setDraft(null); if (tool !== "measure") setMeasure(null); }, [tool, placing]);
 
   useEffect(() => {
     const onKey = (e) => {
       if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName)) return;
-      if (e.key === "Escape") { if (draft) finishDraft(); else if (tool !== "select") setTool("select"); else setSelection(null); }
+      if (e.key === "Escape") { if (tool === "measure" && (draft || measure)) { setDraft(null); setMeasure(null); } else if (draft) finishDraft(); else if (tool !== "select") setTool("select"); else setSelection(null); }
       if (e.key === "Enter" && draft) finishDraft();
       if (readOnly) return;
       if ((e.key === "r" || e.key === "R") && selection?.type === "item") {
@@ -164,7 +263,7 @@ export default function Plan2D({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [draft, finishDraft, tool, setTool, setSelection, selection, model, items, setModel, checkpoint, readOnly]);
+  }, [draft, finishDraft, tool, setTool, setSelection, selection, model, items, setModel, checkpoint, readOnly, measure]);
 
   const addOpening = (p, kind) => {
     const nw = nearestWall(p.x, p.y, walls, 80);
@@ -177,6 +276,14 @@ export default function Plan2D({
     const o = { id: uid(), wall: nw.w.id, kind, offset: r1(offset), ...d, width, flip: false, ...(OPENING_DEFAULT_STYLE[kind] ? { style: OPENING_DEFAULT_STYLE[kind] } : {}) };
     setModel({ ...model, openings: [...openings, o] }, false);
     setSelection({ type: "opening", id: o.id });
+  };
+
+  const placeFixture = (p, free) => {
+    const f = snapFixture(makeFixture(placing.fixture, p.x, p.y), walls, free);
+    checkpoint();
+    setModel({ ...model, fixtures: [...(model.fixtures || []), f] }, false);
+    setSelection({ type: "fixture", id: f.id });
+    // rămânem în plasare: de obicei se pun mai multe prize/guri la rând (Esc iese)
   };
 
   const placeItem = (p) => {
@@ -201,6 +308,13 @@ export default function Plan2D({
     }
     if (e.button !== 0) return;
     const raw = toModel(e);
+    if (tool === "measure") {
+      const p = snapMeasure(raw, draft?.pts?.[0], e.shiftKey);
+      if (!draft) { setMeasure(null); setDraft({ pts: [p] }); return; }
+      setMeasure({ a: draft.pts[0], b: p });
+      setDraft(null);
+      return;
+    }
     if (readOnly || tool === "select") {
       // click pe gol → deselectare + pan
       if (!drag.current) { setSelection(null); pan.current = { sx: e.clientX, sy: e.clientY, vb }; }
@@ -229,6 +343,14 @@ export default function Plan2D({
       return;
     }
     if (tool === "door" || tool === "window" || tool === "opening") { addOpening(raw, tool); return; }
+    if (tool === "place" && placing?.fixture) { placeFixture(raw, e.shiftKey); return; }
+    if (drawingRun) {
+      const p = snapPoint(raw, draft?.pts?.at(-1));
+      const last = draft?.pts?.at(-1);
+      if (last && Math.hypot(p.x - last.x, p.y - last.y) < 2) { finishDraft(); return; }
+      setDraft({ pts: [...(draft?.pts || []), p] });
+      return;
+    }
     if (tool === "place") { placeItem(raw); return; }
     if (tool === "calibrate") {
       const p = snapPoint(raw, draft?.pts?.at(-1), { noWall: true });
@@ -244,6 +366,14 @@ export default function Plan2D({
     if (readOnly || tool !== "select" || e.button !== 0) return;
     e.stopPropagation();
     setSelection(sel);
+    if (isLocked(model, sel)) return; // blocat: doar se selectează
+    if (sel.type === "wall" && extra.end) {
+      // capătul e comun cu pereții vecini: dacă unul e blocat, nodul nu se mută
+      const w0 = model.walls.find((x) => x.id === sel.id);
+      const q = extra.end === 1 ? [w0?.x1, w0?.y1] : [w0?.x2, w0?.y2];
+      const at = (x, y) => Math.abs(x - q[0]) < 1 && Math.abs(y - q[1]) < 1;
+      if (model.walls.some((w) => w.locked && (at(w.x1, w.y1) || at(w.x2, w.y2)))) return;
+    }
     const p = toModel(e);
     drag.current = { sel, start: p, model, moved: false, ...extra };
     svgRef.current.setPointerCapture?.(e.pointerId);
@@ -298,12 +428,28 @@ export default function Plan2D({
       } else if (sel.type === "room") {
         const sx = Math.round(dx / GRID) * GRID, sy = Math.round(dy / GRID) * GRID;
         setModel({ ...m0, rooms: m0.rooms.map((r) => (r.id === sel.id ? { ...r, points: r.points.map(([x, y]) => [x + sx, y + sy]) } : r)) }, false);
+      } else if (sel.type === "fixture") {
+        const f0 = (m0.fixtures || []).find((x) => x.id === sel.id);
+        if (!f0) return;
+        const f = snapFixture({ ...f0, x: f0.x + dx, y: f0.y + dy }, m0.walls || [], e.shiftKey);
+        setModel({ ...m0, fixtures: m0.fixtures.map((x) => (x.id === sel.id ? f : x)) }, false);
+      } else if (sel.type === "run") {
+        const sx = Math.round(dx / GRID) * GRID, sy = Math.round(dy / GRID) * GRID;
+        setModel({
+          ...m0, runs: (m0.runs || []).map((r) => {
+            if (r.id !== sel.id) return r;
+            const points = r.points.map(([x, y, z]) => [x + sx, y + sy, z]);
+            return { ...r, points, wall: runWall(m0.walls, points) };
+          }),
+        }, false);
       } else if (sel.type === "underlay" && m0.underlay) {
         setModel({ ...m0, underlay: { ...m0.underlay, x: r1(m0.underlay.x + dx), y: r1(m0.underlay.y + dy) } }, false);
       }
       return;
     }
-    if (tool === "wall" || tool === "room" || tool === "calibrate") setHover(snapPoint(raw, draft?.pts?.at(-1), { noWall: tool === "calibrate" }));
+    if (tool === "measure") setHover(snapMeasure(raw, draft?.pts?.[0], e.shiftKey));
+    else if (drawingRun) setHover(snapPoint(raw, draft?.pts?.at(-1)));
+    else if (tool === "wall" || tool === "room" || tool === "calibrate") setHover(snapPoint(raw, draft?.pts?.at(-1), { noWall: tool === "calibrate" }));
     else if (tool === "place" || tool === "door" || tool === "window" || tool === "opening") setHover(raw);
     else if (hover) setHover(null);
   };
@@ -319,7 +465,10 @@ export default function Plan2D({
   const productImg = (pid) => (products || []).find((p) => p.id === pid)?.image_url;
 
   let ghost = null;
-  if (tool === "place" && placing && hover) {
+  if (tool === "place" && placing?.fixture && hover) {
+    const g = snapFixture(makeFixture(placing.fixture, hover.x, hover.y), walls, false);
+    ghost = <g opacity="0.55" pointerEvents="none">{fixtureShape(g, false)}</g>;
+  } else if (tool === "place" && placing && !placing.run && hover) {
     const g = hugWall({ kind: placing.kind, x: hover.x, y: hover.y, w: placing.w, d: placing.d, rot: 0, product_id: placing.product_id }, walls);
     ghost = (
       <g transform={`rotate(${g.rot} ${g.x} ${g.y})`} pointerEvents="none">
@@ -336,6 +485,42 @@ export default function Plan2D({
       openingGhost = <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#0ea5e9" strokeWidth={(nw.w.thickness || 15) + 4} opacity="0.5" pointerEvents="none" />;
     }
   }
+
+  // ---- simboluri instalații
+  function fixtureShape(f, on) {
+    const t = ELEMENT_TYPES[f.type] || {};
+    const color = DISCIPLINES[t.discipline]?.color || "#64748b";
+    const big = (+f.w || 0) >= 30;
+    const ceiling = t.mount === "ceiling";
+    const r = fontPx(7);
+    const fs = fontPx(t.sym?.length > 1 ? 6 : 7.5);
+    return (
+      <>
+        {big ? (
+          <rect x={f.x - f.w / 2} y={f.y - f.d / 2} width={f.w} height={f.d} transform={`rotate(${f.rot || 0} ${f.x} ${f.y})`}
+            fill="#fff" fillOpacity="0.85" stroke={on ? "#0ea5e9" : color} strokeWidth={fontPx(on ? 2.5 : 1.5)}
+            strokeDasharray={ceiling ? `${fontPx(4)} ${fontPx(3)}` : undefined} />
+        ) : (
+          <circle cx={f.x} cy={f.y} r={r} fill="#fff" stroke={on ? "#0ea5e9" : color} strokeWidth={fontPx(on ? 2.5 : 1.5)}
+            strokeDasharray={ceiling ? `${fontPx(3)} ${fontPx(2)}` : undefined} />
+        )}
+        <text x={f.x} y={f.y + fs * 0.36} textAnchor="middle" fontSize={fs} fontWeight="700" fill={color}>{t.sym || "?"}</text>
+      </>
+    );
+  }
+
+  // ---- repere ruletă: la cursor (unealta Ruletă) sau de la marginea obiectului tras
+  let refs = [];
+  const dg = drag.current;
+  if (tool === "measure" && hover) refs = wallRefs(walls, hover);
+  else if (dg?.moved && (dg.sel.type === "item" || dg.sel.type === "fixture")) {
+    const el = dg.sel.type === "item" ? items.find((i) => i.id === dg.sel.id) : (model.fixtures || []).find((f) => f.id === dg.sel.id);
+    if (el) refs = wallRefs(walls, el, rectExt(el.w, el.d, el.rot), dg.sel.type === "fixture" ? el.wall : null);
+  }
+  const dimLabel = (x, y, txt, color = "#7c3aed") => (
+    <text x={x} y={y} textAnchor="middle" fontSize={fontPx(11)} fontWeight="700" fill={color} stroke="#fff" strokeWidth={fontPx(3)} paintOrder="stroke">{txt}</text>
+  );
+  const fmt = (cm) => (cm >= 100 ? `${(cm / 100).toFixed(2)} m` : `${Math.round(cm)} cm`);
 
   const cursor = pan.current ? "grabbing" : tool === "select" ? "default" : "crosshair";
 
@@ -371,6 +556,16 @@ export default function Plan2D({
           onPointerDown={(e) => sel.type === "underlay" && startDrag(e, { type: "underlay" })}
           style={{ pointerEvents: sel.type === "underlay" ? "auto" : "none" }}
         />
+      )}
+
+      {/* etajul de dedesubt: contur punctat, doar ca reper */}
+      {below && (
+        <g pointerEvents="none" data-testid="plan-level-below" opacity="0.55">
+          {(below.walls || []).map((w) => (
+            <line key={`lb-${w.id}`} x1={w.x1} y1={w.y1} x2={w.x2} y2={w.y2} stroke="#64748b"
+              strokeWidth={Math.max(fontPx(1.2), (w.thickness || 15) * 0.35)} strokeDasharray={`${fontPx(6)} ${fontPx(4)}`} />
+          ))}
+        </g>
       )}
 
       {/* camere */}
@@ -504,6 +699,30 @@ export default function Plan2D({
         );
       })}
 
+      {/* trasee de instalații */}
+      {runs.map((r) => {
+        const t = ELEMENT_TYPES[r.type] || {};
+        const color = DISCIPLINES[t.discipline]?.color || "#64748b";
+        const on = sel.type === "run" && sel.id === r.id;
+        const pts = (r.points || []).map((p) => `${p[0]},${p[1]}`).join(" ");
+        const dash = r.type === "cablu" ? `${fontPx(6)} ${fontPx(3)}` : r.type === "incalzire_pardoseala" ? `${fontPx(2)} ${fontPx(3)}` : undefined;
+        return (
+          <g key={r.id} onPointerDown={(e) => startDrag(e, { type: "run", id: r.id })} style={{ cursor: tool === "select" ? "move" : undefined }}>
+            {on && <polyline points={pts} fill="none" stroke="#0ea5e9" strokeWidth={Math.max(+r.diameter || 2, fontPx(2)) + fontPx(5)} opacity="0.35" strokeLinejoin="round" />}
+            <polyline points={pts} fill="none" stroke={color} strokeWidth={Math.max(+r.diameter || 2, fontPx(2))} strokeDasharray={dash} strokeLinejoin="round" strokeLinecap="round" />
+            <polyline points={pts} fill="none" stroke="transparent" strokeWidth={fontPx(12)} />
+          </g>
+        );
+      })}
+
+      {/* puncte de instalații */}
+      {fixtures.map((f) => (
+        <g key={f.id} onPointerDown={(e) => startDrag(e, { type: "fixture", id: f.id })} style={{ cursor: tool === "select" ? "move" : undefined }}>
+          <title>{`${ELEMENT_TYPES[f.type]?.label || f.type} · h ${Math.round(+f.z || 0)} cm`}</title>
+          {fixtureShape(f, sel.type === "fixture" && sel.id === f.id)}
+        </g>
+      ))}
+
       {/* numele camerelor — peste mobilier, cu contur alb ca să rămână lizibile */}
       {rooms.map((r) => {
         const [cx, cy] = centroid(r.points);
@@ -532,7 +751,8 @@ export default function Plan2D({
         const pts = [...draft.pts, hover];
         const last = draft.pts.at(-1);
         const len = Math.hypot(hover.x - last.x, hover.y - last.y);
-        const color = tool === "calibrate" ? "#dc2626" : "#0ea5e9";
+        if (tool === "measure") return null;
+        const color = tool === "calibrate" ? "#dc2626" : drawingRun ? (DISCIPLINES[ELEMENT_TYPES[placing.run]?.discipline]?.color || "#0ea5e9") : "#0ea5e9";
         return (
           <g pointerEvents="none">
             {tool === "room"
@@ -543,11 +763,59 @@ export default function Plan2D({
           </g>
         );
       })()}
+      {/* ruletă: măsurătoarea curentă / ultima și reperele față de pereți */}
+      {(() => {
+        const a = tool === "measure" && draft ? draft.pts[0] : measure?.a;
+        const b = tool === "measure" && draft ? hover : measure?.b;
+        if (!a || !b) return null;
+        const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+        const skew = Math.abs(dx) > 1 && Math.abs(dy) > 1;
+        return (
+          <g pointerEvents="none">
+            {skew && <polyline points={`${a.x},${a.y} ${b.x},${a.y} ${b.x},${b.y}`} fill="none" stroke="#a78bfa" strokeWidth={fontPx(1)} strokeDasharray={`${fontPx(3)} ${fontPx(3)}`} />}
+            {skew && dimLabel((a.x + b.x) / 2, a.y - fontPx(5), fmt(Math.abs(dx)), "#8b5cf6")}
+            {skew && dimLabel(b.x + fontPx(18), (a.y + b.y) / 2, fmt(Math.abs(dy)), "#8b5cf6")}
+            <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#7c3aed" strokeWidth={fontPx(2)} />
+            {[a, b].map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={fontPx(3.5)} fill="#7c3aed" />)}
+            {dimLabel((a.x + b.x) / 2, (a.y + b.y) / 2 - fontPx(8), fmt(len))}
+          </g>
+        );
+      })()}
+      {refs.map((q, i) => (
+        <g key={`ref-${i}`} pointerEvents="none">
+          <line x1={q.sx} y1={q.sy} x2={q.x} y2={q.y} stroke="#f59e0b" strokeWidth={fontPx(1.2)} strokeDasharray={`${fontPx(4)} ${fontPx(3)}`} />
+          <circle cx={q.x} cy={q.y} r={fontPx(2.5)} fill="#f59e0b" />
+          {dimLabel((q.sx + q.x) / 2, (q.sy + q.y) / 2 + fontPx(4), fmt(q.dist), "#b45309")}
+        </g>
+      ))}
+      {hover && (tool === "measure" || drawingRun) && (
+        <circle cx={hover.x} cy={hover.y} r={fontPx(hover.snapped ? 5 : 3)} fill={hover.snapped ? "#f59e0b" : "#7c3aed"} pointerEvents="none" />
+      )}
       {hover && (tool === "wall" || tool === "room" || tool === "calibrate") && (
         <circle cx={hover.x} cy={hover.y} r={fontPx(hover.snapped ? 6 : 4)} fill={hover.snapped ? "#f59e0b" : "#0ea5e9"} pointerEvents="none" />
       )}
       {ghost}
       {openingGhost}
+      {(model.views || []).filter((v) => (v.level || "L0") === (model.level?.id || "L0")).map((v) => {
+        const r = fontPx(9), a = v.yaw, sp = 0.45;
+        return (
+          <g key={`view-${v.id}`} style={{ cursor: onGoView ? "pointer" : "default" }} data-testid="plan-view"
+            onPointerDown={(e) => { if (!onGoView) return; e.stopPropagation(); onGoView(v); }}>
+            <title>{v.name}</title>
+            <path d={`M${v.x} ${v.y} L${v.x + Math.cos(a - sp) * r * 2.2} ${v.y + Math.sin(a - sp) * r * 2.2} L${v.x + Math.cos(a + sp) * r * 2.2} ${v.y + Math.sin(a + sp) * r * 2.2} Z`} fill="#0ea5e9" opacity="0.25" />
+            <circle cx={v.x} cy={v.y} r={r * 0.7} fill="#fff" stroke="#0284c7" strokeWidth={fontPx(1.5)} />
+          </g>
+        );
+      })}
+      {eye && (() => {
+        const r = fontPx(30), sp = 0.5;
+        return (
+          <g pointerEvents="none" data-testid="plan-eye">
+            <path d={`M${eye.x} ${eye.y} L${eye.x + Math.cos(eye.yaw - sp) * r} ${eye.y + Math.sin(eye.yaw - sp) * r} A${r} ${r} 0 0 1 ${eye.x + Math.cos(eye.yaw + sp) * r} ${eye.y + Math.sin(eye.yaw + sp) * r} Z`} fill="#f97316" opacity="0.3" />
+            <circle cx={eye.x} cy={eye.y} r={fontPx(6)} fill="#f97316" stroke="#fff" strokeWidth={fontPx(2)} />
+          </g>
+        );
+      })()}
     </svg>
   );
 }

@@ -6,13 +6,18 @@
  *   openings  – uși, ferestre, goluri, legate de un perete
  *   rooms     – camere (poligon + pardoseală)
  *   items     – mobilier și obiecte 3D
- *   fixtures  – puncte de instalații (apă, canalizare, electric, ventilație/HVAC): obiect punctual cu `type`
- *   runs      – trasee (țevi, cabluri, tubulatură): polilinie cu `type`, legată opțional de fixtures
+ *   fixtures  – puncte de instalații (apă, canalizare, electric, HVAC, încălzire, gaz): obiect punctual cu `type`.
+ *               Cele prinse de perete au { wall, offset, side }: offset = cm de la capătul (x1,y1) al peretelui,
+ *               side = fața peretelui (+1 = normala stângă (-dy,dx), -1 = cealaltă); x,y se recalculează din ele.
+ *   runs      – trasee (țevi, cabluri, tubulatură): polilinie [[x,y,z]...] cu `type`, legată opțional de fixtures
+ *               și de un perete (`wall`) când traseul e îngropat în el
  *   layers    – vizibilitate pe discipline { arhitectura: true, ... }
  *
  * Orice tip nou se adaugă în ELEMENT_TYPES; editorul, planul 2D, vederea 3D și cantitățile îl citesc de aici.
  */
 import { uid, FURNITURE, OPENING_STYLES } from "../studioLib";
+import { cleanViews } from "./tour";
+import { cleanLevels, LEVEL_KEYS } from "./levels";
 
 export const MODEL_VERSION = 2;
 
@@ -23,11 +28,15 @@ export const DISCIPLINES = {
   canalizare: { label: "Canalizare", color: "#78716c" },
   electric: { label: "Electric", color: "#dc2626" },
   hvac: { label: "Ventilație / HVAC", color: "#0d9488" },
+  incalzire: { label: "Încălzire", color: "#ea580c" },
+  gaz: { label: "Gaz", color: "#ca8a04" },
 };
 
 /**
  * Registrul tipurilor de elemente. `collection` spune unde stă elementul în model.
  * `defaults` = proprietăți la creare; `z` și `h` în cm de la pardoseală.
+ * `mount` = unde se montează (wall | floor | ceiling); `recessed` = îngropat în perete (doză, priză), altfel aplicat pe față.
+ * `sym` = simbolul scurt din plan și din desfășurată.
  */
 export const ELEMENT_TYPES = {
   // --- arhitectură (colecții existente)
@@ -43,7 +52,7 @@ export const ELEMENT_TYPES = {
   apa_calda: { collection: "fixtures", discipline: "apa", label: "Racord apă caldă", defaults: { z: 50, w: 6, d: 6, h: 6 } },
   robinet_trecere: { collection: "fixtures", discipline: "apa", label: "Robinet de trecere", defaults: { z: 40, w: 8, d: 8, h: 8 } },
   contor_apa: { collection: "fixtures", discipline: "apa", label: "Contor apă", defaults: { z: 60, w: 20, d: 12, h: 15 } },
-  centrala: { collection: "fixtures", discipline: "apa", label: "Centrală / boiler", defaults: { z: 140, w: 45, d: 35, h: 75 } },
+  centrala: { collection: "fixtures", discipline: "incalzire", label: "Centrală termică / boiler", defaults: { z: 140, w: 45, d: 35, h: 75 } },
 
   // --- canalizare
   scurgere: { collection: "fixtures", discipline: "canalizare", label: "Scurgere", defaults: { z: 0, w: 10, d: 10, h: 5 } },
@@ -68,6 +77,16 @@ export const ELEMENT_TYPES = {
   recuperator: { collection: "fixtures", discipline: "hvac", label: "Recuperator de căldură", defaults: { z: 230, w: 60, d: 60, h: 30 } },
   termostat: { collection: "fixtures", discipline: "hvac", label: "Termostat", defaults: { z: 150, w: 9, d: 3, h: 9 } },
 
+  // --- încălzire
+  calorifer: { collection: "fixtures", discipline: "incalzire", label: "Calorifer", defaults: { z: 15, w: 80, d: 10, h: 60 } },
+  distribuitor: { collection: "fixtures", discipline: "incalzire", label: "Distribuitor (încălzire în pardoseală)", defaults: { z: 30, w: 50, d: 11, h: 55 } },
+  robinet_calorifer: { collection: "fixtures", discipline: "incalzire", label: "Racord calorifer (tur/retur)", defaults: { z: 10, w: 8, d: 6, h: 6 } },
+
+  // --- gaz
+  contor_gaz: { collection: "fixtures", discipline: "gaz", label: "Contor gaz", defaults: { z: 150, w: 30, d: 20, h: 25 } },
+  robinet_gaz: { collection: "fixtures", discipline: "gaz", label: "Robinet gaz", defaults: { z: 50, w: 8, d: 8, h: 8 } },
+  racord_aragaz: { collection: "fixtures", discipline: "gaz", label: "Racord aragaz", defaults: { z: 60, w: 8, d: 8, h: 8 } },
+
   // --- trasee
   teava_rece: { collection: "runs", discipline: "apa", label: "Țeavă apă rece", defaults: { diameter: 2 } },
   teava_calda: { collection: "runs", discipline: "apa", label: "Țeavă apă caldă", defaults: { diameter: 2 } },
@@ -76,7 +95,53 @@ export const ELEMENT_TYPES = {
   tubulatura: { collection: "runs", discipline: "hvac", label: "Tubulatură ventilație", defaults: { diameter: 12.5 } },
   traseu_freon: { collection: "runs", discipline: "hvac", label: "Traseu freon (AC)", defaults: { diameter: 1.6 } },
   condens: { collection: "runs", discipline: "hvac", label: "Scurgere condens (AC)", defaults: { diameter: 2 } },
+  teava_tur: { collection: "runs", discipline: "incalzire", label: "Țeavă tur", defaults: { diameter: 1.6 } },
+  teava_retur: { collection: "runs", discipline: "incalzire", label: "Țeavă retur", defaults: { diameter: 1.6 } },
+  incalzire_pardoseala: { collection: "runs", discipline: "incalzire", label: "Circuit încălzire în pardoseală", defaults: { diameter: 1.6 } },
+  teava_gaz: { collection: "runs", discipline: "gaz", label: "Țeavă gaz", defaults: { diameter: 2 } },
 };
+
+/** Montaj, îngropare și simbol pe tip (nu se salvează în model; se citesc din registru). */
+const META = {
+  apa_rece: ["wall", true, "AR"], apa_calda: ["wall", true, "AC"], robinet_trecere: ["wall", true, "RT"],
+  contor_apa: ["wall", false, "CA"], centrala: ["wall", false, "CT"],
+  scurgere: ["wall", true, "SC"], sifon_pardoseala: ["floor", true, "SP"], coloana: ["floor", false, "CL"],
+  priza: ["wall", true, "P"], priza_dubla: ["wall", true, "P2"], intrerupator: ["wall", true, "I"],
+  lampa: ["ceiling", false, "L"], tablou: ["wall", true, "TE"], doza: ["wall", true, "D"],
+  gura_refulare: ["ceiling", true, "GR"], gura_absorbtie: ["ceiling", true, "GA"], ventilator: ["wall", true, "V"],
+  hota: ["wall", false, "H"], ac_interior: ["wall", false, "AC"], ac_exterior: ["floor", false, "UE"],
+  recuperator: ["ceiling", false, "RC"], termostat: ["wall", false, "T"],
+  calorifer: ["wall", false, "CR"], distribuitor: ["wall", true, "DS"], robinet_calorifer: ["wall", false, "RC"],
+  contor_gaz: ["wall", false, "CG"], robinet_gaz: ["wall", false, "RG"], racord_aragaz: ["wall", false, "RA"],
+};
+for (const [k, [mount, recessed, sym]] of Object.entries(META)) Object.assign(ELEMENT_TYPES[k], { mount, recessed, sym });
+
+/** Înălțimea implicită (cm) a unui traseu nou, după zonele de instalare uzuale. */
+export const RUN_Z = {
+  teava_rece: 30, teava_calda: 30, teava_canal: 10, cablu: 240, tubulatura: 250, traseu_freon: 235, condens: 225,
+  teava_tur: 15, teava_retur: 15, incalzire_pardoseala: 0, teava_gaz: 60,
+};
+
+/**
+ * Planurile pe care le poate evidenția clientul (butonul „Planuri”). Un plan = set de tipuri;
+ * electricul se împarte în prize/forță și iluminat, ca în proiectele de execuție.
+ */
+export const PLANS = {
+  electric: { label: "Electric – prize și forță", color: "#dc2626", types: ["priza", "priza_dubla", "tablou", "doza", "cablu"] },
+  iluminat: { label: "Iluminat", color: "#f59e0b", types: ["lampa", "intrerupator", "doza", "cablu", "tablou"] },
+  apa: { label: "Apă", color: "#2563eb", discipline: "apa" },
+  canalizare: { label: "Canalizare", color: "#78716c", discipline: "canalizare" },
+  incalzire: { label: "Încălzire", color: "#ea580c", discipline: "incalzire" },
+  hvac: { label: "Ventilație / climatizare", color: "#0d9488", discipline: "hvac" },
+  gaz: { label: "Gaz", color: "#ca8a04", discipline: "gaz" },
+};
+
+/** Aparține elementul (fixture/run) planului? */
+export function inPlan(planId, el) {
+  const p = PLANS[planId];
+  if (!p || !el) return false;
+  return p.types ? p.types.includes(el.type) : ELEMENT_TYPES[el.type]?.discipline === p.discipline;
+}
 
 export const typesOf = (collection) => Object.keys(ELEMENT_TYPES).filter((k) => ELEMENT_TYPES[k].collection === collection);
 export const FIXTURE_TYPES = typesOf("fixtures");
@@ -93,7 +158,7 @@ export const defaultLayers = () => Object.fromEntries(Object.keys(DISCIPLINES).m
 
 export const emptyModel = () => ({
   version: MODEL_VERSION, walls: [], openings: [], rooms: [], items: [], fixtures: [], runs: [],
-  layers: defaultLayers(), underlay: null, settings: { wall_height: 260 },
+  layers: defaultLayers(), underlay: null, settings: { wall_height: 260 }, views: [],
 });
 
 /** Creează un fixture nou din registru. */
@@ -119,6 +184,7 @@ const arr = (v) => (Array.isArray(v) ? v : []);
 export function migrateModel(raw) {
   const m = raw && typeof raw === "object" ? raw : {};
   const base = emptyModel();
+  const wallIds = new Set(arr(m.walls).map((w) => w && w.id));
   const out = {
     ...m,
     version: MODEL_VERSION,
@@ -131,10 +197,12 @@ export function migrateModel(raw) {
       const num = (v, f) => (Number.isFinite(+v) && +v > 0 ? +v : f);
       return { ...i, w: num(i.w, d.w), d: num(i.d, d.d), h: num(i.h, d.h) };
     }),
-    fixtures: arr(m.fixtures).filter((f) => f && ELEMENT_TYPES[f.type]?.collection === "fixtures"),
+    fixtures: arr(m.fixtures).filter((f) => f && ELEMENT_TYPES[f.type]?.collection === "fixtures")
+      .map((f) => (f.wall && !wallIds.has(f.wall) ? { ...f, wall: null } : f)),
     runs: arr(m.runs).filter((r) => r && ELEMENT_TYPES[r.type]?.collection === "runs" && arr(r.points).length >= 2),
     layers: { ...base.layers, ...(m.layers && typeof m.layers === "object" ? m.layers : {}) },
     underlay: m.underlay || null,
+    views: cleanViews(m.views),
     settings: { ...base.settings, ...(m.settings || {}) },
   };
   // v1: ușile/ferestrele vechi nu aveau model — primesc cel implicit ca să arate la fel peste tot
@@ -150,6 +218,16 @@ export function migrateModel(raw) {
     if (o.kind === "window" && !ok(r.sill)) r.sill = d.sill ?? 90;
     return r;
   });
+  // etaje: meta pentru nivelul activ + celelalte niveluri curățate cu aceleași reguli
+  const { level, levels } = cleanLevels(m);
+  out.level = level;
+  out.levels = m.__nested ? [] : levels.map((l) => {
+    const sub = migrateModel({ ...l, levels: [], __nested: true, settings: out.settings });
+    const r = { id: l.id, name: l.name, elev: l.elev };
+    for (const k of LEVEL_KEYS) r[k] = sub[k];
+    return r;
+  });
+  delete out.__nested;
   return out;
 }
 
@@ -166,6 +244,9 @@ export function findElement(model, type, id) {
 }
 
 /** Modifică un element (imutabil). */
+/** Element blocat: nu se mută, nu se șterge și nu se editează până nu e deblocat. */
+export const isLocked = (model, sel) => !!(sel && model && findElement(model, sel.type, sel.id)?.locked);
+
 export function updateElement(model, type, id, patch) {
   const col = SELECTION_COLLECTION[type];
   if (!col) return model;
@@ -179,6 +260,11 @@ export function removeElement(model, type, id) {
   if (!col) return model;
   const out = { ...model, [col]: arr(model[col]).filter((x) => x.id !== id) };
   if (type === "wall") out.openings = arr(model.openings).filter((o) => o.wall !== id);
+  // instalațiile de pe peretele șters rămân pe loc, dar libere
+  if (type === "wall") {
+    out.fixtures = arr(model.fixtures).map((f) => (f.wall === id ? { ...f, wall: null } : f));
+    out.runs = arr(model.runs).map((r) => (r.wall === id ? { ...r, wall: null } : r));
+  }
   if (type === "fixture") out.runs = arr(model.runs).filter((r) => r.from !== id && r.to !== id);
   return out;
 }
