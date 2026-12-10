@@ -33,6 +33,66 @@ function footprint(f) {
   };
 }
 
+// --- potrivire pe conturul real al clădirii (stratul "building" din tile-urile hărții) ---
+function inRing(pt, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < ((xj - xi) * (pt[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const polysOf = (g) => (g?.type === "Polygon" ? [g.coordinates] : g?.type === "MultiPolygon" ? g.coordinates : []);
+/** Distanța în metri de la punct până la marginea conturului. */
+function metersToRing(pt, ring) {
+  const kx = 111320 * Math.cos((pt[1] * Math.PI) / 180), ky = 111320;
+  let best = Infinity;
+  for (let i = 1; i < ring.length; i++) {
+    const ax = (ring[i - 1][0] - pt[0]) * kx, ay = (ring[i - 1][1] - pt[1]) * ky;
+    const dx = (ring[i][0] - ring[i - 1][0]) * kx, dy = (ring[i][1] - ring[i - 1][1]) * ky;
+    const t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy || 1)));
+    best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy));
+  }
+  return best;
+}
+function bboxOf(polys) {
+  const b = [Infinity, Infinity, -Infinity, -Infinity];
+  polys.forEach(p => p[0].forEach(([x, y]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }));
+  return b;
+}
+const MAX_SNAP_M = 15; // punctul blocului poate fi ușor lângă clădire (intrare, trotuar)
+
+/** Caută clădirea din hartă care conține punctul (sau cea mai apropiată, sub 25 m). */
+function matchBuilding(map, pt) {
+  let parts;
+  try { parts = map.querySourceFeatures("openmaptiles", { sourceLayer: "building" }); } catch { return null; }
+  // La zoom mic tile-urile grupează multe clădiri într-un singur MultiPolygon → lucrăm pe poligoane individuale.
+  let hit = null, best = null;
+  for (const f of parts) {
+    for (const poly of polysOf(f.geometry)) {
+      if (inRing(pt, poly[0])) { hit = { f, poly }; break; }
+      const d = metersToRing(pt, poly[0]);
+      if (d < MAX_SNAP_M && (!best || d < best.d)) best = { f, poly, d };
+    }
+    if (hit) break;
+  }
+  const m = hit || best;
+  if (!m) return null;
+  // o clădire tăiată de marginea tile-ului vine în bucăți lipite, din feature-uri cu același id → le unim
+  const box = bboxOf([m.poly]), pad = 1 / 111320;
+  const touches = (p) => { const b = bboxOf([p]);
+    return b[0] <= box[2] + pad && b[2] >= box[0] - pad && b[1] <= box[3] + pad && b[3] >= box[1] - pad; };
+  const seen = new Set(), coords = [];
+  const add = (p) => { const k = JSON.stringify(p[0][0]) + p[0].length; if (!seen.has(k)) { seen.add(k); coords.push(p); } };
+  add(m.poly);
+  if (m.f.id != null) parts.filter(f => f.id === m.f.id && f !== m.f).forEach(f => {
+    const ps = polysOf(f.geometry); if (ps.length === 1 && touches(ps[0])) add(ps[0]);
+  });
+  // id-ul ascunde volumul gri al hărții doar dacă feature-ul e o singură clădire
+  const single = polysOf(m.f.geometry).length === 1;
+  return { id: single ? m.f.id : null, geometry: { type: "MultiPolygon", coordinates: coords } };
+}
+
 /** Harta 3D a blocurilor: fundal OpenFreeMap + stratul nostru (poziții exacte, volumetrie estimată). */
 export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 60vh, 560px)", onSelect, onCount, onData }) {
   const box = useRef(null);
@@ -78,7 +138,8 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
         styleOk = true;
         const hasGlyphs = !!map.getStyle().glyphs;
         map.addSource("pm-blocks", { type: "geojson", data, cluster: !buildingId, clusterMaxZoom: 14, clusterRadius: 45 });
-        map.addSource("pm-mass", { type: "geojson", data: { type: "FeatureCollection", features: feats.map(footprint).filter(Boolean) } });
+        // pe pagina unui bloc așteptăm potrivirea pe conturul real, ca să nu apară întâi dreptunghiul estimat
+        map.addSource("pm-mass", { type: "geojson", data: { type: "FeatureCollection", features: buildingId ? [] : feats.map(footprint).filter(Boolean) } });
         map.addLayer({ id: "pm-mass", type: "fill-extrusion", source: "pm-mass", minzoom: buildingId ? 0 : 15,
           paint: { "fill-extrusion-color": COLOR, "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 0.85 } });
         map.addLayer({ id: "pm-clusters", type: "circle", source: "pm-blocks", filter: ["has", "point_count"],
@@ -93,6 +154,47 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
           paint: { "circle-color": COLOR, "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 4, 16, 7],
             "circle-stroke-color": "#0a0a0b", "circle-stroke-width": 1.5,
             "circle-opacity": buildingId ? 0 : ["interpolate", ["linear"], ["zoom"], 15, 1, 16.5, 0.25] } });
+
+        // Volumul nostru pe conturul real al clădirii: rulează când tile-urile din zonă sunt încărcate
+        // (zoom ≥ 15); dreptunghiul estimat rămâne doar dacă nu găsim clădirea în hartă.
+        const snapped = new Map(); // id bloc → { geometry, id clădire }
+        const snap = () => {
+          if (map.getZoom() < 15 || !map.getSource("openmaptiles") || !map.areTilesLoaded()) {
+            if (buildingId && !snap.tried && !map.getSource("openmaptiles")) { // fundal indisponibil → dreptunghiul estimat
+              snap.tried = true;
+              map.getSource("pm-mass")?.setData({ type: "FeatureCollection", features: feats.map(footprint).filter(Boolean) });
+            }
+            return;
+          }
+          const bounds = map.getBounds();
+          let changed = !snap.tried && !!buildingId;
+          snap.tried = true;
+          feats.forEach(f => {
+            const id = f.properties?.id;
+            if (!id || snapped.has(id) || !bounds.contains(f.geometry.coordinates)) return;
+            const m = matchBuilding(map, f.geometry.coordinates);
+            if (m) { snapped.set(id, m); changed = true; }
+          });
+          if (!changed) return;
+          const mass = feats.map(f => {
+            const m = snapped.get(f.properties?.id);
+            if (!m) return footprint(f);
+            const p = f.properties || {};
+            const h = p.height_m || (p.levels ? p.levels * 2.8 : 0) || 0;
+            return h ? { type: "Feature", properties: { ...p, h }, geometry: m.geometry } : null;
+          }).filter(Boolean);
+          map.getSource("pm-mass")?.setData({ type: "FeatureCollection", features: mass });
+          // ascundem volumul gri al hărții pentru clădirile acoperite de ale noastre (fără dublură)
+          const ids = [...snapped.values()].map(m => m.id).filter(v => v != null);
+          if (ids.length && map.getLayer("building-3d")) map.setFilter("building-3d", ["!", ["in", ["id"], ["literal", ids]]]);
+          if (buildingId && snapped.size === 1 && !snap.centered) {
+            snap.centered = true;
+            const b = new maplibregl.LngLatBounds();
+            [...snapped.values()][0].geometry.coordinates.forEach(p => p[0].forEach(c => b.extend(c)));
+            map.easeTo({ center: b.getCenter(), duration: 400 });
+          }
+        };
+        map.on("idle", snap);
 
         if (!buildingId && feats.length > 1) {
           const b = new maplibregl.LngLatBounds();

@@ -211,7 +211,7 @@ export const BlocuriBuildingDetail = () => {
 
         <div className="mt-6">
           <BlocksMap3D buildingId={id} height="clamp(260px, 40vh, 380px)" onData={setGeo} />
-          <div className="mt-2 text-[11px] text-stone-500">Poziție exactă · volumetrie estimată (orientarea reală a blocului nu e încă cunoscută)</div>
+          <div className="mt-2 text-[11px] text-stone-500">Conturul clădirii din hartă · înălțime estimată din numărul de etaje</div>
           {pos && <StreetViews lng={pos[0]} lat={pos[1]} />}
         </div>
 
