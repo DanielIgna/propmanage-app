@@ -9,12 +9,14 @@ import {
 } from "lucide-react";
 import { API } from "../DashShared";
 import { formatApiError } from "../../auth";
+import BlocuriModerare from "./BlocuriModerare";
 
 const TABS = [
   { id: "overview", label: "Overview", icon: Database },
   { id: "batches", label: "Loturi Import", icon: Layers },
   { id: "buildings", label: "Blocuri", icon: Building2 },
   { id: "conflicts", label: "Conflicte", icon: GitCompareArrows },
+  { id: "moderation", label: "Moderare locatari", icon: ShieldCheck },
 ];
 
 const fmtDate = (iso) => {
@@ -287,6 +289,7 @@ export const HartaBlocuriAdmin = () => {
         {tab === "batches" && <BatchesTab />}
         {tab === "buildings" && <BuildingsTab />}
         {tab === "conflicts" && <ConflictsTab />}
+        {tab === "moderation" && <BlocuriModerare />}
       </div>
     </div>
   );
