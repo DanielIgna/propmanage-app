@@ -61,6 +61,7 @@ def _hb(b: dict) -> Optional[dict]:
 
 
 COMMUNITY_SOURCE = "community"  # bloc adăugat de locatari („Blocul meu lipsește”)
+MAP_POINT_MAX_M = 150  # clădirea aleasă de locatari pe hartă trebuie să fie lângă poziția blocului
 COMMUNITY_RAW = {"origine": "locatari"}  # fără date de sursă: totul vine din propunerile locatarilor
 
 
@@ -233,7 +234,7 @@ async def public_building_detail(building_id: str):
 
 class FactIn(BaseModel):
     field: str = Field(..., max_length=40)
-    value: str | int = Field(...)
+    value: str | int | list[float] = Field(...)
 
 
 @router.post("/buildings/{building_id}/facts")
@@ -241,7 +242,7 @@ async def propose_building_fact(building_id: str, body: FactIn, user: dict = Dep
     """Un locatar (proprietate conectată la bloc) propune o valoare. Sursa HartaBlocuri nu se suprascrie:
     propunerea intră în stratul comunitar; de la 2 locatari care spun același lucru devine „confirmat de vecini”."""
     from datetime import datetime, timezone
-    from building_profile import validate_proposal, build_profile
+    from building_profile import validate_proposal, build_profile, community_layer
     if not ObjectId.is_valid(building_id):
         raise HTTPException(404, "Blocul nu există")
     b = await db.buildings.find_one({"_id": ObjectId(building_id)})
@@ -253,6 +254,13 @@ async def propose_building_fact(building_id: str, body: FactIn, user: dict = Dep
         value = validate_proposal(body.field, body.value)
     except ValueError as e:
         raise HTTPException(422, str(e)) from None
+    if body.field == "pozitie_cladire":  # clădirea aleasă trebuie să fie lângă poziția blocului
+        ctx0, raw0 = b.get("context") or {}, ((_hb(b) or {}).get("raw") or {})
+        lat0 = ctx0.get("lat") if isinstance(ctx0.get("lat"), (int, float)) else raw0.get("lat")
+        lng0 = ctx0.get("lng") if isinstance(ctx0.get("lng"), (int, float)) else raw0.get("lng")
+        from building_profile import _dist_m
+        if not isinstance(lat0, (int, float)) or _dist_m([lng0, lat0], value) > MAP_POINT_MAX_M:
+            raise HTTPException(422, f"Clădirea aleasă e prea departe de bloc (peste {MAP_POINT_MAX_M} m).")
     facts = [f for f in ((b.get("context") or {}).get("community_facts") or [])
              if not (f.get("field") == body.field and f.get("user_id") == user["id"])]
     facts.append({"field": body.field, "value": value, "user_id": user["id"],
@@ -262,7 +270,9 @@ async def propose_building_fact(building_id: str, body: FactIn, user: dict = Dep
     p_raw, p_plans = _profile_raw(b)
     profile = _public(build_profile(p_raw or {}, p_plans, facts))
     field = next((f for f in (profile or {}).get("fields", []) if f["key"] == body.field), None)
-    return {"ok": True, "field": field, "completeness": (profile or {}).get("completeness")}
+    return {"ok": True, "field": field, "completeness": (profile or {}).get("completeness"),
+            "map_point": (profile or {}).get("map_point"),
+            "community": (community_layer(facts).get(body.field))}
 
 
 # ============= PUBLIC MAP + SEO CLUSTERS =============
@@ -378,6 +388,7 @@ def block_feature(b: dict) -> Optional[dict]:
             "length_m": m.get("length_m"),
             "depth_m": m.get("depth_m"),
             "footprint_source": m.get("footprint_source"),
+            "map_point": ((p or {}).get("map_point") or {}).get("value"),
             "completeness": ((p or {}).get("completeness") or {}).get("percent", 0),
             "source": _source_of(b),
         },

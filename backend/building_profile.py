@@ -202,7 +202,16 @@ PROPOSABLE = {
     "acoperis": {"type": "enum", "values": ["terasă", "șarpantă"]},
     "incalzire": {"type": "enum", "values": ["termoficare", "centrale de apartament", "mixt"]},
     "an_renovare": {"type": "int", "min": 1950, "max": 2030},
+    # clădirea corectă de pe hartă: un punct [lng, lat] în interiorul conturului ales de locatar
+    "pozitie_cladire": {"type": "point"},
 }
+POINT_SAME_M = 6  # două puncte mai apropiate de atât = aceeași clădire aleasă
+
+
+def _dist_m(a, b) -> float:
+    import math
+    kx = 111320 * math.cos(math.radians((a[1] + b[1]) / 2))
+    return math.hypot((a[0] - b[0]) * kx, (a[1] - b[1]) * 111320)
 
 CONFIRM_THRESHOLD = 2  # câți locatari diferiți trebuie să spună același lucru
 
@@ -212,6 +221,14 @@ def validate_proposal(field: str, value):
     spec = PROPOSABLE.get(field)
     if not spec:
         raise ValueError("Câmpul nu poate fi completat de locatari.")
+    if spec["type"] == "point":
+        try:
+            lng, lat = (float(x) for x in value)
+        except (TypeError, ValueError):
+            raise ValueError("Alege clădirea pe hartă.") from None
+        if not (-180 <= lng <= 180 and -90 <= lat <= 90):
+            raise ValueError("Alege clădirea pe hartă.")
+        return [round(lng, 6), round(lat, 6)]
     if spec["type"] == "int":
         try:
             v = int(str(value).strip())
@@ -235,7 +252,11 @@ def community_layer(proposals: list) -> dict:
             latest[(p["field"], p["user_id"])] = p.get("value")
     by_field: dict = {}
     for (field, _uid), val in latest.items():
-        by_field.setdefault(field, {}).setdefault(str(val), {"value": val, "count": 0})["count"] += 1
+        key = str(val)
+        if PROPOSABLE[field]["type"] == "point":  # clicuri diferite pe aceeași clădire contează împreună
+            key = next((k for k, o in by_field.get(field, {}).items()
+                        if _dist_m(o["value"], val) <= POINT_SAME_M), key)
+        by_field.setdefault(field, {}).setdefault(key, {"value": val, "count": 0})["count"] += 1
     out = {}
     for field, opts in by_field.items():
         ranked = sorted(opts.values(), key=lambda o: -o["count"])
@@ -374,6 +395,10 @@ def build_profile(raw: Optional[dict], plan_urls: Optional[list] = None,
     if cn and not floors_override and not isinstance(raw.get("niveluri"), int) \
             and not regime_levels(raw.get("regim_inaltime")):
         floors_override = cn.get("value")
+    # clădirea de pe hartă: confirmată de vecini sau propusă fără dezacord
+    cp = community.get("pozitie_cladire") or {}
+    map_point = ({"value": cp["value"], "status": cp["status"]}
+                 if cp and (cp["status"] == "confirmat_de_vecini" or not cp["disagreement"]) else None)
     cs = community.get("scari") or {}
     if cs and (cs.get("status") == "confirmat_de_vecini" or not isinstance(raw.get("scari"), int)):
         mraw["scari"] = cs.get("value")
@@ -384,5 +409,6 @@ def build_profile(raw: Optional[dict], plan_urls: Optional[list] = None,
                          "percent": round(100 * done / len(counted)) if counted else 0},
         "help_wanted": to_help,
         "massing": build_massing(mraw, form, floors_override),
+        "map_point": map_point,
         "attribution": "Date de bază: baza de referință PropManage. Completări: locatarii blocului.",
     }

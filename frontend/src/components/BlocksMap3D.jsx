@@ -60,10 +60,23 @@ function bboxOf(polys) {
   polys.forEach(p => p[0].forEach(([x, y]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); }));
   return b;
 }
+/** Un punct sigur în interiorul conturului, același la fiecare clic pe aceeași clădire. */
+function innerPoint(ring) {
+  const n = ring.length - 1 || 1;
+  const c = ring.slice(0, n).reduce((a, [x, y]) => [a[0] + x / n, a[1] + y / n], [0, 0]);
+  if (inRing(c, ring)) return c;
+  const [, y0, , y1] = bboxOf([[ring]]), y = (y0 + y1) / 2, xs = [];
+  for (let i = 1; i < ring.length; i++) {
+    const [ax, ay] = ring[i - 1], [bx, by] = ring[i];
+    if ((ay > y) !== (by > y)) xs.push(ax + ((y - ay) * (bx - ax)) / (by - ay));
+  }
+  xs.sort((a, b) => a - b);
+  return xs.length >= 2 ? [(xs[0] + xs[1]) / 2, y] : c;
+}
 const MAX_SNAP_M = 15; // punctul blocului poate fi ușor lângă clădire (intrare, trotuar)
 
 /** Caută clădirea din hartă care conține punctul (sau cea mai apropiată, sub 25 m). */
-function matchBuilding(map, pt) {
+function matchBuilding(map, pt, maxM = MAX_SNAP_M) {
   let parts;
   try { parts = map.querySourceFeatures("openmaptiles", { sourceLayer: "building" }); } catch { return null; }
   // La zoom mic tile-urile grupează multe clădiri într-un singur MultiPolygon → lucrăm pe poligoane individuale.
@@ -72,7 +85,7 @@ function matchBuilding(map, pt) {
     for (const poly of polysOf(f.geometry)) {
       if (inRing(pt, poly[0])) { hit = { f, poly }; break; }
       const d = metersToRing(pt, poly[0]);
-      if (d < MAX_SNAP_M && (!best || d < best.d)) best = { f, poly, d };
+      if (d < maxM && (!best || d < best.d)) best = { f, poly, d };
     }
     if (hit) break;
   }
@@ -90,12 +103,15 @@ function matchBuilding(map, pt) {
   });
   // id-ul ascunde volumul gri al hărții doar dacă feature-ul e o singură clădire
   const single = polysOf(m.f.geometry).length === 1;
-  return { id: single ? m.f.id : null, geometry: { type: "MultiPolygon", coordinates: coords } };
+  return { id: single ? m.f.id : null, fid: m.f.id, inner: innerPoint(m.poly[0]), geometry: { type: "MultiPolygon", coordinates: coords } };
 }
 
 /** Harta 3D a blocurilor: fundal OpenFreeMap + stratul nostru (poziții exacte, volumetrie estimată). */
-export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 60vh, 560px)", onSelect, onCount, onData }) {
+export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 60vh, 560px)", onSelect, onCount, onData, pickMode = false, onPick }) {
   const box = useRef(null);
+  const pickRef = useRef({ on: pickMode, cb: onPick });
+  pickRef.current = { on: pickMode, cb: onPick };
+  useEffect(() => { const c = mapRef.current?.getCanvas(); if (c) c.style.cursor = pickMode ? "crosshair" : ""; }, [pickMode]);
   const mapRef = useRef(null);
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -172,7 +188,9 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
           feats.forEach(f => {
             const id = f.properties?.id;
             if (!id || snapped.has(id) || !bounds.contains(f.geometry.coordinates)) return;
-            const m = matchBuilding(map, f.geometry.coordinates);
+            // poziția aleasă de locatari pe clădirea corectă are prioritate față de punctul din baza de referință
+            const mp = Array.isArray(f.properties?.map_point) ? f.properties.map_point : null;
+            const m = matchBuilding(map, mp || f.geometry.coordinates, mp ? 3 : MAX_SNAP_M);
             if (m) { snapped.set(id, m); changed = true; }
           });
           if (!changed) return;
@@ -187,7 +205,8 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
           // ascundem volumul gri al hărții pentru clădirile acoperite de ale noastre (fără dublură)
           const ids = [...snapped.values()].map(m => m.id).filter(v => v != null);
           if (ids.length && map.getLayer("building-3d")) map.setFilter("building-3d", ["!", ["in", ["id"], ["literal", ids]]]);
-          if (buildingId && snapped.size === 1 && !snap.centered) {
+          if (buildingId && snapped.size === 1 && (!snap.centered || snap.recenter)) {
+            snap.recenter = false;
             snap.centered = true;
             const b = new maplibregl.LngLatBounds();
             [...snapped.values()][0].geometry.coordinates.forEach(p => p[0].forEach(c => b.extend(c)));
@@ -195,6 +214,30 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
           }
         };
         map.on("idle", snap);
+
+        // Modul „alege clădirea corectă”: clic pe o clădire din hartă → volumul se mută acolo, iar punctul ales pleacă la server.
+        map.on("click", (e) => {
+          const { on, cb } = pickRef.current;
+          if (!on || !buildingId || !feats[0]) return;
+          // Harta e înclinată: pixelul clicat e pe acoperiș/perete, iar baza clădirii e mai jos pe ecran.
+          // Coborâm pixel cu pixel până intrăm în conturul de la sol al clădirii nimerite.
+          const layers = ["building-3d", "pm-mass"].filter(l => map.getLayer(l));
+          const rendered = map.queryRenderedFeatures(e.point, { layers });
+          const ids = new Set(rendered.filter(r => r.layer.id === "building-3d" && r.id != null).map(r => r.id));
+          let m = null;
+          for (let dy = 0; dy <= 300 && !m; dy += 3) {
+            const ll = map.unproject([e.point.x, e.point.y + dy]);
+            const c = matchBuilding(map, [ll.lng, ll.lat], 0);
+            if (c && (!ids.size || ids.has(c.fid))) m = c;
+            if (!rendered.length) break; // clic pe sol: doar punctul exact
+          }
+          if (!m) { cb?.(null); return; }
+          const pt = m.inner.map(v => Math.round(v * 1e6) / 1e6);
+          feats[0].properties = { ...feats[0].properties, map_point: pt };
+          snapped.clear(); snap.tried = false; snap.recenter = true;
+          snap();
+          cb?.(pt);
+        });
 
         if (!buildingId && feats.length > 1) {
           const b = new maplibregl.LngLatBounds();
@@ -205,7 +248,7 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
         const popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 10 });
         const hover = (e) => {
           const p = e.features?.[0]?.properties;
-          if (!p) return;
+          if (!p || pickRef.current.on) return;
           map.getCanvas().style.cursor = onSelect ? "pointer" : "";
           const meta = [p.place, p.era_label && `construit ${p.era_label}`, p.levels ? `${p.levels} niveluri` : null, `date ${p.completeness}%`].filter(Boolean).join(" · ");
           const el = document.createElement("div");
@@ -216,8 +259,8 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
           el.append(t, m, n);
           popup.setLngLat(e.lngLat).setDOMContent(el).addTo(map);
         };
-        const leave = () => { map.getCanvas().style.cursor = ""; popup.remove(); };
-        const pick = (e) => { const id = e.features?.[0]?.properties?.id; if (id && onSelect) onSelect(id); };
+        const leave = () => { map.getCanvas().style.cursor = pickRef.current.on ? "crosshair" : ""; popup.remove(); };
+        const pick = (e) => { if (pickRef.current.on) return; const pr = e.features?.[0]?.properties; if (pr?.id && onSelect) onSelect(pr.id, pr.url); };
         ["pm-points", "pm-mass"].forEach(l => { map.on("mousemove", l, hover); map.on("mouseleave", l, leave); map.on("click", l, pick); });
         map.on("click", "pm-clusters", async (e) => {
           const f = e.features[0];

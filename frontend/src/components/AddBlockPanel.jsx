@@ -168,7 +168,7 @@ export default function AddBlockPanel({ city = "Cluj-Napoca", onAdded }) {
           {res && (
             <div className={`text-xs ${res.ok ? "text-emerald-300" : "text-amber-300"}`} data-testid="add-block-result">
               {res.ok ? <><CheckCircle2 className="inline w-3.5 h-3.5 mr-1" />{RESULT_TEXT[res.result] || "Gata."}</> : res.text}
-              {res.ok && res.building_id && <> <Link to={`/blocuri/cladire/${res.building_id}`} className="underline">Vezi blocul</Link></>}
+              {res.ok && res.building_id && <> <Link to={res.building_url || `/blocuri/cladire/${res.building_id}`} className="underline">Vezi blocul</Link></>}
             </div>
           )}
         </div>

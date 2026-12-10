@@ -7,7 +7,7 @@ import BlocksMap3D from "../components/BlocksMap3D";
 import BuildingProfile from "../components/BuildingProfile";
 import StreetViews from "../components/StreetViews";
 import AddBlockPanel from "../components/AddBlockPanel";
-import { useAuth } from "../auth";
+import { useAuth, formatApiError } from "../auth";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -93,7 +93,7 @@ export const BlocuriExplorer = () => {
   const [mapCity, setMapCity] = useState("Cluj-Napoca");
   const [mapKey, setMapKey] = useState(0);
   const navigate = useNavigate();
-  const openBlock = React.useCallback((id) => navigate(`/blocuri/cladire/${id}`), [navigate]);
+  const openBlock = React.useCallback((id, url) => navigate(url || `/blocuri/cladire/${id}`), [navigate]);
   useEffect(() => { const t = setTimeout(() => setMapCity(city.trim()), 500); return () => clearTimeout(t); }, [city]);
 
   useEffect(() => { axios.get(`${API}/public/maps/config`).then(r => setCfg(r.data)).catch(() => setCfg({ fallback: true })); }, []);
@@ -169,6 +169,21 @@ export const BlocuriBuildingDetail = () => {
   const { user } = useAuth();
   const [geo, setGeo] = useState(null);
   const pos = geo?.features?.[0]?.geometry?.coordinates;
+  const [picking, setPicking] = useState(false);
+  const [pickMsg, setPickMsg] = useState(null);
+  const [mapKey, setMapKey] = useState(0);
+  const onPick = React.useCallback(async (pt) => {
+    if (!pt) { setPickMsg({ ok: false, text: "Dă clic chiar pe o clădire de pe hartă." }); return; }
+    setPicking(false);
+    try {
+      const r = await axios.post(`${API}/buildings/${id}/facts`, { field: "pozitie_cladire", value: pt });
+      const st = r.data?.community?.status;
+      setPickMsg({ ok: true, text: st === "confirmat_de_vecini" ? "Mulțumim! Clădirea e confirmată de vecini." : "Mulțumim! Când încă un vecin alege aceeași clădire, ea devine confirmată." });
+    } catch (e) {
+      setMapKey((k) => k + 1); // revine la poziția salvată
+      setPickMsg({ ok: false, text: formatApiError(e), forbidden: e?.response?.status === 403 || e?.response?.status === 401 });
+    }
+  }, [id]);
   const load =React.useCallback(() => axios.get(`${API}/public/buildings/${id}`).then(r => setB(r.data.building)).catch(() => setErr(true)), [id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (b?.url && b.id === id && pathname !== b.url) navigate(b.url, { replace: true }); }, [b, id, pathname, navigate]);
@@ -210,8 +225,26 @@ export const BlocuriBuildingDetail = () => {
         )}
 
         <div className="mt-6">
-          <BlocksMap3D buildingId={id} height="clamp(260px, 40vh, 380px)" onData={setGeo} />
-          <div className="mt-2 text-[11px] text-stone-500">Conturul clădirii din hartă · înălțime estimată din numărul de etaje</div>
+          <BlocksMap3D key={mapKey} buildingId={id} height="clamp(260px, 40vh, 380px)" onData={setGeo} pickMode={picking} onPick={onPick} />
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-stone-500">
+            <span>Conturul clădirii din hartă · înălțime estimată din numărul de etaje
+              {geo?.features?.[0]?.properties?.map_point && " · poziție aleasă de locatari"}</span>
+            {user ? (
+              <button type="button" data-testid="blocuri-pick-building" onClick={() => { setPicking((p) => !p); setPickMsg(null); }}
+                className={`underline-offset-2 hover:underline ${picking ? "text-[#d4ff3a]" : "text-stone-400 hover:text-[#d4ff3a]"}`}>
+                {picking ? "Renunță" : "Nu e clădirea corectă? Alege-o pe hartă"}
+              </button>
+            ) : (
+              <Link to={`/register?binvite=${encodeURIComponent(id)}`} className="text-stone-400 hover:text-[#d4ff3a] hover:underline underline-offset-2">Nu e clădirea corectă? Locatarii o pot corecta</Link>
+            )}
+          </div>
+          {picking && <div className="mt-2 text-xs text-[#d4ff3a]" data-testid="blocuri-pick-hint">Dă clic pe clădirea ta pe hartă.</div>}
+          {pickMsg && (
+            <div className={`mt-2 text-xs ${pickMsg.ok ? "text-emerald-400" : "text-amber-400"}`} data-testid="blocuri-pick-msg">
+              {pickMsg.text}
+              {pickMsg.forbidden && <> — <Link to={`/client?binvite=${encodeURIComponent(id)}`} className="underline">leagă-ți locuința („Locuiesc aici”)</Link></>}
+            </div>
+          )}
           {pos && <StreetViews lng={pos[0]} lat={pos[1]} />}
         </div>
 

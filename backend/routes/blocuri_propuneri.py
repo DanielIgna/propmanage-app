@@ -18,6 +18,7 @@ from db import db
 from deps import require_role
 from building_profile import validate_proposal, CONFIRM_THRESHOLD
 from routes import hartablocuri as hb
+from block_naming import block_path
 
 router = APIRouter(prefix="/api", tags=["blocuri-propuneri"])
 public_router = APIRouter(prefix="/api/public", tags=["blocuri-propuneri-public"])
@@ -58,6 +59,7 @@ def public_proposal(p: dict) -> dict:
         "neighborhood": p.get("neighborhood"), "lat": p.get("lat"), "lng": p.get("lng"),
         "status": p.get("status"), "confirmations": len(p.get("supporters") or []),
         "needed": CONFIRM_THRESHOLD, "building_id": p.get("building_id"),
+        "building_url": p.get("building_url"),
         "facts": {k: v for s in (p.get("supporters") or []) for k, v in (s.get("facts") or {}).items()},
     }
 
@@ -75,8 +77,9 @@ async def _promote(p: dict, approved_by: str) -> str:
     }
     res = await db.buildings.insert_one(doc)
     bid = str(res.inserted_id)
+    url = block_path({**doc, "_id": bid})
     await db.block_proposals.update_one({"_id": p["_id"]}, {"$set": {
-        "status": "aprobat", "building_id": bid, "approved_by": approved_by, "approved_at": _now()}})
+        "status": "aprobat", "building_id": bid, "building_url": url, "approved_by": approved_by, "approved_at": _now()}})
     hb.invalidate_geo_cache()
     return bid
 
@@ -116,7 +119,7 @@ async def propose_block(body: ProposalIn, user: dict = Depends(require_role("cli
         lng, lat = f["geometry"]["coordinates"]
         if distance_m(body.lat, body.lng, lat, lng) <= DUPLICATE_M:
             return {"ok": True, "result": "exista", "building_id": f["properties"]["id"],
-                    "message": "Blocul există deja pe hartă — îl poți completa de pe pagina lui."}
+                    "building_url": f["properties"].get("url"), "message": "Blocul există deja pe hartă — îl poți completa de pe pagina lui."}
     # 2) altcineva l-a propus deja → contează ca a doua confirmare
     async for p in db.block_proposals.find({"status": "propus"}):
         if distance_m(body.lat, body.lng, p["lat"], p["lng"]) <= DUPLICATE_M:
@@ -124,7 +127,8 @@ async def propose_block(body: ProposalIn, user: dict = Depends(require_role("cli
                 return {"ok": True, "result": "deja_propus", "proposal": public_proposal(p)}
             p = await _support(p, user["id"], facts)
             return {"ok": True, "result": "confirmat" if p.get("building_id") else "sustinut",
-                    "proposal": public_proposal(p), "building_id": p.get("building_id")}
+                    "proposal": public_proposal(p), "building_id": p.get("building_id"),
+                    "building_url": p.get("building_url")}
     if await db.block_proposals.count_documents({"proposer_id": user["id"], "status": "propus"}) >= MAX_OPEN_PER_USER:
         raise HTTPException(429, f"Ai deja {MAX_OPEN_PER_USER} propuneri în așteptare. Așteaptă confirmarea lor.")
     doc = {"lat": round(body.lat, 6), "lng": round(body.lng, 6), "address": body.address.strip(),
@@ -145,12 +149,13 @@ async def confirm_block(pid: str, body: ConfirmIn, user: dict = Depends(require_
         raise HTTPException(404, "Propunerea nu există")
     if p.get("status") != "propus":
         return {"ok": True, "result": p.get("status"), "proposal": public_proposal(p),
-                "building_id": p.get("building_id")}
+                "building_id": p.get("building_id"), "building_url": p.get("building_url")}
     if any(s.get("user_id") == user["id"] for s in p.get("supporters") or []):
         raise HTTPException(409, "Ai susținut deja această propunere — e nevoie de un alt vecin.")
     p = await _support(p, user["id"], clean_facts(body.facts))
     return {"ok": True, "result": "confirmat" if p.get("building_id") else "sustinut",
-            "proposal": public_proposal(p), "building_id": p.get("building_id")}
+            "proposal": public_proposal(p), "building_id": p.get("building_id"),
+                    "building_url": p.get("building_url")}
 
 
 @public_router.get("/blocuri/propuneri")
