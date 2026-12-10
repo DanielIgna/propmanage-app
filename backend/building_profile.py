@@ -90,7 +90,11 @@ def _text(raw, src, key, label, group, hint=None):
     if _is_unknown(r):
         return _field(key, label, group, None, "de_completat", r, hint)
     val = _strip_html(r)
-    return _field(key, label, group, val, "estimat" if _looks_estimated(val) else "sursa", r, hint)
+    disp = None
+    if key == "era":
+        from block_naming import era_years
+        disp = era_years(val)
+    return _field(key, label, group, val, "estimat" if _looks_estimated(val) else "sursa", r, hint, disp)
 
 
 def _int(raw, src, key, label, group, hint=None, unit=""):

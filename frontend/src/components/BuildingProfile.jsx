@@ -52,9 +52,6 @@ const FieldCard = ({ f }) => {
           {shown == null ? "—" : String(shown)}
         </div>
       )}
-      {f.status === "estimat" && f.raw && typeof f.raw === "string" && f.raw !== shown && (
-        <div className="text-[10px] text-stone-500 mt-1">Text sursă: „{f.raw}”</div>
-      )}
       {c && c.status === "propus" && (
         <div className="text-[10px] text-sky-300/80 mt-1">Un locatar propune: {String(fmt(c.value))} · mai e nevoie de o confirmare</div>
       )}

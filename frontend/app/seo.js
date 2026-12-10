@@ -118,6 +118,32 @@ export async function metadataForPath(slug) {
     return build({ path });
   }
 
+  // Blocuri: pagina unui bloc (canonical = URL-ul citibil) și paginile pe cartier / perioadă / formă.
+  const blockId = path.match(/^\/blocuri\/(?:bloc\/.*-|cladire\/)([0-9a-f]{24})$/);
+  if (blockId) {
+    const b = (await getJson(`/api/public/buildings/${blockId[1]}`))?.building;
+    if (!b) return build({ path }); // backend indisponibil / bloc inexistent: fără meta proprii
+    const tl = b.truth_layer || {};
+    const facts = [
+      b.hartablocuri?.era_label,
+      tl.regime?.derived_floors != null ? `regim P+${tl.regime.derived_floors}` : null,
+      b.hartablocuri?.scari ? `${b.hartablocuri.scari} ${b.hartablocuri.scari == 1 ? "scară" : "scări"}` : null,
+      b.form_label,
+    ].filter(Boolean).join(", ");
+    const where = b.place ? ` din ${b.place}` : "";
+    return build({
+      path: b.url || path,
+      title: `${b.title || b.display_name || "Bloc"} | PropManage`,
+      description: `${b.display_name || "Bloc"}${where}${facts ? `: ${facts}` : ""}. Vezi blocul pe harta 3D, completează datele cu vecinii și pornește Cartea Casei.`.slice(0, 160),
+    });
+  }
+  const cluster = path.match(/^\/blocuri\/(?!bloc\/|cladire\/).+/);
+  if (cluster) {
+    const c = (await getJson(`/api/public/blocuri/cluster?slug=${encodeURIComponent(path)}`))?.cluster;
+    if (c?.content) return build({ path, title: c.content.meta_title, description: c.content.meta_description });
+    return build({ path });
+  }
+
   const estate = path.match(/^\/imobile-verificate\/([^/]+)$/);
   if (estate) {
     const listing = await getJson(`/api/verified-estate/listings/${encodeURIComponent(estate[1])}`);

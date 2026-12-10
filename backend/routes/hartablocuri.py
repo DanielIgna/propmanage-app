@@ -17,6 +17,7 @@ from typing import Optional
 from db import db
 from deps import require_role
 from hartablocuri_read_layer import build_truth_layer
+from block_naming import display_name, block_path, era_phrase, era_years, FORM_PHRASE
 
 logger = logging.getLogger("propmanage.hartablocuri")
 router = APIRouter(prefix="/api", tags=["hartablocuri"])
@@ -92,9 +93,14 @@ def _public_card(b: dict) -> dict:
     raw = hb.get("raw") or {}
     _lat = ctx.get("lat") if isinstance(ctx.get("lat"), (int, float)) else raw.get("lat")
     _lng = ctx.get("lng") if isinstance(ctx.get("lng"), (int, float)) else raw.get("lng")
+    names = display_name(b, raw, ctx.get("floors"))
     return {
         "id": str(b["_id"]),
         "name": b.get("name"),
+        "display_name": names["short"],
+        "title": names["full"],
+        "place": names["place"],
+        "url": block_path(b, raw, names),
         "address": b.get("address"),
         "city": b.get("city") or raw.get("city"),
         "neighborhood": ctx.get("neighborhood") or raw.get("neighborhood"),
@@ -171,6 +177,13 @@ async def public_cities(response: Response):
     return {"cities": result}
 
 
+def _public(profile):
+    """Fără textul brut din baza de referință (poate conține nume de persoane)."""
+    for f in (profile or {}).get("fields", []):
+        f.pop("raw", None)
+    return profile
+
+
 @public_router.get("/buildings/{building_id}")
 async def public_building_detail(building_id: str):
     if not ObjectId.is_valid(building_id):
@@ -189,6 +202,8 @@ async def public_building_detail(building_id: str):
         "scari": hb_raw.get("scari"),
         "reference_url": None,  # sursa bazei de referință nu se publică
         "verification_status": hb.get("verification_status"),
+        "era_label": era_phrase(hb_raw.get("era")),
+        "era_years": era_years(hb_raw.get("era")),
     } if hb else None
     # Truth Layer READ MODEL — derivat pur la citire (nu se salvează în DB)
     card["truth_layer"] = build_truth_layer(hb_raw) if hb else None
@@ -205,9 +220,10 @@ async def public_building_detail(building_id: str):
     # agregate ale locatarilor + parametri volumetrici. Propunerile individuale (cine a spus ce) nu se expun.
     from building_profile import build_profile
     form = ((card.get("truth_layer") or {}).get("form") or {}).get("value")
+    card["form_label"] = FORM_PHRASE.get(form) if form else None
     proposals = ((b.get("context") or {}).get("community_facts") or [])
     p_raw, p_plans = _profile_raw(b)
-    card["profile"] = build_profile(p_raw, p_plans, proposals, form) if p_raw is not None else None
+    card["profile"] = _public(build_profile(p_raw, p_plans, proposals, form)) if p_raw is not None else None
     if card["profile"] and not hb:
         card["profile"]["attribution"] = "Bloc adăugat și completat de locatari PropManage."
     card["residents_count"] = len(await db.properties.distinct("owner_id", {"building_id": card["id"]}))
@@ -244,7 +260,7 @@ async def propose_building_fact(building_id: str, body: FactIn, user: dict = Dep
     await db.buildings.update_one({"_id": ObjectId(building_id)}, {"$set": {"context.community_facts": facts}})
     invalidate_geo_cache()  # completarea se vede pe hartă
     p_raw, p_plans = _profile_raw(b)
-    profile = build_profile(p_raw or {}, p_plans, facts)
+    profile = _public(build_profile(p_raw or {}, p_plans, facts))
     field = next((f for f in (profile or {}).get("fields", []) if f["key"] == body.field), None)
     return {"ok": True, "field": field, "completeness": (profile or {}).get("completeness")}
 
@@ -345,14 +361,18 @@ def block_feature(b: dict) -> Optional[dict]:
     p_raw, p_plans = _profile_raw(b)
     p = build_profile(p_raw, p_plans, ctx.get("community_facts") or [], form) if p_raw else None
     m = (p or {}).get("massing") or {}
+    names = display_name(b, raw, ctx.get("floors"))
     return {
         "type": "Feature",
         "geometry": {"type": "Point", "coordinates": [round(lng, 6), round(lat, 6)]},
         "properties": {
             "id": str(b["_id"]),
-            "name": b.get("name") or "Bloc",
+            "name": names["short"],
+            "place": names["place"],
+            "url": block_path(b, raw, names),
             "city": b.get("city") or raw.get("city"),
             "era": raw.get("era"),
+            "era_label": era_years(raw.get("era")),
             "levels": m.get("levels"),
             "height_m": m.get("height_m"),
             "length_m": m.get("length_m"),
@@ -388,7 +408,7 @@ async def all_block_features(city: Optional[str] = None) -> list:
         if city:
             q["city"] = {"$regex": re.escape(city), "$options": "i"}
         feats = []
-        async for b in db.buildings.find(q, {"name": 1, "city": 1, "context": 1, "source": 1}):
+        async for b in db.buildings.find(q, {"name": 1, "address": 1, "city": 1, "context": 1, "source": 1}):
             f = block_feature(b)
             if f:
                 feats.append(f)

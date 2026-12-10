@@ -172,13 +172,13 @@ _DISCLAIMER_TL = ("Candidate Typology — derivat din baza de referință, never
 
 _PROFILE_C1 = {
     "code": "C1",
-    "label": "Panou prefabricat P+4 (fond comunist)",
+    "label": "Bloc din panouri prefabricate, P+4",
     "description": "Bloc din panouri prefabricate, regim P+4, tipic fondului locativ comunist.",
 }
 _PROFILE_C4 = {
     "code": "C4",
-    "label": "Turn de locuit (regim înalt)",
-    "description": "Bloc tip turn, regim înalt (P+10 sau mai mult).",
+    "label": "Bloc înalt, P+10 sau mai mult",
+    "description": "Bloc cu regim înalt de înălțime (P+10 sau mai mult).",
 }
 
 

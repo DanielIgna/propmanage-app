@@ -105,7 +105,7 @@ export default function BlocksMap3D({ city, buildingId, height = "clamp(320px, 6
           const p = e.features?.[0]?.properties;
           if (!p) return;
           map.getCanvas().style.cursor = onSelect ? "pointer" : "";
-          const meta = [p.era, p.levels ? `${p.levels} niveluri` : null, `date ${p.completeness}%`].filter(Boolean).join(" · ");
+          const meta = [p.place, p.era_label && `construit ${p.era_label}`, p.levels ? `${p.levels} niveluri` : null, `date ${p.completeness}%`].filter(Boolean).join(" · ");
           const el = document.createElement("div");
           el.style.cssText = "font:12px system-ui;color:#111;max-width:220px";
           const t = document.createElement("b"); t.textContent = p.name || "Bloc";

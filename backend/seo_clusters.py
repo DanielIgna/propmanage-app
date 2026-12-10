@@ -17,6 +17,7 @@ from collections import Counter
 
 from db import db
 from hartablocuri_read_layer import build_truth_layer
+from block_naming import display_name, block_path
 
 _SITE_URL = None
 
@@ -29,16 +30,20 @@ BASE = "/blocuri"
 _PLACEHOLDER = {"", "none", "necunoscut", "necunoscuta", "nedeterminat", "n/a", "na",
                 "ansambluri noi", "imobile interbelice/antebelice", "de adaugat"}
 
+# etichete pe limba oamenilor (pagini publice / SEO)
 ERA_LABEL = {
-    "comunist 1950-1969": "Comunist timpuriu (1950–1969)",
-    "comunist 1968-1979": "Comunist (1968–1979)",
-    "comunist 1977-1990": "Comunist târziu (1977–1990)",
-    "post-1990": "Post-1990",
-    "interbelic/antebelic": "Interbelic / antebelic",
+    "comunist 1950-1969": "construite între 1950 și 1969",
+    "comunist 1968-1979": "construite între 1968 și 1979",
+    "comunist 1977-1990": "construite între 1977 și 1990",
+    "post-1990": "construite după 1990",
+    "interbelic/antebelic": "construite înainte de 1945",
 }
-FORM_LABEL = {"bara": "Bloc bară", "turn": "Bloc turn", "drept": "Bloc drept",
-              "cruce": "Bloc cruce", "mixt": "Bloc mixt"}
-TYP_LABEL = {"C1": "Panou prefabricat P+4 (fond comunist)", "C4": "Turn de locuit (regim înalt)"}
+FORM_LABEL = {"bara": "Blocuri lungi, cu mai multe scări", "turn": "Blocuri-turn, cu o singură scară",
+              "drept": "Blocuri dreptunghiulare", "cruce": "Blocuri în formă de cruce",
+              "mixt": "Blocuri cu formă combinată"}
+# slug-urile vechi rămân stabile (URL-uri deja indexate)
+FORM_SLUG = {"bara": "bloc-bara", "turn": "bloc-turn", "drept": "bloc-drept", "cruce": "bloc-cruce", "mixt": "bloc-mixt"}
+TYP_LABEL = {"C1": "Blocuri din panouri prefabricate, P+4", "C4": "Blocuri înalte, P+10 sau mai mult"}
 TYP_SLUG = {"C1": "panou-prefabricat-p4", "C4": "turn-inalt"}
 TYP_LEVEL = {"C1": "L2", "C4": "L2"}
 
@@ -100,8 +105,10 @@ def _facts(b: dict) -> dict:
     profiles = [p["code"] for p in (tl.get("typology_profiles") or [])]
     lat = ctx.get("lat") if isinstance(ctx.get("lat"), (int, float)) else raw.get("lat")
     lng = ctx.get("lng") if isinstance(ctx.get("lng"), (int, float)) else raw.get("lng")
+    names = display_name(b, raw, floors)
     return {
-        "id": str(b["_id"]), "name": b.get("name"), "address": b.get("address"),
+        "id": str(b["_id"]), "name": names["short"], "address": b.get("address"),
+        "url": block_path(b, raw, names),
         "county": county, "locality": locality, "neighborhood": nbh,
         "era": era, "form": form, "floors": floors, "family": family, "profiles": profiles,
         "lat": lat, "lng": lng, "tl": tl,
@@ -124,7 +131,7 @@ class _Cand:
     def add(self, f, conf_source):
         self.count += 1
         if len(self.ids) < 8:
-            self.ids.append({"id": f["id"], "name": f["name"], "address": f["address"],
+            self.ids.append({"id": f["id"], "name": f["name"], "address": f["address"], "url": f.get("url"),
                              "lat": f["lat"], "lng": f["lng"]})
         self.era[f["era"] or "necunoscut"] += 1
         self.floors[f["floors"]] += 1
@@ -167,37 +174,37 @@ def discover(facts: list) -> dict:
             continue
         cs = _slug(county)
         # 1) județ
-        get(f"{BASE}/{cs}", "county", "L0", county, None, f"Județul {county}", county).add(f, "era")
+        get(f"{BASE}/{cs}", "county", "L0", county, None, f"Blocuri din județul {county}", county).add(f, "era")
         if _blocked(loc):
             continue
         ls = _slug(loc)
         lp = f"{BASE}/{cs}/{ls}"
         # 2) localitate
-        get(lp, "locality", "L0", county, loc, loc, loc).add(f, "era")
+        get(lp, "locality", "L0", county, loc, f"Blocuri din {loc}", loc).add(f, "era")
         # 3) localitate × eră
         if not _blocked(f["era"]):
             get(f"{lp}/{_era_slug(f['era'])}", "locality_era", "L0", county, loc,
-                f"{ERA_LABEL.get(f['era'], f['era'])} · {loc}", f["era"]).add(f, "era")
+                f"Blocuri {ERA_LABEL.get(f['era'], f['era'])} în {loc}", f["era"]).add(f, "era")
         # 4) localitate × cartier
         if not _blocked(f["neighborhood"]):
             get(f"{lp}/cartier-{_slug(f['neighborhood'])}", "locality_neighborhood", "L0",
-                county, loc, f"{f['neighborhood']} · {loc}", f["neighborhood"]).add(f, "era")
+                county, loc, f"Blocuri din cartierul {f['neighborhood']}, {loc}", f["neighborhood"]).add(f, "era")
         # 5) localitate × formă
         if f["form"] and f["form"] != "unknown":
-            get(f"{lp}/{_slug(FORM_LABEL.get(f['form'], f['form']))}", "locality_form", "L1",
-                county, loc, f"{FORM_LABEL.get(f['form'], f['form'])} · {loc}", f["form"]).add(f, "form")
+            get(f"{lp}/{FORM_SLUG.get(f['form']) or _slug(f['form'])}", "locality_form", "L1",
+                county, loc, f"{FORM_LABEL.get(f['form'], f['form'])} în {loc}", f["form"]).add(f, "form")
         # 6) localitate × project family
         if f["family"]:
             get(f"{lp}/proiect-{_slug(f['family'])}", "locality_project_family", "L1",
-                county, loc, f"Familie proiect {f['family']} · {loc}", f["family"]).add(f, "project_family")
+                county, loc, f"Blocuri după proiectul tip {f['family']}, {loc}", f["family"]).add(f, "project_family")
         # 7) localitate × tipologie + 8) eră × tipologie (county-wide)
         for code in f["profiles"]:
             get(f"{lp}/tip-{TYP_SLUG.get(code, _slug(code))}", "locality_typology", TYP_LEVEL.get(code, "L2"),
-                county, loc, f"{TYP_LABEL.get(code, code)} · {loc}", code).add(f, "typology")
+                county, loc, f"{TYP_LABEL.get(code, code)}, în {loc}", code).add(f, "typology")
             if not _blocked(f["era"]):
                 get(f"{BASE}/{cs}/{_era_slug(f['era'])}/tip-{TYP_SLUG.get(code, _slug(code))}",
                     "era_typology", TYP_LEVEL.get(code, "L2"), county, None,
-                    f"{TYP_LABEL.get(code, code)} · {ERA_LABEL.get(f['era'], f['era'])}", code).add(f, "typology")
+                    f"{TYP_LABEL.get(code, code)}, {ERA_LABEL.get(f['era'], f['era'])} (județul {county})", code).add(f, "typology")
     return reg
 
 
@@ -232,16 +239,16 @@ def _content(c: _Cand, state: str) -> dict:
     n = c.count
     label = c.value_label
     loc_ctx = c.locality or c.county
-    cand = " (Candidate Typology · derivat din baza de referință)" if c.level == "L2" else ""
-    title = f"{label} — {n} blocuri în baza de referință"
+    cand = " (încadrare estimată după regimul de înălțime și structură)" if c.level == "L2" else ""
+    title = f"{label} — {n} blocuri"
     h1 = label
-    meta_title = f"{label} | PropManage"
+    meta_title = f"{label} ({n}) | PropManage"
     meta_description = (
-        f"{n} blocuri în {loc_ctx} din categoria „{label}” pe baza datelor de referință "
-        f"(neverificate de PropManage). Vezi contextul clădirii și pornește Cartea Casei."
+        f"{label}: {n} blocuri, cu adresă, an de construcție, regim de înălțime și formă. "
+        f"Găsește-ți blocul în {loc_ctx}, vezi-l pe harta 3D și pornește Cartea Casei."
     )[:300]
     intro = (
-        f"În baza de referință PropManage sunt {n} blocuri asociate cu „{label}”{cand}. "
+        f"PropManage are date despre {n} blocuri din categoria „{label}”{cand}. "
         f"Datele de referință sunt neverificate de PropManage — le confirmi "
         f"la conectarea apartamentului. Poți prelua contextul clădirii, porni Cartea Casei și evalua "
         f"starea locuinței cu Scorul Casei (House Health A→G)."
@@ -304,7 +311,7 @@ def _materialize(c: _Cand) -> dict:
             "forward": _FORWARD_LINKS,
             "related_guides": [{"slug": s, "title": t, "href": f"/ghiduri/{s}"} for s, t in _RELATED_GUIDES],
             "building_context_samples": [
-                {"building_id": s["id"], "name": s["name"], "href": f"{BASE}/cladire/{s['id']}"} for s in c.ids[:6]
+                {"building_id": s["id"], "name": s["name"], "href": s.get("url") or f"{BASE}/cladire/{s['id']}"} for s in c.ids[:6]
             ],
             "parents": _parents(path),
         },

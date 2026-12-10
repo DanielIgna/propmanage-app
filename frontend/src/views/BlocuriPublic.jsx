@@ -28,12 +28,12 @@ const loadGoogleMaps = (key) => {
 };
 
 const ERA_OPTS = [
-  { v: "", l: "Toate erele" },
-  { v: "comunist 1950-1969", l: "Comunist 1950–1969" },
-  { v: "comunist 1968-1979", l: "Comunist 1968–1979" },
-  { v: "comunist 1977-1990", l: "Comunist 1977–1990" },
-  { v: "post-1990", l: "Post-1990" },
-  { v: "interbelic/antebelic", l: "Interbelic/antebelic" },
+  { v: "", l: "Orice an de construcție" },
+  { v: "comunist 1950-1969", l: "Construite 1950–1969" },
+  { v: "comunist 1968-1979", l: "Construite 1968–1979" },
+  { v: "comunist 1977-1990", l: "Construite 1977–1990" },
+  { v: "post-1990", l: "Construite după 1990" },
+  { v: "interbelic/antebelic", l: "Construite înainte de 1945" },
 ];
 const TYP_OPTS = [{ v: "", l: "Toate tipologiile" }, { v: "C1", l: "Panou P+4" }, { v: "C4", l: "Turn înalt" }];
 
@@ -158,9 +158,12 @@ export const BlocuriExplorer = () => {
   );
 };
 
-// ── /blocuri/cladire/:id — public Building Context + funnel ─────────────────
+// ── /blocuri/bloc/<nume-citibil>-<id> (vechiul /blocuri/cladire/:id redirecționează aici) ──
 export const BlocuriBuildingDetail = () => {
-  const { id } = useParams();
+  const params = useParams();
+  const id = params.id || ((params.slug || "").match(/([0-9a-f]{24})$/) || [])[1];
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [b, setB] = useState(null);
   const [err, setErr] = useState(false);
   const { user } = useAuth();
@@ -168,31 +171,32 @@ export const BlocuriBuildingDetail = () => {
   const pos = geo?.features?.[0]?.geometry?.coordinates;
   const load =React.useCallback(() => axios.get(`${API}/public/buildings/${id}`).then(r => setB(r.data.building)).catch(() => setErr(true)), [id]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (b?.url && b.id === id && pathname !== b.url) navigate(b.url, { replace: true }); }, [b, id, pathname, navigate]);
 
-  if (err) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center">Blocul nu a fost găsit.</div>;
+  if (err || !id) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center">Blocul nu a fost găsit.</div>;
   if (!b) return <div className="min-h-screen bg-[#0a0a0b] text-stone-400 flex items-center justify-center">Se încarcă…</div>;
   const tl = b.truth_layer;
   return (
     <div className="min-h-screen bg-[#0a0a0b] text-stone-100 py-24 px-6" data-testid="blocuri-building-detail">
       <div className="max-w-3xl mx-auto">
         <Link to="/blocuri" className="text-xs text-stone-500 hover:text-[#d4ff3a] inline-flex items-center gap-1 mb-6"><MapPin className="w-3 h-3" /> Harta blocurilor</Link>
-        <h1 className="text-3xl sm:text-4xl font-bold">{b.name}</h1>
-        <p className="text-stone-400 mt-2">{b.address}{b.neighborhood ? ` · ${b.neighborhood}` : ""}</p>
+        <h1 className="text-3xl sm:text-4xl font-bold">{b.display_name || b.name}</h1>
+        {b.place && <p className="text-stone-400 mt-2">{b.place}</p>}
         <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-amber-400/80"><Info className="w-3.5 h-3.5" /> Date de referință — neverificate de PropManage</div>
 
         {tl && (
           <div className="mt-6 grid sm:grid-cols-2 gap-3" data-testid="blocuri-detail-truthlayer">
-            {tl.era?.value && <Fact label="Eră" value={tl.era.value} conf={tl.era.confidence} />}
-            {tl.form?.value !== "unknown" && <Fact label="Formă" value={tl.form?.value} conf={tl.form?.confidence} />}
+            {tl.era?.value && <Fact label="Construit" value={b.hartablocuri?.era_years || tl.era.value} conf={tl.era.confidence} />}
+            {tl.form?.value && tl.form.value !== "unknown" && <Fact label="Formă" value={b.form_label || tl.form.value} conf={tl.form?.confidence} />}
             {tl.regime?.derived_floors != null && <Fact label="Regim" value={`P+${tl.regime.derived_floors}`} conf={tl.regime.confidence} />}
-            {tl.project_family?.family && <Fact label="Familie proiect" value={tl.project_family.family} conf={tl.project_family.confidence} />}
+            {tl.project_family?.family && <Fact label="Proiect tip" value={tl.project_family.family} conf={tl.project_family.confidence} />}
           </div>
         )}
         {(tl?.typology_profiles || []).length > 0 && (
           <div className="mt-4 space-y-2" data-testid="blocuri-detail-profiles">
             {tl.typology_profiles.map(p => (
               <div key={p.code} className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-3" data-testid={`blocuri-detail-profile-${p.code}`}>
-                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300">Candidate · {p.code}</span>
+                <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300">Estimare</span>
                 <span className="ml-2 text-sm font-semibold">{p.label}</span>
                 <div className="text-[10px] text-amber-400/70 mt-1">{p.disclaimer}</div>
               </div>
@@ -240,10 +244,12 @@ export const BlocuriBuildingDetail = () => {
   );
 };
 
+const CONF_LABEL = { high: "sigur", medium: "probabil", low: "estimat" };
+
 const Fact = ({ label, value, conf }) => (
   <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
     <div className="text-[10px] text-stone-500 uppercase">{label}</div>
-    <div className="text-sm font-bold">{value} {conf && <span className="text-[9px] text-stone-500">· {conf}</span>}</div>
+    <div className="text-sm font-bold">{value} {conf && <span className="text-[9px] text-stone-500">· {CONF_LABEL[conf] || conf}</span>}</div>
   </div>
 );
 
@@ -279,8 +285,8 @@ export const BlocuriCluster = () => {
           <InfoBox title="Ce NU înseamnă" text={c.content?.what_it_does_not_mean} amber />
         </div>
 
-        {(a.era_distribution || []).length > 0 && <Dist title="Distribuție eră" items={a.era_distribution} />}
-        {(a.floors_distribution || []).length > 0 && <Dist title="Distribuție regim" items={a.floors_distribution} />}
+        {(a.era_distribution || []).length > 0 && <Dist title="Perioada de construcție" items={a.era_distribution} />}
+        {(a.floors_distribution || []).length > 0 && <Dist title="Regim de înălțime" items={a.floors_distribution} />}
         {(a.neighborhood_distribution || []).length > 0 && <Dist title="Cartiere" items={a.neighborhood_distribution} />}
 
         {(a.sample_buildings || []).length > 0 && (
@@ -288,7 +294,7 @@ export const BlocuriCluster = () => {
             <h2 className="text-lg font-semibold">Exemple de blocuri</h2>
             <div className="grid sm:grid-cols-2 gap-2 mt-3">
               {a.sample_buildings.map(s => (
-                <Link key={s.id} to={`/blocuri/cladire/${s.id}`} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 hover:border-[#d4ff3a]/30">
+                <Link key={s.id} to={s.url || `/blocuri/cladire/${s.id}`} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 hover:border-[#d4ff3a]/30">
                   <div className="text-sm font-semibold truncate">{s.name}</div>
                   <div className="text-[11px] text-stone-500 truncate">{s.address}</div>
                 </Link>

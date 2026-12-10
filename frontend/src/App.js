@@ -276,6 +276,7 @@ function App() {
               <Route path="/digital-twin" element={<DigitalTwinPage />} />
               <Route path="/blocuri" element={<BlocuriExplorer />} />
               <Route path="/blocuri/cladire/:id" element={<BlocuriBuildingDetail />} />
+              <Route path="/blocuri/bloc/:slug" element={<BlocuriBuildingDetail />} />
               <Route path="/blocuri/*" element={<BlocuriCluster />} />
               <Route path="/property/:id/gis" element={<PropertyGISPage />} />
               <Route path="/property/:id/map" element={<PropertyGISPage />} />
