@@ -37,7 +37,7 @@ export const PassportCard = ({ prop }) => {
   };
   const shareWa = () => {
     trackPassport(data.slug, "share", { src: "wa" });
-    const text = `Pașaportul casei mele pe PropManage — identitate, istoric și dovezi: ${data.share_url}?src=wa`;
+    const text = `Pașaportul digital PropManage al locuinței mele — identitate, istoric și dovezi: ${data.share_url}?src=wa`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank");
   };
   const toggleStats = () => {

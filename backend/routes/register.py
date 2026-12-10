@@ -167,6 +167,7 @@ from routes.community_buildings import router as community_buildings_router
 from routes.building_admin import router as building_admin_router
 from routes.hartablocuri import router as hartablocuri_router, public_router as hartablocuri_public_router
 from routes.blocuri_propuneri import router as blocuri_propuneri_router, public_router as blocuri_propuneri_public_router
+from routes.building_photos import router as building_photos_router, public_router as building_photos_public_router
 from routes.geocoding import router as geocoding_router
 from routes.building_identity import router as building_identity_router
 from routes.launch_sentinel import router as launch_sentinel_router
@@ -365,6 +366,8 @@ ALL_ROUTERS = (
     hartablocuri_public_router,
     blocuri_propuneri_router,
     blocuri_propuneri_public_router,
+    building_photos_router,
+    building_photos_public_router,
     geocoding_router,
     building_identity_router,
     launch_sentinel_router,

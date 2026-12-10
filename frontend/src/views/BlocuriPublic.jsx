@@ -6,6 +6,7 @@ import { Building2, MapPin, ArrowRight, Info, ExternalLink, Search, Layers, Home
 import BlocksMap3D from "../components/BlocksMap3D";
 import BuildingProfile from "../components/BuildingProfile";
 import StreetViews from "../components/StreetViews";
+import BuildingPhotos from "../components/BuildingPhotos";
 import AddBlockPanel from "../components/AddBlockPanel";
 import { useAuth, formatApiError } from "../auth";
 
@@ -256,6 +257,8 @@ export const BlocuriBuildingDetail = () => {
           <Link to={`${user ? "/client" : "/register"}?binvite=${encodeURIComponent(id)}`} data-testid="blocuri-live-here-btn"
             className="btn-accent inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium"><KeyRound className="w-4 h-4" /> Locuiesc aici</Link>
         </div>
+
+        <BuildingPhotos buildingId={id} />
 
         <BuildingProfile building={b} onReload={load} />
 
