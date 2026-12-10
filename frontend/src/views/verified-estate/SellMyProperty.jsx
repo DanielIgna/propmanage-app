@@ -77,6 +77,20 @@ export const SellMyProperty = () => {
   const [submitting, setSubmitting] = useState(false);
   const [paymentResult, setPaymentResult] = useState(null);
   const [detailKind, setDetailKind] = useState(null);
+  const [fromPassport, setFromPassport] = useState(false);
+
+  useEffect(() => {
+    // Precompletare din „Pregătește vânzarea” (Pașaportul digital PropManage al locuinței)
+    let pf = null;
+    try {
+      pf = JSON.parse(sessionStorage.getItem("pm_sell_prefill") || "null");
+      sessionStorage.removeItem("pm_sell_prefill");
+    } catch { pf = null; }
+    if (pf && pf.source === "passport") {
+      setForm(f => ({ ...f, property_address: pf.property_address || f.property_address, notes: pf.notes || f.notes }));
+      setFromPassport(true);
+    }
+  }, []);
 
   useEffect(() => {
     axios.get(`${API}/api/verified-estate/pricing`).then(r => setPricing(r.data)).catch(() => {});
@@ -221,6 +235,11 @@ export const SellMyProperty = () => {
           {step === 2 && (
             <div data-testid="step-2-content">
               <h2 className="font-serif text-2xl md:text-3xl mb-6">2. Date de contact și proprietate</h2>
+              {fromPassport && (
+                <p className="max-w-2xl mb-3 text-sm text-stone-300 bg-white/5 border border-white/10 rounded-2xl px-4 py-3" data-testid="sell-prefill-note">
+                  Adresa și detaliile au fost preluate din Pașaportul digital PropManage al locuinței. Verifică-le și modifică-le dacă e nevoie.
+                </p>
+              )}
               <div className="bg-[#0e0e10] border border-white/10 rounded-3xl p-6 max-w-2xl space-y-3">
                 <div>
                   <label className="text-xs text-stone-400 uppercase tracking-wider">Nume complet *</label>

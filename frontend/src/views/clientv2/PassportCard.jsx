@@ -6,6 +6,7 @@ import { formatApiError } from "../../auth";
 import { trackPassport } from "../../lib/passportTracker";
 import { GREEN } from "./ui";
 import { HouseHealthAxisSnapshot } from "../../components/HouseHealthAxisCard";
+import { SalePackSection } from "./SalePackSection";
 
 export const PassportCard = ({ prop }) => {
   const [data, setData] = useState(null);
@@ -52,7 +53,7 @@ export const PassportCard = ({ prop }) => {
       <div className="flex items-center gap-2">
         <span className="w-9 h-9 rounded-2xl bg-[#F0FBF4] flex items-center justify-center"><IdCard style={{ width: 18, height: 18, color: GREEN }} /></span>
         <div className="flex-1">
-          <div className="text-sm font-black text-slate-900">Pașaportul casei</div>
+          <div className="text-sm font-black text-slate-900">Pașaportul digital PropManage al locuinței</div>
           <div className="text-[11px] text-slate-400">profilul public de încredere · QR permanent</div>
         </div>
         {data.enabled && <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase text-black" style={{ background: "#d4ff3a" }} data-testid="passport-status">Public</span>}
@@ -140,6 +141,7 @@ export const PassportCard = ({ prop }) => {
           )}
         </>
       )}
+      <SalePackSection propId={prop.id} />
     </div>
   );
 };

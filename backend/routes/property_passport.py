@@ -20,6 +20,8 @@ from deps import get_current_user
 from routes.property_dna import _load_property_for
 from routes.property_documents import _completeness, document_contributes_to_completeness
 from storage_client import get_object
+import energy_certificate as _ec
+import sale_pack
 
 router = APIRouter(prefix="/api", tags=["property_passport"])
 public_router = APIRouter(prefix="/api", tags=["property_passport_public"])
@@ -278,6 +280,34 @@ async def owner_passport(prop_id: str, request: Request, user: dict = Depends(ge
         "privacy_labels": PRIVACY_LABELS,
         "preview": await _public_payload(prop, request) if passport.get("enabled") else None,
     }
+
+
+async def _sale_building(building_id) -> dict | None:
+    if not building_id or not ObjectId.is_valid(str(building_id)):
+        return None
+    b = await db.buildings.find_one({"_id": ObjectId(str(building_id))})
+    if not b:
+        return None
+    from routes.hartablocuri import _public_card, _hb
+    from hartablocuri_read_layer import build_truth_layer
+    from block_naming import era_years, FORM_PHRASE
+    raw = (_hb(b) or {}).get("raw") or {}
+    form = (((build_truth_layer(raw) if raw else None) or {}).get("form") or {}).get("value")
+    return sale_pack.building_info(_public_card(b), era_years(raw.get("era")), FORM_PHRASE.get(form) if form else None)
+
+
+@router.get("/properties/{prop_id}/passport/sale-pack")
+async def passport_sale_pack(prop_id: str, request: Request, user: dict = Depends(get_current_user)):
+    """Pachetul de vânzare (doar proprietarul): CPE + listă de verificare + lucrări + documente + bloc."""
+    prop = await _load_property_for(user, prop_id)
+    pid = str(prop["_id"])
+    rows = await db.property_documents.find(
+        {"property_id": pid, "deleted": {"$ne": True}, "superseded": {"$ne": True}}, {"category": 1}).to_list(500)
+    passport = prop.get("passport") or {}
+    page_url = f"{_base_url(request)}/p/{passport['slug']}" if passport.get("slug") and passport.get("enabled") else None
+    return sale_pack.build(
+        prop, _ec.summary(prop.get("energy_certificate")), dict(Counter(d.get("category") for d in rows)),
+        await _milestones(pid), await _sale_building(prop.get("building_id")), page_url)
 
 
 # ── PUBLIC (fără autentificare) ──────────────────────────────────────────────
