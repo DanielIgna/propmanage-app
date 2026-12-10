@@ -405,7 +405,77 @@ async def catalog(user: dict = Depends(get_current_user)):  # noqa: ARG001
         out.append({"id": str(d["_id"]), "name": d.get("name"), "brand": d.get("brand"), "category": d.get("category"),
                     "partner_name": d.get("partner_name"), "price_min": d.get("price_min"), "currency": d.get("currency") or "RON",
                     "image_url": d.get("image_url"), "url": d.get("url"), "kind": d.get("studio_kind") or "box",
+                    "model_url": hs.clean_model_url(d.get("model_url")),
                     "w": d["width_cm"], "d": d["depth_cm"], "h": d["height_cm"]})
         if len(out) >= 300:
             break
     return {"products": out}
+
+
+# ------------------------------------------------------------------ modele 3D ale produselor
+def _product_oid(product_id: str) -> ObjectId:
+    try:
+        return ObjectId(product_id)
+    except Exception as ex:  # noqa: BLE001
+        raise HTTPException(400, "ID invalid.") from ex
+
+
+@router.post("/products/{product_id}/model")
+async def upload_product_model(product_id: str, file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Super admin urcă modelul GLB al unui produs (OBJ/FBX se convertesc în browser înainte)."""
+    from sub_admin_deps import is_super_admin
+    if not is_super_admin(user):
+        raise HTTPException(403, "Doar super admin poate urca modele.")
+    oid = _product_oid(product_id)
+    doc = await db.city_partner_products.find_one({"_id": oid})
+    if not doc:
+        raise HTTPException(404, "Produs inexistent.")
+    data = await file.read(hs.MAX_MODEL_BYTES + 1)
+    try:
+        hs.check_glb(data)
+    except hs.StudioError as ex:
+        raise HTTPException(400, str(ex)) from ex
+    name = f"{uuid.uuid4().hex[:16]}.glb"
+    await asyncio.to_thread(storage_client.put_object, f"studio/models/{product_id}/{name}", data, "model/gltf-binary")
+    old = hs.clean_model_url(doc.get("model_url")) or ""
+    if old.startswith(f"/api/studio/models/{product_id}/"):
+        try:
+            await asyncio.to_thread(storage_client.delete_object, f"studio/models/{product_id}/{old.rsplit('/', 1)[-1]}")
+        except Exception:  # noqa: BLE001
+            logger.warning("studio: nu am putut șterge modelul vechi %s", old)
+    url = f"/api/studio/models/{product_id}/{name}"
+    await db.city_partner_products.update_one({"_id": oid}, {"$set": {"model_url": url, "updated_at": _now()}})
+    return {"model_url": url, "bytes": len(data)}
+
+
+@router.delete("/products/{product_id}/model")
+async def delete_product_model(product_id: str, user: dict = Depends(get_current_user)):
+    from sub_admin_deps import is_super_admin
+    if not is_super_admin(user):
+        raise HTTPException(403, "Doar super admin poate șterge modele.")
+    oid = _product_oid(product_id)
+    doc = await db.city_partner_products.find_one({"_id": oid})
+    if not doc:
+        raise HTTPException(404, "Produs inexistent.")
+    old = hs.clean_model_url(doc.get("model_url")) or ""
+    if old.startswith(f"/api/studio/models/{product_id}/"):
+        try:
+            await asyncio.to_thread(storage_client.delete_object, f"studio/models/{product_id}/{old.rsplit('/', 1)[-1]}")
+        except Exception:  # noqa: BLE001
+            logger.warning("studio: nu am putut șterge modelul %s", old)
+    await db.city_partner_products.update_one({"_id": oid}, {"$set": {"model_url": None, "updated_at": _now()}})
+    return {"ok": True}
+
+
+@router.get("/models/{product_id}/{name}")
+async def get_product_model(product_id: str, name: str):
+    """Public (modelele produselor din catalog), nume unic per versiune → cache permanent în browser și CDN."""
+    _product_oid(product_id)
+    if not hs.MODEL_NAME_RE.match(name):
+        raise HTTPException(404, "Modelul nu există")
+    try:
+        data, _ct = await asyncio.to_thread(storage_client.get_object, f"studio/models/{product_id}/{name}")
+    except Exception as ex:  # noqa: BLE001
+        raise HTTPException(404, "Modelul nu există") from ex
+    return Response(content=data, media_type="model/gltf-binary",
+                    headers={"Cache-Control": "public, max-age=31536000, s-maxage=31536000, immutable"})

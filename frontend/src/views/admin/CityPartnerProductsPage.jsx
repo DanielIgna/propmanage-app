@@ -4,14 +4,78 @@
 import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { ShoppingBag, Plus, Loader2, X, Save, Edit3, Trash2, ExternalLink, Search } from "lucide-react";
+import { FURNITURE } from "../studio/studioLib";
+import { importModelFiles, MODEL_ACCEPT } from "../studio/modelLib";
 
 const API = process.env.NEXT_PUBLIC_BACKEND_URL;
 const ax = axios.create({ baseURL: API, withCredentials: true });
 
 const UNITS = ["buc", "mp", "ml", "set", "m", "kg", "litru", "pachet"];
 
-const ProductForm = ({ initial, partners, onSave, onClose, saving }) => {
+const STUDIO_KINDS = Object.entries(FURNITURE).map(([k, v]) => [k, v.label]);
+const inputCls = "w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-slate-900 dark:text-white";
+const numOrNull = (v) => (v === "" || v == null ? null : Number(v) || null);
+
+// Model 3D al produsului: fișierele (GLB/GLTF/OBJ+MTL/FBX + texturi) se convertesc în browser într-un GLB
+// centrat și așezat pe podea, apoi se încarcă pe server. În studio se scalează la dimensiunile de mai sus.
+const ModelUpload = ({ productId, initialUrl, onChanged }) => {
+  const [url, setUrl] = useState(initialUrl || null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const pick = async (e) => {
+    const files = e.target.files;
+    e.target.value = "";
+    if (!files?.length) return;
+    setBusy(true); setMsg(null);
+    try {
+      const { blob, size, source } = await importModelFiles(files);
+      const fd = new FormData();
+      fd.append("file", blob, "model.glb");
+      const r = await ax.post(`/api/studio/products/${productId}/model`, fd);
+      setUrl(r.data.model_url);
+      setMsg(`Încărcat (${source.toUpperCase()} → GLB, ${(r.data.bytes / 1024).toFixed(0)} KB; proporții originale ${size.x.toFixed(2)}×${size.z.toFixed(2)}×${size.y.toFixed(2)}).`);
+      onChanged?.();
+    } catch (err) {
+      setMsg(err?.response?.data?.detail || err?.message || "Nu am putut încărca modelul.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    setBusy(true); setMsg(null);
+    try {
+      await ax.delete(`/api/studio/products/${productId}/model`);
+      setUrl(null); onChanged?.();
+    } catch (err) {
+      setMsg(err?.response?.data?.detail || "Nu am putut șterge modelul.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="sm:col-span-2 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 p-3" data-testid="product-model">
+      <p className="text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Model 3D pentru studio</p>
+      <p className="text-[11px] text-slate-500 mb-2">Acceptă .glb, .gltf, .obj (+ .mtl), .fbx, împreună cu texturile. Se convertește automat în GLB (max 4 MB) și se scalează la dimensiunile produsului.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className={`px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 text-white cursor-pointer ${busy ? "opacity-50 pointer-events-none" : ""}`}>
+          {busy ? <Loader2 className="w-3.5 h-3.5 inline animate-spin" /> : url ? "Înlocuiește modelul" : "Alege fișierele modelului"}
+          <input type="file" multiple accept={MODEL_ACCEPT} className="hidden" onChange={pick} data-testid="product-model-input" />
+        </label>
+        {url && <span className="text-xs text-emerald-700">Model încărcat</span>}
+        {url && <button type="button" disabled={busy} onClick={remove} className="text-xs text-red-600 underline">Șterge modelul</button>}
+      </div>
+      {msg && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{msg}</p>}
+    </div>
+  );
+};
+
+const ProductForm = ({ initial, partners, onSave, onClose, saving, onModelChange }) => {
   const [f, setF] = useState(() => ({
+    image_url: initial?.image_url || "",
+    width_cm: initial?.width_cm ?? "",
+    depth_cm: initial?.depth_cm ?? "",
+    height_cm: initial?.height_cm ?? "",
+    studio_kind: initial?.studio_kind || "",
     name: initial?.name || "",
     brand: initial?.brand || "",
     category: initial?.category || "",
@@ -39,6 +103,11 @@ const ProductForm = ({ initial, partners, onSave, onClose, saving }) => {
       url: f.url.trim() || null,
       tags: f.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean),
       active: !!f.active,
+      image_url: f.image_url.trim() || null,
+      width_cm: numOrNull(f.width_cm),
+      depth_cm: numOrNull(f.depth_cm),
+      height_cm: numOrNull(f.height_cm),
+      studio_kind: f.studio_kind || null,
     });
   };
   return (
@@ -108,6 +177,30 @@ const ProductForm = ({ initial, partners, onSave, onClose, saving }) => {
             <input type="checkbox" checked={f.active} onChange={(e) => set("active", e.target.checked)} data-testid="product-active" />
             Activ (vizibil pentru potrivire în concepte)
           </label>
+          <div className="sm:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+            <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">Studio de design interior</p>
+            <p className="text-[11px] text-slate-500">Cu dimensiuni, produsul apare în catalogul studioului.</p>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Poză produs (URL)</label>
+            <input value={f.image_url} onChange={(e) => set("image_url", e.target.value)} data-testid="product-image" className={inputCls} placeholder="https://…" />
+          </div>
+          {[["width_cm", "Lățime (cm)"], ["depth_cm", "Adâncime (cm)"], ["height_cm", "Înălțime (cm)"]].map(([k, l]) => (
+            <div key={k}>
+              <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">{l}</label>
+              <input type="number" min="1" max="2000" step="0.1" value={f[k]} onChange={(e) => set(k, e.target.value)} data-testid={`product-${k}`} className={inputCls} />
+            </div>
+          ))}
+          <div>
+            <label className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Tip în studio</label>
+            <select value={f.studio_kind} onChange={(e) => set("studio_kind", e.target.value)} data-testid="product-studio-kind" className={inputCls}>
+              <option value="">— automat —</option>
+              {STUDIO_KINDS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          </div>
+          {initial?.id
+            ? <ModelUpload productId={initial.id} initialUrl={initial.model_url} onChanged={onModelChange} />
+            : <p className="sm:col-span-2 text-[11px] text-slate-500">Modelul 3D se poate încărca după ce salvezi produsul.</p>}
         </div>
         <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800">
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-lg text-sm bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">Anulează</button>
@@ -249,6 +342,7 @@ export default function CityPartnerProductsPage() {
           saving={saving}
           onSave={save}
           onClose={() => { setShowForm(false); setEditing(null); }}
+          onModelChange={load}
         />
       )}
     </div>

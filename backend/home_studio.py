@@ -2,11 +2,14 @@
 
 Modelul locuinței (unități: centimetri, axa y în jos ca în desen):
     {
-      "version": 1,
+      "version": 2,
       "walls":    [{"id", "x1", "y1", "x2", "y2", "thickness", "height", "finish": {"a": mat, "b": mat}}],
       "openings": [{"id", "wall", "kind": "door"|"window"|"opening", "offset", "width", "height", "sill"}],
       "rooms":    [{"id", "name", "type", "points": [[x, y], ...], "floor": mat}],
       "items":    [{"id", "kind", "x", "y", "rot", "w", "d", "h", "color", "product_id"?}],
+      "fixtures": [{"id", "type", "x", "y", "z", "rot", "w", "d", "h", "room"?, "circuit"?, "label"?}],
+      "runs":     [{"id", "type", "points": [[x, y, z], ...], "from"?, "to"?, "diameter", "section"?, "circuit"?}],
+      "layers":   {"arhitectura": bool, "mobilier": bool, "apa": bool, "canalizare": bool, "electric": bool, "hvac": bool},
       "underlay": {"path", "x", "y", "scale", "opacity"} | null,
       "settings": {"wall_height": 260}
     }
@@ -29,6 +32,28 @@ MAX_WALLS = 400
 MAX_ITEMS = 600
 MAX_ROOMS = 80
 MAX_OPENINGS = 300
+MAX_FIXTURES = 600
+MAX_RUNS = 600
+MAX_RUN_POINTS = 200
+MODEL_VERSION = 2
+
+# Oglinda lui frontend/src/views/studio/model/schema.js (ELEMENT_TYPES) — țineți-le sincron.
+DISCIPLINES = ("arhitectura", "mobilier", "apa", "canalizare", "electric", "hvac")
+FIXTURE_TYPES = {
+    "apa_rece", "apa_calda", "robinet_trecere", "contor_apa", "centrala",
+    "scurgere", "sifon_pardoseala", "coloana",
+    "priza", "priza_dubla", "intrerupator", "lampa", "tablou", "doza",
+    "gura_refulare", "gura_absorbtie", "ventilator", "hota", "ac_interior", "ac_exterior",
+    "recuperator", "termostat",
+}
+RUN_TYPES = {"teava_rece", "teava_calda", "teava_canal", "cablu", "tubulatura", "traseu_freon", "condens"}
+# Oglinda lui OPENING_STYLES / FRAME_COLORS / LEAF_COLORS din studioLib.js.
+OPENING_STYLES = {
+    "door": {"plina", "geam", "panouri", "dubla", "glisanta", "intrare"},
+    "window": {"c1", "c2", "c3", "fix", "balcon", "mansarda"},
+}
+FRAME_COLORS = {"alb", "antracit", "stejar", "nuc", "negru"}
+LEAF_COLORS = {"stejar", "alb", "nuc", "gri", "wenge", "antracit"}
 COORD_LIMIT = 100_000  # 1 km în cm — orice depășește e eroare
 
 ROOM_TYPES = {
@@ -47,7 +72,8 @@ def new_id() -> str:
 
 
 def empty_model() -> dict:
-    return {"version": 1, "walls": [], "openings": [], "rooms": [], "items": [],
+    return {"version": MODEL_VERSION, "walls": [], "openings": [], "rooms": [], "items": [],
+            "fixtures": [], "runs": [], "layers": {d: True for d in DISCIPLINES},
             "underlay": None, "settings": {"wall_height": 260}}
 
 
@@ -85,6 +111,40 @@ def _str(v: Any, n: int = 60) -> str:
     return str(v or "")[:n]
 
 
+# Modele 3D: doar biblioteca proprie (servită static) sau modelele urcate la produsele partenerilor.
+MAX_MODEL_BYTES = 4 * 1024 * 1024  # sub limita de corp a funcțiilor serverless
+_MODEL_URL_RE = re.compile(r"^(/studio-models/[a-z0-9][a-z0-9_\-/]{0,120}\.glb|/api/studio/models/[a-f0-9]{24}/[a-f0-9]{16}\.glb)$")
+MODEL_NAME_RE = re.compile(r"^[a-f0-9]{16}\.glb$")
+
+
+def clean_model_url(v: Any) -> str | None:
+    s = str(v or "")
+    return s if s and ".." not in s and _MODEL_URL_RE.match(s) else None
+
+
+def check_glb(data: bytes) -> None:
+    """GLB 2.0 valid: antet `glTF`, versiunea 2, lungime corectă, primul bloc JSON cu `asset`."""
+    if not data or len(data) < 20:
+        raise StudioError("Fișierul nu e un model GLB.")
+    if len(data) > MAX_MODEL_BYTES:
+        raise StudioError(f"Modelul depășește {MAX_MODEL_BYTES // (1024 * 1024)} MB. Micșorează texturile.")
+    magic, version, length = data[:4], int.from_bytes(data[4:8], "little"), int.from_bytes(data[8:12], "little")
+    if magic != b"glTF" or version != 2 or length != len(data):
+        raise StudioError("Fișierul nu e un model GLB 2.0 valid.")
+    clen, ctype = int.from_bytes(data[12:16], "little"), data[16:20]
+    if ctype != b"JSON" or 20 + clen > len(data):
+        raise StudioError("Fișierul nu e un model GLB 2.0 valid.")
+    try:
+        meta = json.loads(data[20:20 + clen].decode("utf-8"))
+    except (UnicodeDecodeError, ValueError) as ex:
+        raise StudioError("Fișierul nu e un model GLB 2.0 valid.") from ex
+    if not isinstance(meta, dict) or "asset" not in meta:
+        raise StudioError("Fișierul nu e un model GLB 2.0 valid.")
+    if any("uri" in b and not str(b["uri"]).startswith("data:") for b in (meta.get("buffers") or []) + (meta.get("images") or [])
+           if isinstance(b, dict)):
+        raise StudioError("Modelul trimite la fișiere externe. Exportă-l ca GLB cu totul inclus.")
+
+
 def clean_model(raw: Any) -> dict:
     """Validează și normalizează un model trimis de client (nu are încredere în nimic)."""
     if not isinstance(raw, dict):
@@ -119,13 +179,19 @@ def clean_model(raw: Any) -> dict:
         if not isinstance(o, dict) or o.get("wall") not in ids:
             continue
         kind = o.get("kind") if o.get("kind") in ("door", "window", "opening") else "door"
-        m["openings"].append({
+        op = {
             "id": _str(o.get("id"), 40) or new_id(), "wall": o["wall"], "kind": kind,
             "offset": _num(o.get("offset"), 0, L, 0), "width": _num(o.get("width"), 30, 600, 90),
             "height": _num(o.get("height"), 30, 400, 210 if kind == "door" else 140),
             "sill": _num(o.get("sill"), 0, 300, 0 if kind != "window" else 90),
             "flip": bool(o.get("flip")),
-        })
+        }
+        if kind in OPENING_STYLES:
+            op["style"] = o.get("style") if o.get("style") in OPENING_STYLES[kind] else ("plina" if kind == "door" else "c2")
+            op["frame"] = o.get("frame") if o.get("frame") in FRAME_COLORS else None
+            if kind == "door":
+                op["leaf"] = o.get("leaf") if o.get("leaf") in LEAF_COLORS else None
+        m["openings"].append(op)
     rooms = raw.get("rooms") or []
     if len(rooms) > MAX_ROOMS:
         raise StudioError("Prea multe camere.")
@@ -152,7 +218,48 @@ def clean_model(raw: Any) -> dict:
             "w": _num(it.get("w"), 1, 2000, 60), "d": _num(it.get("d"), 1, 2000, 60), "h": _num(it.get("h"), 1, 600, 80),
             "color": _str(it.get("color"), 20) or None, "material": _str(it.get("material"), 40) or None,
             "label": _str(it.get("label"), 80) or None, "product_id": _str(it.get("product_id"), 40) or None,
+            "model": clean_model_url(it.get("model")),
         })
+    fixtures = raw.get("fixtures") or []
+    if not isinstance(fixtures, list) or len(fixtures) > MAX_FIXTURES:
+        raise StudioError("Prea multe puncte de instalații.")
+    fids = set()
+    for f in fixtures:
+        if not isinstance(f, dict) or f.get("type") not in FIXTURE_TYPES:
+            continue
+        fid = _str(f.get("id"), 40) or new_id()
+        fids.add(fid)
+        m["fixtures"].append({
+            "id": fid, "type": f["type"],
+            "x": _num(f.get("x"), -L, L, 0), "y": _num(f.get("y"), -L, L, 0), "z": _num(f.get("z"), 0, 600, 0),
+            "rot": _num(f.get("rot"), -360, 360, 0),
+            "w": _num(f.get("w"), 1, 300, 10), "d": _num(f.get("d"), 1, 300, 10), "h": _num(f.get("h"), 1, 600, 10),
+            "room": _str(f.get("room"), 40) or None, "circuit": _str(f.get("circuit"), 40) or None,
+            "label": _str(f.get("label"), 80) or None,
+        })
+    runs = raw.get("runs") or []
+    if not isinstance(runs, list) or len(runs) > MAX_RUNS:
+        raise StudioError("Prea multe trasee.")
+    for r in runs:
+        if not isinstance(r, dict) or r.get("type") not in RUN_TYPES:
+            continue
+        pts = r.get("points") or []
+        if not isinstance(pts, list) or len(pts) > MAX_RUN_POINTS:
+            raise StudioError("Traseu cu prea multe puncte.")
+        pts = [[_num(p[0], -L, L), _num(p[1], -L, L), _num(p[2] if len(p) > 2 else 0, -100, 600, 0)]
+               for p in pts if isinstance(p, (list, tuple)) and len(p) >= 2]
+        if len(pts) < 2:
+            continue
+        run = {"id": _str(r.get("id"), 40) or new_id(), "type": r["type"], "points": pts,
+               "from": r.get("from") if r.get("from") in fids else None,
+               "to": r.get("to") if r.get("to") in fids else None,
+               "diameter": _num(r.get("diameter"), 0.5, 30, 2),
+               "circuit": _str(r.get("circuit"), 40) or None}
+        if r["type"] == "cablu":
+            run["section"] = _num(r.get("section"), 0.5, 50, 2.5)
+        m["runs"].append(run)
+    lay = raw.get("layers") if isinstance(raw.get("layers"), dict) else {}
+    m["layers"] = {d: lay.get(d) is not False for d in DISCIPLINES}
     u = raw.get("underlay")
     if isinstance(u, dict) and u.get("path"):
         m["underlay"] = {"path": _str(u.get("path"), 200), "x": _num(u.get("x"), -L, L, 0), "y": _num(u.get("y"), -L, L, 0),

@@ -2,9 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
-import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid } from "./studioLib";
+import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS } from "./studioLib";
 import { textureFor } from "./textures";
 import { hugWall } from "./Plan2D";
+import { loadModel } from "./modelLib";
 
 const M = 0.01; // cm → m
 const DEFAULT_WALL = "vopsea_alb";
@@ -67,28 +68,109 @@ function OpeningFill({ w, seg, low }) {
   const mid = pointOnWall(w, (seg.a + seg.b) / 2);
   const pos = [mid.x * M, ((seg.y0 + y1) / 2) * M, mid.y * M];
   const rot = [0, -wallAngle(w), 0];
-  if (o.kind === "door") {
+  const frameC = (FRAME_COLORS[o.frame] || FRAME_COLORS.alb).color;
+  if (o.kind === "door") return <group position={pos} rotation={rot}><DoorBody o={o} len={len} h={h} t={t} frameC={frameC} /></group>;
+  return <group position={pos} rotation={rot}><WindowBody o={o} len={len} h={h} t={t} frameC={frameC} hasSill={seg.y0 > 0} /></group>;
+}
+
+const Glass = ({ p, s }) => (
+  <mesh position={p}><boxGeometry args={s} /><meshPhysicalMaterial color="#cfe8f3" transparent opacity={0.3} roughness={0.05} metalness={0.1} /></mesh>
+);
+const Handle = ({ x, y, z = 0.03, vertical }) => (
+  <>
+    {[z, -z].map((zz) => (
+      <mesh key={zz} position={[x, y, zz]}><boxGeometry args={vertical ? [0.025, 0.45, 0.03] : [0.12, 0.02, 0.03]} /><meshStandardMaterial color="#a1a1aa" metalness={0.85} roughness={0.25} /></mesh>
+    ))}
+  </>
+);
+
+/** Ușă: toc + foaie (foi) după model. Coordonate locale: x în lungul peretelui, y în sus, centrul golului în origine. */
+function DoorBody({ o, len, h, t, frameC }) {
+  const style = o.style || "plina";
+  const leafC = (LEAF_COLORS[o.leaf] || (style === "intrare" ? LEAF_COLORS.antracit : LEAF_COLORS.stejar)).color;
+  const fw = 0.05;
+  const toc = (
+    <>
+      <B p={[0, h / 2 - fw / 2, 0]} s={[len, fw, t + 0.012]} c={frameC} />
+      {[-1, 1].map((s) => <B key={s} p={[s * (len / 2 - fw / 2), 0, 0]} s={[fw, h, t + 0.012]} c={frameC} />)}
+    </>
+  );
+  const lw = len - 2 * fw, lh = h - fw - 0.01, ly = -fw / 2 + 0.005;
+  if (style === "glisanta") {
+    const pw = lw / 2 + 0.04;
     return (
-      <group position={pos} rotation={rot}>
-        <mesh castShadow><boxGeometry args={[len - 0.02, h - 0.01, 0.04]} /><meshStandardMaterial color="#b08968" roughness={0.6} /></mesh>
-        <mesh position={[len / 2 - 0.12, 0, 0.04]}><boxGeometry args={[0.12, 0.02, 0.03]} /><meshStandardMaterial color="#9ca3af" metalness={0.8} roughness={0.3} /></mesh>
-        {/* toc */}
-        <mesh position={[0, h / 2 - 0.02, 0]}><boxGeometry args={[len, 0.05, t + 0.01]} /><meshStandardMaterial color="#f5f5f4" /></mesh>
-      </group>
+      <>
+        {toc}
+        {[-1, 1].map((s) => (
+          <group key={s} position={[s * (lw / 4 - 0.02), ly, s * 0.022]}>
+            <Glass p={[0, 0, 0]} s={[pw - 0.06, lh - 0.06, 0.012]} />
+            <B p={[0, lh / 2 - 0.03, 0]} s={[pw, 0.06, 0.035]} c={frameC} m={0.4} />
+            <B p={[0, -lh / 2 + 0.03, 0]} s={[pw, 0.06, 0.035]} c={frameC} m={0.4} />
+            {[-1, 1].map((k) => <B key={k} p={[k * (pw / 2 - 0.03), 0, 0]} s={[0.06, lh, 0.035]} c={frameC} m={0.4} />)}
+            <Handle x={-s * (pw / 2 - 0.08)} y={0} z={0.025} vertical />
+          </group>
+        ))}
+      </>
     );
   }
+  const leaves = style === "dubla" ? [[-lw / 4, lw / 2, 1], [lw / 4, lw / 2, -1]] : [[0, lw, o.flip ? -1 : 1]];
+  const thick = style === "intrare" ? 0.07 : 0.04;
   return (
-    <group position={pos} rotation={rot}>
-      <mesh><boxGeometry args={[len - 0.06, h - 0.06, 0.02]} /><meshPhysicalMaterial color="#cfe8f3" transparent opacity={0.28} roughness={0.05} /></mesh>
-      {[[0, h / 2 - 0.03, len, 0.06], [0, -h / 2 + 0.03, len, 0.06]].map(([x, y, lw, lh], i) => (
-        <mesh key={i} position={[x, y, 0]}><boxGeometry args={[lw, lh, t * 0.6]} /><meshStandardMaterial color="#fafafa" /></mesh>
+    <>
+      {toc}
+      {leaves.map(([x, w, hs], i) => (
+        <group key={i} position={[x, ly, 0]}>
+          <B s={[w - 0.004, lh, thick]} c={leafC} r={style === "intrare" ? 0.35 : 0.6} m={style === "intrare" ? 0.3 : 0} />
+          {style === "geam" && <Glass p={[0, lh * 0.12, 0]} s={[w * 0.55, lh * 0.55, thick + 0.006]} />}
+          {style === "panouri" && [lh * 0.22, -lh * 0.22].map((py) => [1, -1].map((sz) => (
+            <B key={`${py}${sz}`} p={[0, py, sz * (thick / 2 + 0.004)]} s={[w * 0.68, lh * 0.36, 0.008]} c={lighten(leafC, 0.04)} />
+          )))}
+          {style === "dubla" && <Glass p={[0, lh * 0.12, 0]} s={[w * 0.5, lh * 0.55, thick + 0.006]} />}
+          {style === "intrare"
+            ? <Handle x={hs * (w / 2 - 0.1)} y={0.05} z={thick / 2 + 0.015} vertical />
+            : <Handle x={hs * (w / 2 - 0.1)} y={1.0 - h / 2 - ly} z={thick / 2 + 0.012} />}
+          {style === "intrare" && <Cyl p={[0, lh * 0.2, thick / 2 + 0.003]} rt={0.008} rb={0.008} h={0.01} c="#d4d4d8" />}
+        </group>
       ))}
-      {[-1, 1, 0].map((s) => (
-        <mesh key={s} position={[s * (len / 2 - 0.03), 0, 0]}><boxGeometry args={[0.06, h, t * 0.6]} /><meshStandardMaterial color="#fafafa" /></mesh>
-      ))}
-      {/* pervaz */}
-      <mesh position={[0, -h / 2 - 0.01, 0]}><boxGeometry args={[len + 0.06, 0.03, t + 0.06]} /><meshStandardMaterial color="#f1f5f9" /></mesh>
-    </group>
+    </>
+  );
+}
+
+/** Fereastră: toc + canate cu geam, montanți, mânere, pervaz. */
+function WindowBody({ o, len, h, t, frameC, hasSill }) {
+  const style = o.style || "c2";
+  const n = { c1: 1, c2: 2, c3: 3, fix: 1, balcon: 1, mansarda: 1 }[style] || Math.max(1, Math.round(len / 0.7));
+  const fw = style === "fix" ? 0.045 : 0.06;
+  const d = Math.min(t * 0.6, 0.09);
+  const iw = len - 2 * fw, ih = h - 2 * fw;
+  const sw = iw / n;
+  return (
+    <>
+      <B p={[0, h / 2 - fw / 2, 0]} s={[len, fw, d]} c={frameC} />
+      <B p={[0, -h / 2 + fw / 2, 0]} s={[len, fw, d]} c={frameC} />
+      {[-1, 1].map((s) => <B key={s} p={[s * (len / 2 - fw / 2), 0, 0]} s={[fw, h, d]} c={frameC} />)}
+      {Array.from({ length: n }, (_, i) => {
+        const cx = -iw / 2 + sw * (i + 0.5);
+        const sf = style === "fix" ? 0 : 0.045;
+        return (
+          <group key={i} position={[cx, 0, 0]}>
+            <Glass p={[0, 0, 0]} s={[sw - 2 * sf - 0.004, ih - 2 * sf - 0.004, 0.012]} />
+            {sf > 0 && (
+              <>
+                <B p={[0, ih / 2 - sf / 2, 0]} s={[sw, sf, d * 0.8]} c={frameC} />
+                <B p={[0, -ih / 2 + sf / 2, 0]} s={[sw, sf, d * 0.8]} c={frameC} />
+                {[-1, 1].map((s) => <B key={s} p={[s * (sw / 2 - sf / 2), 0, 0]} s={[sf, ih, d * 0.8]} c={frameC} />)}
+                <mesh position={[(i % 2 ? -1 : 1) * (sw / 2 - sf / 2), style === "balcon" ? -0.05 : 0, d * 0.4 + 0.015]}>
+                  <boxGeometry args={[0.02, 0.12, 0.025]} /><meshStandardMaterial color="#d4d4d8" metalness={0.7} roughness={0.3} />
+                </mesh>
+              </>
+            )}
+            {style === "balcon" && <B p={[0, -ih / 2 + ih * 0.22, 0]} s={[sw - 0.08, ih * 0.44 - 0.06, 0.02]} c={frameC} />}
+          </group>
+        );
+      })}
+      {hasSill && <B p={[0, -h / 2 - 0.015, 0]} s={[len + 0.06, 0.03, t + 0.06]} c="#f1f5f9" />}
+    </>
   );
 }
 
@@ -348,14 +430,37 @@ function FurnitureBody({ it, image }) {
   }
 }
 
-function Item({ it, selected, image, onDown }) {
+// Model GLB scalat exact la dimensiunile obiectului (lățime × adâncime × înălțime), cu forma simplă cât se încarcă.
+function ModelBody({ url, it, image }) {
+  const [obj, setObj] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setObj(null); setFailed(false);
+    loadModel(url).then(({ root, box }) => {
+      if (!alive) return;
+      const s = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      const g = root.clone(true);
+      g.position.set(-c.x, -box.min.y, -c.z);
+      const holder = new THREE.Group();
+      holder.add(g);
+      holder.scale.set((it.w * M) / Math.max(s.x, 1e-6), (it.h * M) / Math.max(s.y, 1e-6), (it.d * M) / Math.max(s.z, 1e-6));
+      setObj(holder);
+    }).catch(() => alive && setFailed(true));
+    return () => { alive = false; };
+  }, [url, it.w, it.d, it.h]);
+  if (!obj || failed) return <FurnitureBody it={it} image={image} />;
+  return <primitive object={obj} />;
+}
+
+function Item({ it, selected, image, modelUrl, onDown }) {
   return (
     <group
       position={[it.x * M, (it.z || 0) * M, it.y * M]}
       rotation={[0, (-(it.rot || 0) * Math.PI) / 180, 0]}
       onPointerDown={onDown}
     >
-      <FurnitureBody it={it} image={image} />
+      {modelUrl ? <ModelBody url={modelUrl} it={it} image={image} /> : <FurnitureBody it={it} image={image} />}
       {selected && (
         <mesh position={[0, (it.h * M) / 2, 0]}>
           <boxGeometry args={[it.w * M + 0.04, it.h * M + 0.04, it.d * M + 0.04]} />
@@ -410,6 +515,8 @@ export default function View3D({
   const [dragId, setDragId] = useState(null);
   const dragStart = useRef(null);
   const imageOf = (pid) => (pid ? (products || []).find((p) => p.id === pid)?.image_url : null);
+  // modelul curent al produsului are prioritate (partenerul îl poate înlocui), apoi cel salvat pe obiect
+  const modelOf = (it) => (it.product_id ? (products || []).find((p) => p.id === it.product_id)?.model_url : null) || it.model || null;
 
   const pick = (sel) => {
     if (paint && sel.type === "wall" && sel.side) { onPaint?.({ wall: sel.id, side: sel.side }); return; }
@@ -468,7 +575,7 @@ export default function View3D({
           selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} />
       ))}
       {items.map((it) => (
-        <Item key={it.id} it={it} image={imageOf(it.product_id)} selected={selection?.type === "item" && selection.id === it.id}
+        <Item key={it.id} it={it} image={imageOf(it.product_id)} modelUrl={modelOf(it)} selected={selection?.type === "item" && selection.id === it.id}
           onDown={(e) => {
             e.stopPropagation();
             if (paint) return;

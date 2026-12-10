@@ -78,6 +78,42 @@ export const STYLES = {
   japandi: "Japandi", boho: "Boho", luxury: "Luxury", rustic: "Rustic", mediteranean: "Mediteranean",
 };
 
+/** Modele de uși și ferestre: dimensiuni implicite (cm) la alegerea modelului. */
+export const OPENING_STYLES = {
+  door: {
+    plina: { label: "Interior, plină", width: 80, height: 210 },
+    geam: { label: "Interior, cu geam", width: 80, height: 210 },
+    panouri: { label: "Interior, cu panouri", width: 80, height: 210 },
+    dubla: { label: "Dublă (2 foi)", width: 140, height: 210 },
+    glisanta: { label: "Glisantă din sticlă", width: 160, height: 220 },
+    intrare: { label: "De intrare (metal)", width: 90, height: 210 },
+  },
+  window: {
+    c1: { label: "Un canat", width: 60, height: 120, sill: 90 },
+    c2: { label: "Două canate", width: 120, height: 140, sill: 90 },
+    c3: { label: "Trei canate", width: 180, height: 140, sill: 90 },
+    fix: { label: "Fixă panoramică", width: 200, height: 180, sill: 40 },
+    balcon: { label: "Ușă de balcon", width: 80, height: 210, sill: 0 },
+    mansarda: { label: "Mansardă / mică", width: 55, height: 80, sill: 120 },
+  },
+};
+export const OPENING_DEFAULT_STYLE = { door: "plina", window: "c2" };
+export const FRAME_COLORS = {
+  alb: { label: "Alb", color: "#f8fafc" },
+  antracit: { label: "Antracit", color: "#374151" },
+  stejar: { label: "Stejar", color: "#a87a4d" },
+  nuc: { label: "Nuc", color: "#6b4a2f" },
+  negru: { label: "Negru", color: "#18181b" },
+};
+export const LEAF_COLORS = {
+  stejar: { label: "Stejar", color: "#b08968" },
+  alb: { label: "Alb", color: "#f5f5f4" },
+  nuc: { label: "Nuc", color: "#6b4a2f" },
+  gri: { label: "Gri", color: "#9ca3af" },
+  wenge: { label: "Wenge", color: "#3f2e23" },
+  antracit: { label: "Antracit", color: "#374151" },
+};
+
 // ------------------------------------------------------------------ geometrie
 export const wallLen = (w) => Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
 export const wallAngle = (w) => Math.atan2(w.y2 - w.y1, w.x2 - w.x1);

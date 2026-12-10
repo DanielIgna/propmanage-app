@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   uid, wallLen, wallAngle, pointOnWall, projectOnWall, nearestWall, polygonArea, centroid,
-  pointInPolygon, bounds, FURNITURE,
+  pointInPolygon, bounds, FURNITURE, OPENING_DEFAULT_STYLE,
 } from "./studioLib";
 
 const ROOM_FILL = {
@@ -174,7 +174,7 @@ export default function Plan2D({
     const width = Math.min(d.width, Math.max(30, L - 10));
     const offset = Math.max(width / 2, Math.min(L - width / 2, nw.p.offset));
     checkpoint();
-    const o = { id: uid(), wall: nw.w.id, kind, offset: r1(offset), ...d, width, flip: false };
+    const o = { id: uid(), wall: nw.w.id, kind, offset: r1(offset), ...d, width, flip: false, ...(OPENING_DEFAULT_STYLE[kind] ? { style: OPENING_DEFAULT_STYLE[kind] } : {}) };
     setModel({ ...model, openings: [...openings, o] }, false);
     setSelection({ type: "opening", id: o.id });
   };
@@ -183,7 +183,7 @@ export default function Plan2D({
     if (!placing) return;
     let it = {
       id: uid(), kind: placing.kind, x: r1(p.x), y: r1(p.y), z: 0, rot: 0, w: placing.w, d: placing.d, h: placing.h,
-      color: placing.color, material: null, label: placing.label || null, product_id: placing.product_id || null,
+      color: placing.color, material: null, label: placing.label || null, product_id: placing.product_id || null, model: placing.model || null,
     };
     it = hugWall(it, walls);
     checkpoint();
@@ -421,7 +421,25 @@ export default function Plan2D({
                 <line x1={a.x - nx * t * 0.2} y1={a.y - ny * t * 0.2} x2={b.x - nx * t * 0.2} y2={b.y - ny * t * 0.2} stroke="#0ea5e9" strokeWidth={fontPx(2)} />
               </>
             )}
-            {o.kind === "door" && (() => {
+            {o.kind === "door" && o.style === "glisanta" && (
+              <>
+                <line x1={a.x + nx * t * 0.15} y1={a.y + ny * t * 0.15} x2={(a.x + b.x) / 2 + (b.x - a.x) * 0.05 + nx * t * 0.15} y2={(a.y + b.y) / 2 + (b.y - a.y) * 0.05 + ny * t * 0.15} stroke="#475569" strokeWidth={fontPx(2)} />
+                <line x1={(a.x + b.x) / 2 - (b.x - a.x) * 0.05 - nx * t * 0.15} y1={(a.y + b.y) / 2 - (b.y - a.y) * 0.05 - ny * t * 0.15} x2={b.x - nx * t * 0.15} y2={b.y - ny * t * 0.15} stroke="#475569" strokeWidth={fontPx(2)} />
+              </>
+            )}
+            {o.kind === "door" && o.style === "dubla" && (() => {
+              const r = o.width / 2;
+              const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+              const ea = { x: a.x + nx * r * flip, y: a.y + ny * r * flip }, eb = { x: b.x + nx * r * flip, y: b.y + ny * r * flip };
+              return (
+                <>
+                  <line x1={a.x} y1={a.y} x2={ea.x} y2={ea.y} stroke="#475569" strokeWidth={fontPx(2)} />
+                  <line x1={b.x} y1={b.y} x2={eb.x} y2={eb.y} stroke="#475569" strokeWidth={fontPx(2)} />
+                  <path d={`M ${ea.x} ${ea.y} A ${r} ${r} 0 0 ${flip > 0 ? 1 : 0} ${m.x} ${m.y} A ${r} ${r} 0 0 ${flip > 0 ? 1 : 0} ${eb.x} ${eb.y}`} fill="none" stroke="#94a3b8" strokeWidth={fontPx(1.2)} strokeDasharray={`${fontPx(4)} ${fontPx(3)}`} />
+                </>
+              );
+            })()}
+            {o.kind === "door" && o.style !== "glisanta" && o.style !== "dubla" && (() => {
               const r = o.width;
               const ex = a.x + nx * r * flip, ey = a.y + ny * r * flip;
               const sweep = flip > 0 ? 1 : 0;

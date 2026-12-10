@@ -276,3 +276,118 @@ def test_render_quota(client, monkeypatch):
     assert client.get(f"/api/studio/projects/{pid}/files/{name}").status_code == 200
     assert client.delete(f"/api/studio/projects/{pid}/renders/{name}").status_code == 200
     assert rs  # modul folosit
+
+
+# ------------------------------------------------------------------ modele 3D
+def _glb(meta=None, pad_to=0):
+    import json as _json
+    import struct
+    js = _json.dumps(meta or {"asset": {"version": "2.0"}, "scenes": [{"nodes": []}]}).encode()
+    js += b" " * ((4 - len(js) % 4) % 4)
+    body = struct.pack("<I4s", len(js), b"JSON") + js
+    if pad_to:
+        body += b"\0" * pad_to
+    return struct.pack("<4sII", b"glTF", 2, 12 + len(body)) + body
+
+
+def test_check_glb_and_model_url():
+    hs.check_glb(_glb())
+    for bad in (b"", b"PK\x03\x04" + b"\0" * 40, _glb()[:-4], _glb(pad_to=hs.MAX_MODEL_BYTES)):
+        with pytest.raises(hs.StudioError):
+            hs.check_glb(bad)
+    with pytest.raises(hs.StudioError):
+        hs.check_glb(_glb({"asset": {"version": "2.0"}, "images": [{"uri": "https://evil.example/x.png"}]}))
+    assert hs.clean_model_url("/studio-models/kenney/sofa.glb") == "/studio-models/kenney/sofa.glb"
+    assert hs.clean_model_url("/api/studio/models/" + "a" * 24 + "/" + "b" * 16 + ".glb")
+    for bad in ("https://evil.example/a.glb", "/studio-models/../x.glb", "javascript:alert(1)", "/studio-models/a.obj", None):
+        assert hs.clean_model_url(bad) is None
+    m = hs.clean_model({"items": [{"kind": "sofa", "model": "https://x/y.glb"}, {"kind": "bed", "model": "/studio-models/bed.glb"}]})
+    assert [i["model"] for i in m["items"]] == [None, "/studio-models/bed.glb"]
+
+
+def test_product_model_upload_serve_and_catalog(client):
+    from bson import ObjectId
+    pid = ObjectId()
+    client.fake.city_partner_products.docs.append({"_id": pid, "name": "Canapea", "active": True, "width_cm": 200,
+                                                  "depth_cm": 90, "height_cm": 80, "studio_kind": "sofa"})
+    url = f"/api/studio/products/{pid}/model"
+    # doar super admin
+    assert client.post(url, files={"file": ("m.glb", _glb(), "model/gltf-binary")}).status_code == 403
+    client.who["u"] = {"id": "adm", "role": "admin", "email": "a@x.ro", "admin_scope": "general"}
+    assert client.post(url, files={"file": ("m.obj", b"v 0 0 0\n", "text/plain")}).status_code == 400
+    r = client.post(url, files={"file": ("m.glb", _glb(), "model/gltf-binary")})
+    assert r.status_code == 200, r.text
+    first = r.json()["model_url"]
+    g = client.get(first)
+    assert g.status_code == 200 and g.content[:4] == b"glTF" and "immutable" in g.headers["cache-control"]
+    assert client.get(f"/api/studio/models/{pid}/nu-exista.glb").status_code == 404
+    # înlocuirea șterge fișierul vechi
+    second = client.post(url, files={"file": ("m.glb", _glb(), "model/gltf-binary")}).json()["model_url"]
+    assert second != first and client.get(first).status_code == 404
+    client.who["u"] = {"id": "owner1", "role": "client", "email": "o@x.ro"}
+    prods = client.get("/api/studio/catalog").json()["products"]
+    assert prods[0]["model_url"] == second
+    client.who["u"] = {"id": "adm", "role": "admin", "email": "a@x.ro", "admin_scope": "general"}
+    assert client.delete(url).status_code == 200
+    assert client.get(second).status_code == 404
+
+
+def test_clean_model_v2_installations_layers_and_opening_styles():
+    w = {"id": "w1", "x1": 0, "y1": 0, "x2": 500, "y2": 0}
+    raw = {
+        "walls": [w],
+        "openings": [
+            {"id": "o1", "wall": "w1", "kind": "door", "style": "dubla", "frame": "nuc", "leaf": "wenge"},
+            {"id": "o2", "wall": "w1", "kind": "window", "style": "hacker", "frame": "<script>", "leaf": "alb"},
+            {"id": "o3", "wall": "w1", "kind": "opening", "style": "dubla"},
+        ],
+        "fixtures": [
+            {"id": "f1", "type": "priza", "x": 10, "y": 5, "z": 30, "circuit": "C1"},
+            {"id": "f2", "type": "scurgere", "x": 1e12, "y": "x"},
+            {"id": "bad", "type": "rachete"},
+            "nu-e-obiect",
+        ],
+        "runs": [
+            {"id": "r1", "type": "cablu", "points": [[0, 0], [10, 0, 250]], "from": "f1", "to": "fantoma", "section": 99},
+            {"id": "r2", "type": "teava_rece", "points": [[0, 0]]},
+            {"id": "r3", "type": "rachete", "points": [[0, 0], [1, 1]]},
+        ],
+        "layers": {"electric": False, "apa": "da", "necunoscut": False},
+    }
+    m = hs.clean_model(raw)
+    assert m["version"] == 2
+    o1, o2, o3 = m["openings"]
+    assert (o1["style"], o1["frame"], o1["leaf"]) == ("dubla", "nuc", "wenge")
+    assert (o2["style"], o2["frame"]) == ("c2", None) and "leaf" not in o2
+    assert "style" not in o3
+    assert [f["id"] for f in m["fixtures"]] == ["f1", "f2"]
+    assert m["fixtures"][0]["circuit"] == "C1"
+    assert m["fixtures"][1]["x"] == hs.COORD_LIMIT and m["fixtures"][1]["y"] == 0
+    assert [r["id"] for r in m["runs"]] == ["r1"]
+    r1 = m["runs"][0]
+    assert r1["points"] == [[0, 0, 0], [10, 0, 250]]
+    assert (r1["from"], r1["to"], r1["section"]) == ("f1", None, 50)
+    assert m["layers"] == {"arhitectura": True, "mobilier": True, "apa": True, "canalizare": True, "electric": False, "hvac": True}
+
+
+def test_clean_model_v2_limits_and_v1_compat():
+    with pytest.raises(hs.StudioError):
+        hs.clean_model({"fixtures": [{"type": "priza"}] * (hs.MAX_FIXTURES + 1)})
+    with pytest.raises(hs.StudioError):
+        hs.clean_model({"runs": [{"type": "cablu", "points": [[0, 0]] * (hs.MAX_RUN_POINTS + 1)}]})
+    # model v1 (fără colecțiile noi) trece și iese v2 complet
+    m = hs.clean_model({"version": 1, "walls": [], "items": []})
+    assert m["version"] == 2 and m["fixtures"] == [] and m["runs"] == []
+    assert all(m["layers"].values())
+    assert hs.clean_model(m) == m  # idempotent
+
+
+def test_hvac_fixtures_and_runs_kept():
+    m = hs.clean_model({
+        "fixtures": [{"id": "a1", "type": "ac_interior", "x": 10, "y": 10, "z": 220, "w": 90, "d": 25, "h": 30}],
+        "runs": [{"id": "t1", "type": "tubulatura", "points": [[0, 0], [100, 0]], "diameter": 12.5}],
+        "layers": {"hvac": False},
+    })
+    assert [f["type"] for f in m["fixtures"]] == ["ac_interior"]
+    assert m["runs"][0]["diameter"] == 12.5
+    assert m["layers"]["hvac"] is False
