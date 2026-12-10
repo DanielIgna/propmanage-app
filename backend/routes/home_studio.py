@@ -1,0 +1,411 @@
+"""Studio de design interior (tip HomePlanner): proiecte, plan din poză cu AI, colaborare, randare AI.
+
+- Proiectul aparține proprietarului; poate invita designeri (editează) sau vizualizatori (doar văd).
+- Modelul locuinței (pereți, goluri, camere, mobilier) e JSON în cm — vezi `home_studio.py`.
+- Poza planului: re-encodată fără EXIF, în bucketul privat; se servește doar membrilor.
+- Citirea planului: Claude vision → pereți/goluri/camere în pixeli → model în cm (scara din cote).
+- Randarea: captura vederii 3D → Nano Banana (img2img) → poză fotorealistă; cotă lunară per utilizator.
+"""
+import asyncio
+import base64
+import logging
+import os
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+from bson import ObjectId
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from pydantic import BaseModel, Field
+
+from db import db
+from deps import get_current_user
+import home_studio as hs
+import storage_client
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/api/studio", tags=["home-studio"])
+
+VISION_MODEL = os.environ.get("STUDIO_VISION_MODEL", "claude-sonnet-4-5-20250929")
+IMAGE_MODEL = os.environ.get("STUDIO_IMAGE_MODEL", "gemini-3.1-flash-image-preview")
+MAX_PROJECTS = 50
+MAX_RENDERS_KEPT = 40
+
+
+def _render_limit() -> int:
+    try:
+        return int(os.environ.get("STUDIO_RENDER_LIMIT", "20"))
+    except ValueError:
+        return 20
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _uid(user: dict) -> str:
+    return str(user.get("id") or user.get("_id"))
+
+
+def _role_in(p: dict, user: dict) -> Optional[str]:
+    uid = _uid(user)
+    if p.get("owner_id") == uid:
+        return "owner"
+    for m in p.get("members") or []:
+        if m.get("user_id") == uid:
+            return m.get("role") or "viewer"
+    if user.get("role") == "admin":
+        return "admin"
+    return None
+
+
+async def _project(pid: str, user: dict, write: bool = False) -> tuple[dict, str]:
+    if not ObjectId.is_valid(pid):
+        raise HTTPException(404, "Proiectul nu există")
+    p = await db.studio_projects.find_one({"_id": ObjectId(pid)})
+    if not p:
+        raise HTTPException(404, "Proiectul nu există")
+    role = _role_in(p, user)
+    if not role:
+        raise HTTPException(404, "Proiectul nu există")
+    if write and role not in ("owner", "designer", "admin"):
+        raise HTTPException(403, "Ai doar drept de vizualizare")
+    return p, role
+
+
+def _summary(p: dict, role: str) -> dict:
+    return {
+        "id": str(p["_id"]), "name": p.get("name"), "role": role,
+        "stats": hs.model_stats(p.get("model") or {}),
+        "has_plan_image": bool(p.get("plan_image")),
+        "cover": (p.get("renders") or [{}])[-1].get("name") if p.get("renders") else None,
+        "updated_at": p.get("updated_at"), "created_at": p.get("created_at"),
+        "owner_email": p.get("owner_email"),
+    }
+
+
+def _full(p: dict, role: str) -> dict:
+    out = _summary(p, role)
+    out.update({
+        "model": p.get("model") or hs.empty_model(),
+        "plan_image": p.get("plan_image"),
+        "renders": list(reversed(p.get("renders") or [])),
+        "members": p.get("members") or [],
+        "recognize_info": p.get("recognize_info"),
+        "can_edit": role in ("owner", "designer", "admin"),
+        "is_owner": role in ("owner", "admin"),
+    })
+    return out
+
+
+# ------------------------------------------------------------------ proiecte
+class ProjectIn(BaseModel):
+    name: str = Field("Designul meu", min_length=1, max_length=120)
+    template: str = Field("blank", pattern="^(blank|room|apartment)$")
+
+
+class ProjectPut(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=120)
+    model: Optional[dict[str, Any]] = None
+
+
+def _apartment_template() -> dict:
+    """Apartament 2 camere ~52 m² — exemplu complet."""
+    m = hs.empty_model()
+    W = lambda x1, y1, x2, y2, t=25: {"id": hs.new_id(), "x1": x1, "y1": y1, "x2": x2, "y2": y2, "thickness": t, "height": 260}  # noqa: E731
+    ext = [W(0, 0, 900, 0), W(900, 0, 900, 620), W(900, 620, 0, 620), W(0, 620, 0, 0)]
+    inner = [W(500, 0, 500, 620, 12), W(0, 380, 500, 380, 12), W(250, 380, 250, 620, 12), W(500, 300, 900, 300, 12)]
+    m["walls"] = ext + inner
+    o = lambda w, kind, off, width: {"id": hs.new_id(), "wall": w["id"], "kind": kind, "offset": off, "width": width,  # noqa: E731
+                                     "height": 210 if kind != "window" else 140, "sill": 0 if kind != "window" else 90}
+    m["openings"] = [o(ext[0], "window", 250, 180), o(ext[0], "window", 700, 150), o(ext[1], "window", 460, 120),
+                     o(ext[2], "door", 120, 95), o(inner[0], "door", 200, 90), o(inner[1], "door", 380, 80),
+                     o(inner[2], "door", 120, 80), o(inner[3], "door", 80, 90), o(inner[0], "opening", 520, 90)]
+    R = lambda name, t, pts, fl: {"id": hs.new_id(), "name": name, "type": t, "points": pts, "floor": fl}  # noqa: E731
+    m["rooms"] = [R("Living", "living", [[0, 0], [500, 0], [500, 380], [0, 380]], "parchet_stejar"),
+                  R("Dormitor", "dormitor", [[500, 0], [900, 0], [900, 300], [500, 300]], "parchet_stejar"),
+                  R("Baie", "baie", [[0, 380], [250, 380], [250, 620], [0, 620]], "gresie_alba"),
+                  R("Hol", "hol", [[250, 380], [500, 380], [500, 620], [250, 620]], "gresie_gri"),
+                  R("Bucătărie", "bucatarie", [[500, 300], [900, 300], [900, 620], [500, 620]], "gresie_gri")]
+    I = lambda kind, x, y, w, d, h, rot=0, color=None: {"id": hs.new_id(), "kind": kind, "x": x, "y": y, "rot": rot,  # noqa: E731
+                                                        "w": w, "d": d, "h": h, "color": color}
+    m["items"] = [I("sofa", 200, 300, 220, 95, 85, 180, "#6b7280"), I("table", 200, 190, 110, 60, 45),
+                  I("tv", 200, 30, 180, 45, 55), I("rug", 200, 220, 240, 170, 1, 0, "#d6c7b0"),
+                  I("plant", 450, 50, 45, 45, 120), I("bed", 700, 140, 160, 205, 50, 0, "#e5e7eb"),
+                  I("wardrobe", 620, 270, 200, 60, 230, 180), I("kitchen", 700, 590, 300, 60, 90, 180),
+                  I("fridge", 875, 400, 60, 65, 200, 270), I("table", 650, 430, 120, 80, 75), I("toilet", 40, 580, 40, 65, 40, 0),
+                  I("sink", 130, 600, 60, 45, 85, 180), I("bathtub", 40, 450, 75, 170, 58, 90)]
+    return m
+
+
+@router.get("/projects")
+async def list_projects(user: dict = Depends(get_current_user)):
+    uid = _uid(user)
+    out = []
+    async for p in db.studio_projects.find({"$or": [{"owner_id": uid}, {"member_ids": uid}]}).sort("updated_at", -1):
+        out.append(_summary(p, _role_in(p, user) or "viewer"))
+    return {"projects": out, "render_limit": _render_limit(), "renders_used": await _renders_used(uid)}
+
+
+@router.post("/projects")
+async def create_project(payload: ProjectIn, user: dict = Depends(get_current_user)):
+    uid = _uid(user)
+    if await db.studio_projects.count_documents({"owner_id": uid}) >= MAX_PROJECTS:
+        raise HTTPException(400, f"Maxim {MAX_PROJECTS} proiecte.")
+    model = {"blank": hs.empty_model, "room": hs.rect_template, "apartment": _apartment_template}[payload.template]()
+    doc = {"owner_id": uid, "owner_email": user.get("email"), "name": payload.name.strip(), "model": model,
+           "members": [], "member_ids": [], "renders": [], "plan_image": None,
+           "created_at": _now(), "updated_at": _now()}
+    res = await db.studio_projects.insert_one(doc)
+    doc["_id"] = res.inserted_id
+    return _full(doc, "owner")
+
+
+@router.get("/projects/{pid}")
+async def get_project(pid: str, user: dict = Depends(get_current_user)):
+    p, role = await _project(pid, user)
+    return _full(p, role)
+
+
+@router.put("/projects/{pid}")
+async def update_project(pid: str, payload: ProjectPut, user: dict = Depends(get_current_user)):
+    p, role = await _project(pid, user, write=True)
+    upd: dict[str, Any] = {"updated_at": _now()}
+    if payload.name is not None:
+        upd["name"] = payload.name.strip()
+    if payload.model is not None:
+        try:
+            upd["model"] = hs.clean_model(payload.model)
+        except hs.StudioError as ex:
+            raise HTTPException(400, str(ex)) from ex
+        # underlay-ul poate indica doar poza acestui proiect
+        u = upd["model"].get("underlay")
+        if u and u["path"] != (p.get("plan_image") or {}).get("path"):
+            upd["model"]["underlay"] = None
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": upd})
+    p.update(upd)
+    return {"ok": True, "updated_at": upd["updated_at"], "stats": hs.model_stats(p.get("model") or {})}
+
+
+@router.delete("/projects/{pid}")
+async def delete_project(pid: str, user: dict = Depends(get_current_user)):
+    p, role = await _project(pid, user)
+    if role not in ("owner", "admin"):
+        raise HTTPException(403, "Doar proprietarul poate șterge proiectul")
+    paths = [r.get("path") for r in p.get("renders") or []] + [(p.get("plan_image") or {}).get("path")]
+    for path in filter(None, paths):
+        try:
+            await asyncio.to_thread(storage_client.delete_object, path)
+        except Exception:  # noqa: BLE001
+            pass
+    await db.studio_projects.delete_one({"_id": p["_id"]})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ poza planului + AI
+@router.post("/projects/{pid}/plan-image")
+async def upload_plan(pid: str, file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    p, _ = await _project(pid, user, write=True)
+    raw = await file.read()
+    try:
+        img = await asyncio.to_thread(hs.sanitize_plan_image, raw)
+    except hs.StudioError as ex:
+        raise HTTPException(400, str(ex)) from ex
+    name = f"plan_{uuid.uuid4().hex[:10]}.jpg"
+    path = f"studio/{pid}/{name}"
+    await asyncio.to_thread(storage_client.put_object, path, img["data"], "image/jpeg")
+    old = (p.get("plan_image") or {}).get("path")
+    if old:
+        try:
+            await asyncio.to_thread(storage_client.delete_object, old)
+        except Exception:  # noqa: BLE001
+            pass
+    plan_image = {"name": name, "path": path, "width": img["width"], "height": img["height"], "uploaded_at": _now()}
+    model = p.get("model") or hs.empty_model()
+    # implicit: 1 px = 1 cm până la calibrare/citire AI
+    model["underlay"] = {"path": path, "x": 0, "y": 0, "scale": 1, "opacity": 0.5, "w": img["width"], "h": img["height"]}
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"plan_image": plan_image, "model": model, "updated_at": _now()}})
+    return {"plan_image": plan_image, "model": model}
+
+
+@router.get("/projects/{pid}/files/{name}")
+async def get_file(pid: str, name: str, user: dict = Depends(get_current_user)):
+    p, _ = await _project(pid, user)
+    allowed = {(p.get("plan_image") or {}).get("name")} | {r.get("name") for r in p.get("renders") or []}
+    if not name or name not in allowed or "/" in name:
+        raise HTTPException(404, "Fișierul nu există")
+    try:
+        data, ctype = await asyncio.to_thread(storage_client.get_object, f"studio/{pid}/{name}")
+    except Exception as ex:  # noqa: BLE001
+        raise HTTPException(404, "Fișierul nu există") from ex
+    return Response(content=data, media_type=ctype or "image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+@router.post("/projects/{pid}/recognize")
+async def recognize_plan(pid: str, user: dict = Depends(get_current_user)):
+    """Citește planul din poză cu AI și înlocuiește pereții/golurile/camerele (mobilierul rămâne)."""
+    p, _ = await _project(pid, user, write=True)
+    pi = p.get("plan_image")
+    if not pi:
+        raise HTTPException(400, "Încarcă întâi poza planului")
+    try:
+        data, _ct = await asyncio.to_thread(storage_client.get_object, pi["path"])
+    except Exception as ex:  # noqa: BLE001
+        raise HTTPException(500, "Poza planului nu poate fi citită") from ex
+    try:
+        from llm_chat import ImageContent, LlmChat, UserMessage
+        chat = LlmChat(session_id=f"studio-rec-{pid}", system_message="You output strict JSON only.") \
+            .with_model("anthropic", VISION_MODEL).with_params(max_tokens=12000, temperature=0)
+        text = await chat.send_message(UserMessage(
+            text=hs.RECOGNIZE_PROMPT.format(w=pi["width"], h=pi["height"]),
+            file_contents=[ImageContent(image_base64=base64.b64encode(data).decode(), media_type="image/jpeg")]))
+        ai = hs.extract_json(text)
+    except hs.StudioError as ex:
+        raise HTTPException(502, f"AI nu a putut citi planul: {ex}") from ex
+    except Exception as ex:  # noqa: BLE001
+        logger.warning("[studio] recognize failed: %s", ex)
+        raise HTTPException(502, "Serviciul AI nu este disponibil acum. Poți desena pereții manual peste poză.") from ex
+    model, info = hs.ai_to_model(ai, pi["width"], pi["height"], (p.get("model") or {}).get("settings", {}).get("wall_height", 260))
+    if not model["walls"]:
+        raise HTTPException(422, "AI nu a găsit pereți în imagine. Încearcă o poză mai clară sau desenează manual.")
+    old = p.get("model") or {}
+    model["items"] = old.get("items") or []
+    s = info["scale_cm_per_px"]
+    model["underlay"] = {"path": pi["path"], "x": 0, "y": 0, "scale": s, "opacity": 0.35, "w": pi["width"], "h": pi["height"]}
+    model = hs.clean_model(model)
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"model": model, "recognize_info": info, "updated_at": _now()}})
+    return {"model": model, "info": info}
+
+
+# ------------------------------------------------------------------ randare AI
+class RenderIn(BaseModel):
+    image: str = Field(..., min_length=100, max_length=12_000_000)  # data URL / base64 din canvas
+    style: str = Field("modern", max_length=40)
+    room: Optional[str] = Field(None, max_length=60)
+    notes: Optional[str] = Field(None, max_length=500)
+    materials: list[str] = Field(default_factory=list, max_length=20)
+    items: list[str] = Field(default_factory=list, max_length=40)
+
+
+def _month() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m")
+
+
+async def _renders_used(uid: str) -> int:
+    u = await db.studio_usage.find_one({"user_id": uid, "month": _month()})
+    return int((u or {}).get("renders") or 0)
+
+
+@router.post("/projects/{pid}/render")
+async def render(pid: str, payload: RenderIn, user: dict = Depends(get_current_user)):
+    p, _ = await _project(pid, user, write=True)
+    uid = _uid(user)
+    used = await _renders_used(uid)
+    if user.get("role") != "admin" and used >= _render_limit():
+        raise HTTPException(429, f"Ai folosit toate cele {_render_limit()} randări AI din luna aceasta.")
+    b64 = payload.image.split(",", 1)[1] if payload.image.startswith("data:") else payload.image
+    try:
+        raw = base64.b64decode(b64, validate=False)
+    except Exception as ex:  # noqa: BLE001
+        raise HTTPException(400, "Captura nu este validă") from ex
+    if len(raw) < 1000:
+        raise HTTPException(400, "Captura nu este validă")
+    prompt = hs.render_prompt(payload.style, payload.room or "", payload.materials, payload.items, payload.notes or "")
+    try:
+        from llm_chat import ImageContent, LlmChat, UserMessage
+        chat = LlmChat(session_id=f"studio-render-{pid}",
+                       system_message="You are a photorealistic interior visualization engine. Output only the image.") \
+            .with_model("gemini", IMAGE_MODEL).with_params(modalities=["image", "text"])
+        _t, images = await chat.send_message_multimodal_response(
+            UserMessage(text=prompt, file_contents=[ImageContent(image_base64=b64)]))
+    except Exception as ex:  # noqa: BLE001
+        logger.warning("[studio] render failed: %s", ex)
+        raise HTTPException(502, "Serviciul de randare AI nu este disponibil acum.") from ex
+    if not images:
+        raise HTTPException(502, "Modelul nu a returnat nicio imagine. Încearcă din nou.")
+    img = images[0]
+    mime = img.get("mime_type") or "image/png"
+    name = f"render_{uuid.uuid4().hex[:10]}{'.jpg' if 'jpe' in mime else '.png'}"
+    path = f"studio/{pid}/{name}"
+    await asyncio.to_thread(storage_client.put_object, path, base64.b64decode(img["data"]), mime)
+    entry = {"name": name, "path": path, "style": payload.style, "room": payload.room, "created_at": _now(), "by": uid}
+    renders = (p.get("renders") or []) + [entry]
+    for old in renders[:-MAX_RENDERS_KEPT]:
+        try:
+            await asyncio.to_thread(storage_client.delete_object, old["path"])
+        except Exception:  # noqa: BLE001
+            pass
+    renders = renders[-MAX_RENDERS_KEPT:]
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"renders": renders, "updated_at": _now()}})
+    if await db.studio_usage.find_one({"user_id": uid, "month": _month()}):
+        await db.studio_usage.update_one({"user_id": uid, "month": _month()}, {"$set": {"renders": used + 1}})
+    else:
+        await db.studio_usage.insert_one({"user_id": uid, "month": _month(), "renders": 1})
+    return {"render": entry, "renders_used": used + 1, "render_limit": _render_limit()}
+
+
+@router.delete("/projects/{pid}/renders/{name}")
+async def delete_render(pid: str, name: str, user: dict = Depends(get_current_user)):
+    p, _ = await _project(pid, user, write=True)
+    renders = p.get("renders") or []
+    keep = [r for r in renders if r.get("name") != name]
+    gone = next((r for r in renders if r.get("name") == name), None)
+    if not gone:
+        raise HTTPException(404, "Randarea nu există")
+    try:
+        await asyncio.to_thread(storage_client.delete_object, gone["path"])
+    except Exception:  # noqa: BLE001
+        pass
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"renders": keep, "updated_at": _now()}})
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ colaborare
+class MemberIn(BaseModel):
+    email: str = Field(..., min_length=3, max_length=200)
+    role: str = Field("designer", pattern="^(designer|viewer)$")
+
+
+@router.post("/projects/{pid}/members")
+async def add_member(pid: str, payload: MemberIn, user: dict = Depends(get_current_user)):
+    p, role = await _project(pid, user)
+    if role not in ("owner", "admin"):
+        raise HTTPException(403, "Doar proprietarul invită colaboratori")
+    email = payload.email.strip().lower()
+    u = await db.users.find_one({"email": email})
+    if not u:
+        raise HTTPException(404, "Nu există un cont PropManage cu acest email. Persoana trebuie să își facă întâi cont.")
+    mid = str(u.get("id") or u.get("_id"))
+    if mid == p.get("owner_id"):
+        raise HTTPException(400, "Proprietarul are deja acces")
+    members = [m for m in p.get("members") or [] if m.get("user_id") != mid]
+    members.append({"user_id": mid, "email": email, "name": u.get("name") or u.get("full_name"), "role": payload.role, "added_at": _now()})
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"members": members, "member_ids": [m["user_id"] for m in members]}})
+    return {"members": members}
+
+
+@router.delete("/projects/{pid}/members/{member_id}")
+async def remove_member(pid: str, member_id: str, user: dict = Depends(get_current_user)):
+    p, role = await _project(pid, user)
+    if role not in ("owner", "admin") and member_id != _uid(user):
+        raise HTTPException(403, "Doar proprietarul scoate colaboratori")
+    members = [m for m in p.get("members") or [] if m.get("user_id") != member_id]
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"members": members, "member_ids": [m["user_id"] for m in members]}})
+    return {"members": members}
+
+
+# ------------------------------------------------------------------ catalog parteneri
+@router.get("/catalog")
+async def catalog(user: dict = Depends(get_current_user)):  # noqa: ARG001
+    """Produse ale partenerilor cu dimensiuni — se pot pune direct în 3D."""
+    out = []
+    async for d in db.city_partner_products.find({"active": True}).sort("created_at", -1):
+        if not (d.get("width_cm") and d.get("depth_cm") and d.get("height_cm")):
+            continue
+        out.append({"id": str(d["_id"]), "name": d.get("name"), "brand": d.get("brand"), "category": d.get("category"),
+                    "partner_name": d.get("partner_name"), "price_min": d.get("price_min"), "currency": d.get("currency") or "RON",
+                    "image_url": d.get("image_url"), "url": d.get("url"), "kind": d.get("studio_kind") or "box",
+                    "w": d["width_cm"], "d": d["depth_cm"], "h": d["height_cm"]})
+        if len(out) >= 300:
+            break
+    return {"products": out}

@@ -22,6 +22,8 @@ import { radaciniRoutes } from "./apps/radacini/routes";
 // Rădăcini e o aplicație separată în aceeași bază de cod: pe /radacini nu afișăm widget-urile PropManage
 // (asistenți, tururi, feedback beta). Cookie-urile și acceptarea termenilor rămân (obligatorii legal).
 const NotOnRadacini = ({ children }) => (useLocation().pathname.startsWith("/radacini") ? null : children);
+const StudioHome = lazy(() => import("./views/studio/StudioHome"));
+const StudioEditor = lazy(() => import("./views/studio/StudioEditor"));
 const ClientRequestOffersPage = lazy(() => import("./views/ClientRequestOffersPage").then(m => ({ default: m.ClientRequestOffersPage })));
 const PremiumProfileEditorPage = lazy(() => import("./views/PremiumProfileEditorPage").then(m => ({ default: m.PremiumProfileEditorPage })));
 import { CookieBanner } from "./components/CookieBanner";
@@ -249,6 +251,8 @@ function App() {
               <Route path="/design-interior/irenes-world" element={<IrenesWorldPage />} />
               <Route path="/blog" element={<BlogIndex />} />
               <Route path="/blog/:slug" element={<ArticlePage />} />
+              <Route path="/studio" element={<StudioHome />} />
+              <Route path="/studio/:id" element={<StudioEditor />} />
               <Route path="/design-interior/stil/:slug" element={<DesignInteriorPage kind="style" />} />
               <Route path="/design-interior/:slug" element={<DesignInteriorPage kind="page" />} />
               <Route path="/design-exterior" element={<ServiceHubLanding slug="design-exterior" />} />

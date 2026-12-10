@@ -38,7 +38,7 @@ const REGISTRY_ROUTES = {
 
 // Authenticated / transactional areas: never indexed.
 const PRIVATE_PREFIXES = [
-  "/admin", "/client", "/specialist", "/operator", "/dashboard", "/settings", "/kyc", "/auth",
+  "/admin", "/studio", "/client", "/specialist", "/operator", "/dashboard", "/settings", "/kyc", "/auth",
   "/verify-email", "/report-respond", "/property/", "/franchise_admin", "/franciza", "/components-v2",
   "/status", "/privacy/notices", "/radacini",
 ];

@@ -1,0 +1,483 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { Canvas, useThree } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
+import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid } from "./studioLib";
+import { textureFor } from "./textures";
+import { hugWall } from "./Plan2D";
+
+const M = 0.01; // cm → m
+const DEFAULT_WALL = "vopsea_alb";
+
+function useDisposable(factory, deps) {
+  const value = useMemo(factory, deps); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    const list = Array.isArray(value) ? value : [value];
+    list.forEach((m) => { m?.map?.dispose?.(); m?.dispose?.(); });
+  }, [value]);
+  return value;
+}
+
+// ------------------------------------------------------------------ pereți
+function WallSegment({ w, seg, L, low, painting, selected, onPick }) {
+  const t = w.thickness || 15;
+  const ext0 = seg.a <= 0.01 ? t / 2 : 0;
+  const ext1 = seg.b >= L - 0.01 ? t / 2 : 0;
+  const a = seg.a - ext0, b = seg.b + ext1;
+  const y1 = low ? Math.min(seg.y1, 110) : seg.y1;
+  const len = b - a, h = y1 - seg.y0;
+  const fa = w.finish?.a || DEFAULT_WALL, fb = w.finish?.b || DEFAULT_WALL;
+  const mats = useDisposable(() => {
+    const cap = new THREE.MeshStandardMaterial({ color: low ? "#64748b" : "#e5e7eb", roughness: 0.9 });
+    const ma = new THREE.MeshStandardMaterial({ map: textureFor(fa, len, h), roughness: 0.85 });
+    const mb = new THREE.MeshStandardMaterial({ map: textureFor(fb, len, h), roughness: 0.85 });
+    if (selected) { ma.emissive = new THREE.Color("#0ea5e9"); ma.emissiveIntensity = 0.15; mb.emissive = ma.emissive; mb.emissiveIntensity = 0.15; }
+    return [cap, cap, cap, cap, ma, mb];
+  }, [fa, fb, len, h, low, selected]);
+  if (h <= 0.5 || len <= 0.5) return null;
+  const mid = pointOnWall(w, (a + b) / 2);
+  return (
+    <mesh
+      position={[mid.x * M, ((seg.y0 + y1) / 2) * M, mid.y * M]}
+      rotation={[0, -wallAngle(w), 0]}
+      material={mats}
+      castShadow receiveShadow
+      onClick={(e) => {
+        e.stopPropagation();
+        const idx = e.face?.materialIndex;
+        onPick({ type: "wall", id: w.id, side: idx === 4 ? "a" : idx === 5 ? "b" : null });
+      }}
+      onPointerOver={painting ? (e) => { e.stopPropagation(); document.body.style.cursor = "copy"; } : undefined}
+      onPointerOut={painting ? () => { document.body.style.cursor = ""; } : undefined}
+    >
+      <boxGeometry args={[len * M, h * M, t * M]} />
+    </mesh>
+  );
+}
+
+function OpeningFill({ w, seg, low }) {
+  const o = seg.opening;
+  if (!o || o.kind === "opening") return null;
+  if (low && seg.y0 > 110) return null;
+  const t = (w.thickness || 15) * M;
+  const len = (seg.b - seg.a) * M;
+  const y1 = low ? Math.min(seg.y1, 110) : seg.y1;
+  const h = (y1 - seg.y0) * M;
+  if (h <= 0) return null;
+  const mid = pointOnWall(w, (seg.a + seg.b) / 2);
+  const pos = [mid.x * M, ((seg.y0 + y1) / 2) * M, mid.y * M];
+  const rot = [0, -wallAngle(w), 0];
+  if (o.kind === "door") {
+    return (
+      <group position={pos} rotation={rot}>
+        <mesh castShadow><boxGeometry args={[len - 0.02, h - 0.01, 0.04]} /><meshStandardMaterial color="#b08968" roughness={0.6} /></mesh>
+        <mesh position={[len / 2 - 0.12, 0, 0.04]}><boxGeometry args={[0.12, 0.02, 0.03]} /><meshStandardMaterial color="#9ca3af" metalness={0.8} roughness={0.3} /></mesh>
+        {/* toc */}
+        <mesh position={[0, h / 2 - 0.02, 0]}><boxGeometry args={[len, 0.05, t + 0.01]} /><meshStandardMaterial color="#f5f5f4" /></mesh>
+      </group>
+    );
+  }
+  return (
+    <group position={pos} rotation={rot}>
+      <mesh><boxGeometry args={[len - 0.06, h - 0.06, 0.02]} /><meshPhysicalMaterial color="#cfe8f3" transparent opacity={0.28} roughness={0.05} /></mesh>
+      {[[0, h / 2 - 0.03, len, 0.06], [0, -h / 2 + 0.03, len, 0.06]].map(([x, y, lw, lh], i) => (
+        <mesh key={i} position={[x, y, 0]}><boxGeometry args={[lw, lh, t * 0.6]} /><meshStandardMaterial color="#fafafa" /></mesh>
+      ))}
+      {[-1, 1, 0].map((s) => (
+        <mesh key={s} position={[s * (len / 2 - 0.03), 0, 0]}><boxGeometry args={[0.06, h, t * 0.6]} /><meshStandardMaterial color="#fafafa" /></mesh>
+      ))}
+      {/* pervaz */}
+      <mesh position={[0, -h / 2 - 0.01, 0]}><boxGeometry args={[len + 0.06, 0.03, t + 0.06]} /><meshStandardMaterial color="#f1f5f9" /></mesh>
+    </group>
+  );
+}
+
+function Wall({ w, openings, wallHeight, low, painting, selected, onPick }) {
+  const L = wallLen(w);
+  const segs = wallSegments(w, openings, wallHeight);
+  return (
+    <group>
+      {segs.map((s, i) => (s.opening
+        ? <OpeningFill key={i} w={w} seg={s} low={low} />
+        : <WallSegment key={i} w={w} seg={s} L={L} low={low} painting={painting} selected={selected} onPick={onPick} />))}
+    </group>
+  );
+}
+
+// ------------------------------------------------------------------ pardoseli
+function Floor({ room, selected, onPick }) {
+  const geo = useDisposable(() => {
+    const shape = new THREE.Shape(room.points.map(([x, y]) => new THREE.Vector2(x * M, -y * M)));
+    return new THREE.ShapeGeometry(shape);
+  }, [JSON.stringify(room.points)]);
+  const mat = useDisposable(() => {
+    const m = new THREE.MeshStandardMaterial({ map: textureFor(room.floor || "parchet_stejar", 100, 100), roughness: 0.75, side: THREE.DoubleSide });
+    if (selected) { m.emissive = new THREE.Color("#0ea5e9"); m.emissiveIntensity = 0.12; }
+    return m;
+  }, [room.floor, selected]);
+  return (
+    <mesh geometry={geo} material={mat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow
+      onClick={(e) => { e.stopPropagation(); onPick({ type: "room", id: room.id }); }} />
+  );
+}
+
+// ------------------------------------------------------------------ mobilier
+const B = ({ p = [0, 0, 0], s, c, r = 0.7, m = 0, children, ...rest }) => (
+  <mesh position={p} castShadow receiveShadow {...rest}>
+    <boxGeometry args={s} />
+    {children || <meshStandardMaterial color={c} roughness={r} metalness={m} />}
+  </mesh>
+);
+const Cyl = ({ p, rt, rb, h, c, seg = 24, r = 0.6 }) => (
+  <mesh position={p} castShadow receiveShadow>
+    <cylinderGeometry args={[rt, rb, h, seg]} />
+    <meshStandardMaterial color={c} roughness={r} />
+  </mesh>
+);
+
+function lighten(c, k) { const x = new THREE.Color(c || "#999"); x.offsetHSL(0, 0, k); return `#${x.getHexString()}`; }
+
+function Legs({ W, D, H, c, inset = 0.05, th = 0.04 }) {
+  return [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz], i) => (
+    <B key={i} p={[sx * (W / 2 - inset), H / 2, sz * (D / 2 - inset)]} s={[th, H, th]} c={c} />
+  ));
+}
+
+function ProductFace({ url, W, H, D }) {
+  const [tex, setTex] = useState(null);
+  useEffect(() => {
+    if (!url) return undefined;
+    let alive = true, loaded = null;
+    const l = new THREE.TextureLoader();
+    l.setCrossOrigin("anonymous");
+    l.load(url, (t) => { t.colorSpace = THREE.SRGBColorSpace; loaded = t; if (alive) setTex(t); }, undefined, () => {});
+    return () => { alive = false; loaded?.dispose(); };
+  }, [url]);
+  if (!tex) return null;
+  return (
+    <mesh position={[0, H / 2, D / 2 + 0.002]}>
+      <planeGeometry args={[W * 0.96, H * 0.96]} />
+      <meshStandardMaterial map={tex} roughness={0.8} />
+    </mesh>
+  );
+}
+
+function FurnitureBody({ it, image }) {
+  const W = it.w * M, D = it.d * M, H = it.h * M;
+  const c = it.color || "#a1a1aa";
+  switch (it.kind) {
+    case "sofa":
+    case "armchair": {
+      const arm = Math.min(0.2, W * 0.12), seatH = Math.min(0.45, H * 0.5);
+      return (
+        <>
+          <B p={[0, seatH / 2, 0.05]} s={[W - 2 * arm, seatH, D - 0.1]} c={lighten(c, 0.05)} r={0.95} />
+          <B p={[0, H / 2, -D / 2 + 0.1]} s={[W, H, 0.2]} c={c} r={0.95} />
+          <B p={[-W / 2 + arm / 2, (H * 0.72) / 2, 0]} s={[arm, H * 0.72, D]} c={c} r={0.95} />
+          <B p={[W / 2 - arm / 2, (H * 0.72) / 2, 0]} s={[arm, H * 0.72, D]} c={c} r={0.95} />
+        </>
+      );
+    }
+    case "sofa_l": {
+      const seatD = Math.min(0.95, D), arm = 0.18;
+      return (
+        <>
+          <B p={[0, 0.21, -D / 2 + seatD / 2]} s={[W, 0.42, seatD]} c={lighten(c, 0.05)} r={0.95} />
+          <B p={[W / 2 - 0.475, 0.21, seatD / 2]} s={[0.95, 0.42, D - seatD]} c={lighten(c, 0.05)} r={0.95} />
+          <B p={[0, H / 2, -D / 2 + 0.1]} s={[W, H, 0.2]} c={c} r={0.95} />
+          <B p={[-W / 2 + arm / 2, 0.31, -D / 2 + seatD / 2]} s={[arm, 0.62, seatD]} c={c} r={0.95} />
+        </>
+      );
+    }
+    case "bed":
+    case "bed_single":
+      return (
+        <>
+          <B p={[0, 0.15, 0]} s={[W, 0.3, D]} c={lighten(c, -0.35)} />
+          <B p={[0, 0.4, 0.02]} s={[W - 0.04, 0.2, D - 0.06]} c="#f8fafc" r={0.95} />
+          <B p={[0, 0.505, 0.15]} s={[W - 0.02, 0.03, D * 0.65]} c={c} r={0.95} />
+          <B p={[0, 0.5, -D / 2 + 0.04]} s={[W, 1.0, 0.08]} c={lighten(c, -0.3)} />
+          {(it.kind === "bed" ? [-W / 4, W / 4] : [0]).map((x) => (
+            <B key={x} p={[x, 0.55, -D / 2 + 0.3]} s={[Math.min(0.6, W / 2 - 0.1), 0.12, 0.35]} c="#ffffff" r={1} />
+          ))}
+        </>
+      );
+    case "wardrobe":
+    case "nightstand": {
+      const doors = it.kind === "wardrobe" ? Math.max(2, Math.round(W / 0.5)) : 1;
+      return (
+        <>
+          <B p={[0, H / 2, 0]} s={[W, H, D]} c={c} r={0.55} />
+          {Array.from({ length: doors - 1 }, (_, i) => (
+            <B key={i} p={[-W / 2 + ((i + 1) * W) / doors, H / 2, D / 2 + 0.002]} s={[0.006, H - 0.04, 0.004]} c="#57534e" />
+          ))}
+          {it.kind === "nightstand" && <B p={[0, H * 0.7, D / 2 + 0.002]} s={[W - 0.04, 0.006, 0.004]} c="#57534e" />}
+          {Array.from({ length: doors }, (_, i) => (
+            <B key={`h${i}`} p={[-W / 2 + ((i + 0.5) * W) / doors + (i % 2 ? -0.08 : 0.08) * (doors > 1 ? 1 : 0), it.kind === "wardrobe" ? 1.05 : H * 0.82, D / 2 + 0.012]} s={[0.015, it.kind === "wardrobe" ? 0.25 : 0.015, 0.02]} c="#a8a29e" m={0.7} r={0.3} />
+          ))}
+          <ProductFace url={image} W={W} H={H} D={D} />
+        </>
+      );
+    }
+    case "table":
+    case "dining":
+    case "desk":
+      return (
+        <>
+          <B p={[0, H - 0.02, 0]} s={[W, 0.04, D]} c={c} r={0.5} />
+          <Legs W={W} D={D} H={H - 0.04} c={lighten(c, -0.2)} />
+        </>
+      );
+    case "chair":
+      return (
+        <>
+          <B p={[0, 0.45, 0]} s={[W, 0.05, D]} c={c} />
+          <B p={[0, 0.68, -D / 2 + 0.02]} s={[W, 0.45, 0.04]} c={c} />
+          <Legs W={W} D={D} H={0.43} c="#27272a" inset={0.03} th={0.025} />
+        </>
+      );
+    case "kitchen":
+      return (
+        <>
+          <B p={[0, 0.44, -D / 2 + 0.3]} s={[W, 0.88, 0.58]} c={c} r={0.4} />
+          <B p={[0, 0.9, -D / 2 + 0.31]} s={[W + 0.01, 0.04, 0.62]} c="#3f3f46" r={0.3} />
+          <B p={[0, 1.85, -D / 2 + 0.18]} s={[W, 0.72, 0.35]} c={c} r={0.4} />
+          {Array.from({ length: Math.max(1, Math.round(W / 0.6)) - 1 }, (_, i) => (
+            <B key={i} p={[-W / 2 + ((i + 1) * W) / Math.round(W / 0.6), 0.44, -D / 2 + 0.592]} s={[0.006, 0.84, 0.004]} c="#71717a" />
+          ))}
+          <B p={[W * 0.15, 0.925, -D / 2 + 0.3]} s={[0.5, 0.01, 0.4]} c="#a1a1aa" m={0.8} r={0.3} />
+        </>
+      );
+    case "island":
+      return (
+        <>
+          <B p={[0, (H - 0.04) / 2, 0]} s={[W - 0.06, H - 0.04, D - 0.06]} c={c} r={0.4} />
+          <B p={[0, H - 0.02, 0]} s={[W, 0.04, D]} c="#3f3f46" r={0.3} />
+        </>
+      );
+    case "fridge":
+    case "washer":
+      return (
+        <>
+          <B p={[0, H / 2, 0]} s={[W, H, D]} c={c} r={0.3} m={0.2} />
+          {it.kind === "fridge"
+            ? <B p={[W / 2 - 0.06, H * 0.55, D / 2 + 0.02]} s={[0.02, 0.5, 0.03]} c="#71717a" m={0.8} r={0.3} />
+            : (
+              <mesh position={[0, H * 0.45, D / 2 + 0.005]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[W * 0.3, W * 0.3, 0.02, 32]} /><meshStandardMaterial color="#cbd5e1" roughness={0.2} />
+              </mesh>
+            )}
+        </>
+      );
+    case "tv":
+      return (
+        <>
+          <B p={[0, Math.min(H, 0.5) / 2, 0]} s={[W, Math.min(H, 0.5), D]} c={lighten(c, 0.25)} />
+          <B p={[0, 0.5 + 0.38, -D / 2 + 0.06]} s={[Math.min(W * 0.8, 1.45), 0.82, 0.04]} c="#0a0a0a" r={0.2} />
+        </>
+      );
+    case "shelf":
+      return (
+        <>
+          <B p={[-W / 2 + 0.01, H / 2, 0]} s={[0.02, H, D]} c={c} />
+          <B p={[W / 2 - 0.01, H / 2, 0]} s={[0.02, H, D]} c={c} />
+          <B p={[0, H / 2, -D / 2 + 0.005]} s={[W, H, 0.01]} c={lighten(c, -0.1)} />
+          {Array.from({ length: 5 }, (_, i) => <B key={i} p={[0, (i * H) / 4 + 0.01, 0]} s={[W, 0.02, D]} c={c} />)}
+        </>
+      );
+    case "rug":
+      return <B p={[0, 0.006, 0]} s={[W, 0.012, D]} c={c} r={1} />;
+    case "plant":
+      return (
+        <>
+          <Cyl p={[0, 0.17, 0]} rt={W * 0.4} rb={W * 0.3} h={0.34} c="#c2410c" />
+          <mesh position={[0, 0.34 + (H - 0.34) / 2, 0]} castShadow>
+            <sphereGeometry args={[Math.max(W, (H - 0.34)) * 0.45, 16, 12]} />
+            <meshStandardMaterial color={c} roughness={0.9} />
+          </mesh>
+        </>
+      );
+    case "lamp":
+      return (
+        <>
+          <Cyl p={[0, 0.015, 0]} rt={0.14} rb={0.15} h={0.03} c="#27272a" />
+          <Cyl p={[0, H / 2, 0]} rt={0.012} rb={0.012} h={H} c="#27272a" seg={8} />
+          <Cyl p={[0, H - 0.12, 0]} rt={0.12} rb={W / 2} h={0.26} c={c} r={0.9} />
+          <pointLight position={[0, H - 0.2, 0]} intensity={0.6} distance={4} color="#ffd9a0" />
+        </>
+      );
+    case "toilet":
+      return (
+        <>
+          <B p={[0, 0.6, -D / 2 + 0.08]} s={[W * 0.95, 0.4, 0.16]} c={c} r={0.2} />
+          <Cyl p={[0, 0.2, 0.06]} rt={W * 0.48} rb={W * 0.35} h={0.4} c={c} r={0.2} />
+        </>
+      );
+    case "sink":
+      return (
+        <>
+          <B p={[0, 0.4, 0]} s={[W, 0.6, D]} c={lighten(c, -0.25)} />
+          <B p={[0, 0.78, 0]} s={[W, 0.12, D]} c={c} r={0.15} />
+          <B p={[0, 0.98, -D / 2 + 0.02]} s={[Math.min(0.6, W), 0.6, 0.02]} c="#dbeafe" r={0.05} m={0.6} />
+        </>
+      );
+    case "bathtub":
+      return (
+        <>
+          <B p={[0, H / 2, 0]} s={[W, H, D]} c={c} r={0.2} />
+          <B p={[0, H - 0.005, 0]} s={[W - 0.12, 0.012, D - 0.12]} c="#bfdbfe" r={0.05} />
+        </>
+      );
+    case "shower":
+      return (
+        <>
+          <B p={[0, 0.03, 0]} s={[W, 0.06, D]} c="#f8fafc" r={0.2} />
+          <mesh position={[0, H / 2, 0]}>
+            <boxGeometry args={[W, H, D]} />
+            <meshPhysicalMaterial color="#e0f2fe" transparent opacity={0.18} roughness={0.05} />
+          </mesh>
+        </>
+      );
+    default:
+      return (
+        <>
+          <B p={[0, H / 2, 0]} s={[W, H, D]} c={c} />
+          <ProductFace url={image} W={W} H={H} D={D} />
+        </>
+      );
+  }
+}
+
+function Item({ it, selected, image, onDown }) {
+  return (
+    <group
+      position={[it.x * M, (it.z || 0) * M, it.y * M]}
+      rotation={[0, (-(it.rot || 0) * Math.PI) / 180, 0]}
+      onPointerDown={onDown}
+    >
+      <FurnitureBody it={it} image={image} />
+      {selected && (
+        <mesh position={[0, (it.h * M) / 2, 0]}>
+          <boxGeometry args={[it.w * M + 0.04, it.h * M + 0.04, it.d * M + 0.04]} />
+          <meshBasicMaterial color="#0ea5e9" wireframe />
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+// ------------------------------------------------------------------ scenă
+function Capture({ apiRef, center, rooms, span }) {
+  const { gl, scene, camera, controls } = useThree();
+  useEffect(() => {
+    if (!apiRef) return undefined;
+    apiRef.current = {
+      capture: () => { gl.render(scene, camera); return gl.domElement.toDataURL("image/jpeg", 0.9); },
+      view: (kind, roomId) => {
+        const target = new THREE.Vector3(center[0], 0.9, center[1]);
+        if (kind === "top") camera.position.set(center[0], span * 1.4 + 3, center[1] + 0.01);
+        else if (kind === "room") {
+          const r = rooms.find((x) => x.id === roomId) || rooms[0];
+          if (r) {
+            const [cx, cy] = centroid(r.points);
+            // stăm în colțul cel mai îndepărtat de centrul apartamentului, privim spre centrul camerei
+            let far = r.points[0], best = -1;
+            r.points.forEach(([x, y]) => { const d = Math.hypot(x - cx, y - cy); if (d > best) { best = d; far = [x, y]; } });
+            const px = cx + (far[0] - cx) * 0.8, py = cy + (far[1] - cy) * 0.8;
+            camera.position.set(px * M, 1.55, py * M);
+            target.set(cx * M, 1.1, cy * M);
+          }
+        } else camera.position.set(center[0] + span * 0.7, span * 0.9 + 2, center[1] + span * 0.9 + 1);
+        if (controls) { controls.target.copy(target); controls.update(); } else camera.lookAt(target);
+      },
+    };
+    return () => { if (apiRef) apiRef.current = null; };
+  }, [apiRef, gl, scene, camera, controls, center, rooms, span]);
+  return null;
+}
+
+export default function View3D({
+  model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
+}) {
+  const walls = model.walls || [];
+  const openings = model.openings || [];
+  const rooms = model.rooms || [];
+  const items = model.items || [];
+  const wallHeight = model.settings?.wall_height || 260;
+  const b = bounds(model);
+  const center = [((b.minX + b.maxX) / 2) * M, ((b.minY + b.maxY) / 2) * M];
+  const span = Math.max(4, (b.maxX - b.minX) * M, (b.maxY - b.minY) * M);
+  const [dragId, setDragId] = useState(null);
+  const dragStart = useRef(null);
+  const imageOf = (pid) => (pid ? (products || []).find((p) => p.id === pid)?.image_url : null);
+
+  const pick = (sel) => {
+    if (paint && sel.type === "wall" && sel.side) { onPaint?.({ wall: sel.id, side: sel.side }); return; }
+    if (paint && sel.type === "room") { onPaint?.({ room: sel.id }); return; }
+    setSelection({ type: sel.type, id: sel.id });
+  };
+
+  const onGroundMove = (e) => {
+    if (!dragId) return;
+    e.stopPropagation();
+    const x = e.point.x / M, y = e.point.z / M;
+    const st = dragStart.current;
+    if (!st.moved) { checkpoint(st.model); st.moved = true; }
+    const it0 = st.model.items.find((i) => i.id === dragId);
+    let nx = { ...it0, x: Math.round(it0.x + (x - st.x)), y: Math.round(it0.y + (y - st.y)) };
+    if (!e.shiftKey) nx = hugWall(nx, st.model.walls);
+    setModel({ ...st.model, items: st.model.items.map((i) => (i.id === dragId ? nx : i)) }, false);
+  };
+  const endDrag = () => { setDragId(null); dragStart.current = null; };
+
+  return (
+    <Canvas
+      shadows
+      dpr={[1, 2]}
+      gl={{ preserveDrawingBuffer: true, antialias: true }}
+      camera={{ position: [center[0] + span * 0.7, span * 0.9 + 2, center[1] + span * 0.9 + 1], fov: 50, near: 0.05, far: 500 }}
+      onPointerMissed={() => !paint && setSelection(null)}
+      onPointerUp={endDrag}
+      data-testid="studio-view3d"
+    >
+      <color attach="background" args={["#eef2f6"]} />
+      <hemisphereLight args={["#ffffff", "#c8bfb3", 0.9]} />
+      <ambientLight intensity={0.25} />
+      <directionalLight
+        position={[center[0] + 6, 12, center[1] + 4]} intensity={1.6} castShadow
+        shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span}
+        shadow-camera-top={span} shadow-camera-bottom={-span} shadow-bias={-0.0005}
+      />
+      <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
+      <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
+
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.01, center[1]]} receiveShadow onPointerMove={onGroundMove}>
+        <planeGeometry args={[span * 6, span * 6]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={1} />
+      </mesh>
+      {/* plan invizibil la nivelul podelei, pentru tragere și peste podele */}
+      {dragId && (
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center[0], 0.01, center[1]]} onPointerMove={onGroundMove} visible={false}>
+          <planeGeometry args={[span * 6, span * 6]} />
+        </mesh>
+      )}
+
+      {rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} />)}
+      {walls.map((w) => (
+        <Wall key={w.id} w={w} openings={openings} wallHeight={wallHeight} low={lowWalls} painting={paint}
+          selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} />
+      ))}
+      {items.map((it) => (
+        <Item key={it.id} it={it} image={imageOf(it.product_id)} selected={selection?.type === "item" && selection.id === it.id}
+          onDown={(e) => {
+            e.stopPropagation();
+            if (paint) return;
+            setSelection({ type: "item", id: it.id });
+            if (readOnly) return;
+            dragStart.current = { x: e.point.x / M, y: e.point.z / M, model, moved: false };
+            setDragId(it.id);
+          }} />
+      ))}
+    </Canvas>
+  );
+}

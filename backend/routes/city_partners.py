@@ -1380,6 +1380,13 @@ class ProductIn(BaseModel):
     url: Optional[str] = None
     tags: list = Field(default_factory=list)
     active: bool = True
+    # Studio 3D: poză + dimensiuni reale (cm) + model 3D opțional (GLB)
+    image_url: Optional[str] = None
+    width_cm: Optional[float] = Field(default=None, ge=1, le=2000)
+    depth_cm: Optional[float] = Field(default=None, ge=1, le=2000)
+    height_cm: Optional[float] = Field(default=None, ge=1, le=1000)
+    model_url: Optional[str] = None
+    studio_kind: Optional[str] = None
 
 
 class ProductPatch(BaseModel):
@@ -1394,6 +1401,12 @@ class ProductPatch(BaseModel):
     url: Optional[str] = None
     tags: Optional[list] = None
     active: Optional[bool] = None
+    image_url: Optional[str] = None
+    width_cm: Optional[float] = None
+    depth_cm: Optional[float] = None
+    height_cm: Optional[float] = None
+    model_url: Optional[str] = None
+    studio_kind: Optional[str] = None
 
 
 def _serialize_product(d: dict) -> dict:
@@ -1413,6 +1426,12 @@ def _serialize_product(d: dict) -> dict:
         "url": d.get("url"),
         "tags": d.get("tags") or [],
         "active": bool(d.get("active", True)),
+        "image_url": d.get("image_url"),
+        "width_cm": d.get("width_cm"),
+        "depth_cm": d.get("depth_cm"),
+        "height_cm": d.get("height_cm"),
+        "model_url": d.get("model_url"),
+        "studio_kind": d.get("studio_kind"),
         "created_at": d.get("created_at"),
         "updated_at": d.get("updated_at"),
     }
@@ -1463,6 +1482,12 @@ async def create_product(payload: ProductIn, user=Depends(get_current_user)):
         "url": payload.url,
         "tags": [str(t).lower().strip() for t in (payload.tags or []) if str(t).strip()],
         "active": payload.active,
+        "image_url": payload.image_url,
+        "width_cm": payload.width_cm,
+        "depth_cm": payload.depth_cm,
+        "height_cm": payload.height_cm,
+        "model_url": payload.model_url,
+        "studio_kind": payload.studio_kind,
         "created_at": now,
         "updated_at": now,
         "created_by": user.get("email"),
