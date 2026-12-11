@@ -1,12 +1,37 @@
 /** Panoul Instalații: puncte și trasee pe discipline. Click pe un tip → plasare pe plan. */
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Zap, Route, Eraser, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Zap, Route, Eraser, AlertTriangle, CheckCircle2, Wand2 } from "lucide-react";
 import { findClashes } from "../model/clashes";
 import { DISCIPLINES, ELEMENT_TYPES } from "../model/schema";
+import { floorHeating, ventilation, autoMep } from "../model/autoMep";
 import { circuitsOf, autoAssign, routeAll, routeCircuit, clearAutoRuns } from "../model/circuits";
 
 const GROUPS = Object.entries(DISCIPLINES).filter(([d]) => d !== "arhitectura" && d !== "mobilier");
+
+/** Generează instalațiile complete: încălzire în pardoseală din distribuitor, ventilație cu recuperare, cablurile din tablou. */
+function AutoMep({ ctx }) {
+  const { modelRef, commit, canEdit } = ctx;
+  const run = (fn, ok) => {
+    const r = fn(modelRef.current);
+    if (r.error) { toast.error(r.error); return; }
+    if (r.errors?.length) r.errors.forEach((e) => toast.error(e));
+    commit(r.model);
+    toast.success(ok);
+  };
+  const btn = "flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[11px] hover:bg-slate-50 disabled:opacity-40";
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-2" data-testid="studio-automep">
+      <h4 className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700"><Wand2 className="h-3.5 w-3.5" />Instalații complete</h4>
+      <p className="mb-1.5 text-[11px] text-slate-500">Pune întâi tabloul, distribuitorul de pardoseală și recuperatorul; restul se trasează singur.</p>
+      <div className="flex flex-wrap gap-1">
+        <button type="button" className={btn} disabled={!canEdit} onClick={() => run((m) => floorHeating(m), "Încălzirea în pardoseală a fost trasată")} data-testid="automep-heating">Încălzire în pardoseală</button>
+        <button type="button" className={btn} disabled={!canEdit} onClick={() => run(ventilation, "Ventilația a fost trasată")} data-testid="automep-hvac">Ventilație cu recuperare</button>
+        <button type="button" className={btn} disabled={!canEdit} onClick={() => run((m) => autoMep(m), "Instalațiile au fost generate")} data-testid="automep-all">Toate</button>
+      </div>
+    </div>
+  );
+}
 
 /** Circuitele electrice: împărțire automată, traseu automat al cablurilor din tablou, verificări. */
 function Circuits({ ctx }) {
@@ -111,6 +136,7 @@ export default function InstallPanel({ ctx }) {
   return (
     <div className="space-y-3">
       <Clashes ctx={ctx} />
+      <AutoMep ctx={ctx} />
       <Circuits ctx={ctx} />
       <p className="text-[11px] text-slate-500">
         Punctele de perete se lipesc singure de fața cea mai apropiată (Shift = liber). Traseele: click pe puncte, Enter termină.

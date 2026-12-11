@@ -32,6 +32,11 @@ const STEPS = [
     gets: ["Digital Twin al casei tale", "Știi unde poți găuri fără grijă", "Trasee verificate: fără țevi prin uși, cabluri lângă gaz sau prize lângă apă"],
   },
   {
+    id: "mep", title: "Instalațiile complete, cap-coadă", packs: ["basic"], cam: "persp", xray: true, rotate: true, hide: ["furniture"],
+    lead: "Cablurile pleacă din tablou prin tavan la fiecare priză și lampă, încălzirea în pardoseală e pusă la 15 cm, iar ventilația cu recuperare duce aer proaspăt în fiecare cameră.",
+    gets: ["Trasee reale, pe care le poți arăta oricărui meseriaș", "Straturi: ascunzi mobila sau pereții și vezi doar instalația care te interesează", "Circuite de încălzire și ventilație calculate pe fiecare cameră"],
+  },
+  {
     id: "plans", title: "Planuri pe fiecare instalație", packs: ["basic"], cam: "top", xray: true, plan: "electric",
     lead: "Fiecare instalație separat: electric, apă, încălzire, gaz. Le poți descărca și ca planșe PDF.",
     gets: ["Planșe tehnice pentru meseriași", "Circuite electrice împărțite corect", "Toate punctele de apă, gaz și încălzire marcate"],
@@ -178,7 +183,7 @@ export default function StudioDemo({ autoplay = true, height = "h-[420px] lg:h-[
           <View3D model={model} setModel={noop} checkpoint={noop} selection={selection} setSelection={setSelection}
             apiRef={api} readOnly xray={!!step.xray} plan={step.id === "plans" ? plan : null}
             zones={step.zones ? data.zones : null} flags={step.zones ? data.flags : null}
-            health={step.health ? data.health : null} autoRotate={playing && !!step.rotate} />
+            health={step.health ? data.health : null} autoRotate={playing && !!step.rotate} hideLayers={step.hide || null} />
         </MountOnce>
         <div className="pointer-events-none absolute left-3 top-3 rounded-full bg-slate-900/70 px-2.5 py-1 text-[11px] text-white/80">
           Apartament demo · 2 camere · 52 m²

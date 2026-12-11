@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { OrbitControls, Environment, Lightformer } from "@react-three/drei";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { Layers } from "lucide-react";
 import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS } from "./studioLib";
 import { textureFor } from "./textures";
 import { hugWall } from "./Plan2D";
 import { loadModel } from "./modelLib";
 import { blockers, step, lerpPose, collides, roomStart, freeRun, openYaw, EYE } from "./model/tour";
 import { pointInPolygon } from "./studioLib";
-import { DISCIPLINES, ELEMENT_TYPES, visible } from "./model/schema";
+import { DISCIPLINES, ELEMENT_TYPES, visible, disciplineOf } from "./model/schema";
 import { fixtureBox, runSegments } from "./model/geometry";
 import { HEALTH_COLOR, readingText, READING_KINDS } from "./model/health";
 
@@ -261,28 +263,80 @@ function Fixture3D({ f, selected, onPick }) {
 }
 
 function Run3D({ r, selected, onPick }) {
-  const segs = useMemo(() => runSegments(r.points), [JSON.stringify(r.points)]); // eslint-disable-line react-hooks/exhaustive-deps
   const rad = Math.max(0.5, (+r.diameter || 2) / 2) * M;
+  // tot traseul într-o singură geometrie (tuburi + coturi): un mesh per traseu, nu sute
+  const geo = useMemo(() => {
+    const segs = runSegments(r.points);
+    const parts = [];
+    segs.forEach((s, i) => {
+      const dir = new THREE.Vector3(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]).normalize();
+      const g = new THREE.CylinderGeometry(rad, rad, s.len * M, 10, 1, true);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir));
+      g.translate(s.mid[0] * M, s.mid[1] * M, s.mid[2] * M);
+      parts.push(g);
+      if (i > 0) { const j = new THREE.SphereGeometry(rad, 10, 8); j.translate(s.a[0] * M, s.a[1] * M, s.a[2] * M); parts.push(j); }
+    });
+    if (!parts.length) return null;
+    const out = mergeGeometries(parts.map((g) => g.toNonIndexed()), false);
+    parts.forEach((g) => g.dispose());
+    return out;
+  }, [JSON.stringify(r.points), rad]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => geo?.dispose(), [geo]);
   const mat = instMat(colorOf(r.type), selected);
-  const pick = (e) => { e.stopPropagation(); onPick({ type: "run", id: r.id }); };
+  if (!geo) return null;
+  return <mesh geometry={geo} material={mat} castShadow onClick={(e) => { e.stopPropagation(); onPick({ type: "run", id: r.id }); }} />;
+}
+
+/** Straturile din vizualizare: ce poate ascunde utilizatorul ca să vadă o singură structură. */
+export const VIEW_LAYERS = [
+  { id: "walls", label: "Pereți, uși, ferestre" },
+  { id: "floors", label: "Pardoseli" },
+  { id: "furniture", label: "Mobilier", disc: ["mobilier"] },
+  { id: "electric", label: "Electric", disc: ["electric"] },
+  { id: "water", label: "Apă și canalizare", disc: ["apa", "canalizare"] },
+  { id: "heating", label: "Încălzire", disc: ["incalzire"] },
+  { id: "hvac", label: "Ventilație", disc: ["hvac"] },
+  { id: "gas", label: "Gaz", disc: ["gaz"] },
+  { id: "levels", label: "Alte etaje" },
+];
+const MEP_LAYERS = ["electric", "water", "heating", "hvac", "gas"];
+export const LAYER_PRESETS = [
+  { id: "all", label: "Tot", hide: [] },
+  { id: "nofurn", label: "Fără mobilă", hide: ["furniture"] },
+  { id: "structure", label: "Doar structura", hide: ["furniture", ...MEP_LAYERS, "levels"] },
+  { id: "mep", label: "Doar instalațiile", hide: ["walls", "floors", "furniture", "levels"] },
+];
+
+function LayerMenu({ hidden, setHidden, counts }) {
+  const [open, setOpen] = useState(false);
+  const toggle = (id) => setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
+  const rows = VIEW_LAYERS.filter((l) => counts[l.id] !== 0);
+  const preset = LAYER_PRESETS.find((p) => p.hide.length === hidden.length && p.hide.every((x) => hidden.includes(x)));
   return (
-    <group>
-      {segs.map((s, i) => {
-        const dir = new THREE.Vector3(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]).normalize();
-        const q = new THREE.Quaternion().setFromUnitVectors(UP, dir);
-        return (
-          <mesh key={i} position={s.mid.map((v) => v * M)} quaternion={q} material={mat} onClick={pick}>
-            <cylinderGeometry args={[rad, rad, s.len * M, 10]} />
-          </mesh>
-        );
-      })}
-      {/* coturi: o sferă la fiecare îmbinare, ca traseul să nu aibă goluri */}
-      {segs.slice(1).map((s, i) => (
-        <mesh key={`j${i}`} position={s.a.map((v) => v * M)} material={mat} onClick={pick}>
-          <sphereGeometry args={[rad, 10, 8]} />
-        </mesh>
-      ))}
-    </group>
+    <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-1.5 text-xs" onPointerDown={(e) => e.stopPropagation()} data-testid="view3d-layers">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-3 py-1.5 font-medium text-white shadow backdrop-blur hover:bg-slate-900/90">
+        <Layers className="h-3.5 w-3.5" /> Straturi{hidden.length ? ` · ${VIEW_LAYERS.length - hidden.length}/${VIEW_LAYERS.length}` : ""}
+      </button>
+      {open && (
+        <div className="w-56 rounded-xl bg-white/95 p-2.5 text-slate-800 shadow-lg ring-1 ring-black/5 backdrop-blur">
+          <div className="mb-2 flex flex-wrap gap-1">
+            {LAYER_PRESETS.map((p) => (
+              <button key={p.id} type="button" onClick={() => setHidden(p.hide)}
+                className={`rounded-full px-2 py-0.5 ${preset?.id === p.id ? "bg-slate-900 text-white" : "bg-slate-100 hover:bg-slate-200"}`}>{p.label}</button>
+            ))}
+          </div>
+          {rows.map((l) => (
+            <label key={l.id} className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-slate-100">
+              <input type="checkbox" checked={!hidden.includes(l.id)} onChange={() => toggle(l.id)} className="accent-slate-900" />
+              {l.disc && <span className="h-2 w-2 rounded-full" style={{ background: DISCIPLINES[l.disc[0]]?.color }} />}
+              <span className="flex-1">{l.label}</span>
+              {counts[l.id] != null && <span className="text-slate-400">{counts[l.id]}</span>}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -886,7 +940,24 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
   walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone, health = null, autoRotate = false,
+  layerMenu = true, hideLayers = null,
 }) {
+  // straturi ascunse doar în vizualizare (nu se salvează în model); hideLayers le impune din afară (ex. prezentarea)
+  const [hidden, setHidden] = useState(hideLayers || []);
+  const hideKey = JSON.stringify(hideLayers || []);
+  useEffect(() => { setHidden(JSON.parse(hideKey)); }, [hideKey]);
+  const show = (id) => !hidden.includes(id);
+  const viewModel = useMemo(() => {
+    const off = VIEW_LAYERS.filter((l) => l.disc && hidden.includes(l.id)).flatMap((l) => l.disc);
+    return off.length ? { ...model, layers: { ...(model.layers || {}), ...Object.fromEntries(off.map((d) => [d, false])) } } : model;
+  }, [model, hidden]);
+  const layerCounts = useMemo(() => {
+    const els = [...(model.fixtures || []).map((e) => disciplineOf("fixtures", e)), ...(model.runs || []).map((e) => disciplineOf("runs", e))];
+    const c = { walls: (model.walls || []).length, floors: (model.rooms || []).length, levels: (model.levels || []).length };
+    for (const l of VIEW_LAYERS) if (l.disc && l.id !== "furniture") c[l.id] = els.filter((d) => l.disc.includes(d)).length;
+    c.furniture = (model.items || []).length + els.filter((d) => d === "mobilier").length;
+    return c;
+  }, [model]);
   const pinDown = useRef(null);
   const [orbitOff, setOrbitOff] = useState(false);
   const walls = model.walls || [];
@@ -924,6 +995,8 @@ export default function View3D({
   const endDrag = () => { setDragId(null); dragStart.current = null; };
 
   return (
+    <div className="relative h-full w-full">
+    {layerMenu && <LayerMenu hidden={hidden} setHidden={setHidden} counts={layerCounts} />}
     <Canvas
       shadows
       dpr={[1, 2]}
@@ -933,11 +1006,17 @@ export default function View3D({
       onPointerUp={endDrag}
       data-testid="studio-view3d"
     >
-      <color attach="background" args={["#eef2f6"]} />
-      <hemisphereLight args={["#ffffff", "#c8bfb3", 0.9]} />
-      <ambientLight intensity={0.25} />
+      <color attach="background" args={["#eceae6"]} />
+      <fog attach="fog" args={["#eceae6", span * 2.5, span * 6]} />
+      {/* lumină de studio generată local (fără fișiere HDR): reflexii moi pe materiale */}
+      <Environment resolution={128} frames={1}>
+        <Lightformer form="rect" intensity={2.2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[12, 12, 1]} />
+        <Lightformer form="rect" intensity={1.2} color="#fff1dc" position={[-8, 3, 2]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
+        <Lightformer form="rect" intensity={0.8} color="#dbe7ff" position={[8, 3, -2]} rotation-y={-Math.PI / 2} scale={[10, 4, 1]} />
+      </Environment>
+      <hemisphereLight args={["#fffaf2", "#bfb4a6", 0.55]} />
       <directionalLight
-        position={[center[0] + 6, 12, center[1] + 4]} intensity={1.6} castShadow
+        position={[center[0] + 6, 12, center[1] + 4]} intensity={1.9} color="#fff4e2" castShadow
         shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span}
         shadow-camera-top={span} shadow-camera-bottom={-span} shadow-bias={-0.0005}
       />
@@ -956,9 +1035,9 @@ export default function View3D({
           if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
           onPin?.([d.p.x / M, d.p.z / M, Math.max(0, d.p.y / M)]);
         } : undefined}>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.01, center[1]]} receiveShadow onPointerMove={onGroundMove}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.05, center[1]]} receiveShadow onPointerMove={onGroundMove}>
         <planeGeometry args={[span * 6, span * 6]} />
-        <meshStandardMaterial color="#e2e8f0" roughness={1} />
+        <meshStandardMaterial color="#dcd8d1" roughness={1} />
       </mesh>
       {/* plan invizibil la nivelul podelei, pentru tragere și peste podele */}
       {dragId && (
@@ -967,18 +1046,18 @@ export default function View3D({
         </mesh>
       )}
 
-      {(model.levels || []).map((l) => {
+      {show("levels") && (model.levels || []).map((l) => {
         const dy = (l.elev || 0) - (model.level?.elev || 0);
         if (walk && dy > 0) return null; // în plimbare nu te uiți prin tavan
         return <GhostLevel key={l.id} data={l} dy={dy} wallHeight={wallHeight} opacity={dy < 0 ? 0.35 : 0.1} />;
       })}
-      {rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} xray={xray} />)}
-      {walls.map((w) => (
+      {show("floors") && rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} xray={xray} />)}
+      {show("walls") && walls.map((w) => (
         <Wall key={w.id} w={w} openings={openings} wallHeight={wallHeight} low={lowWalls} painting={paint}
           selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} xray={xray} />
       ))}
-      <Installations model={model} selection={selection} onPick={pick} plan={plan} />
-      {items.map((it) => (
+      <Installations model={viewModel} selection={selection} onPick={pick} plan={plan} />
+      {show("furniture") && items.map((it) => (
         <Item key={it.id} it={it} image={imageOf(it.product_id)} modelUrl={modelOf(it)} selected={selection?.type === "item" && selection.id === it.id}
           onDown={(e) => {
             if (pinMode) return;
@@ -992,5 +1071,6 @@ export default function View3D({
       ))}
       </group>
     </Canvas>
+    </div>
   );
 }

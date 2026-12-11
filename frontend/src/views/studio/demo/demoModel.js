@@ -4,6 +4,7 @@
  * ca prezentarea să arate la fel oricând (o revizie întârziată, o garanție care expiră etc.).
  */
 import { migrateModel, makeFixture, makeRun } from "../model/schema";
+import { autoMep } from "../model/autoMep";
 
 const day = (today, months, days = 0) => {
   const d = new Date(`${today}T00:00:00Z`);
@@ -55,25 +56,28 @@ export function demoModel(today = new Date().toISOString().slice(0, 10)) {
     F("f_p_liv1", "priza_dubla", 200, 14), F("f_p_liv2", "priza", 14, 250), F("f_p_dorm", "priza_dubla", 600, 14),
     F("f_p_buc", "priza_dubla", 620, 606), F("f_p_baie", "priza", 236, 420, { z: 110 }),
     F("f_i_liv", "intrerupator", 494, 300), F("f_i_dorm", "intrerupator", 520, 294),
+    F("f_p_liv3", "priza_dubla", 486, 120), F("f_p_liv4", "priza", 14, 80), F("f_p_dorm2", "priza", 520, 120),
+    F("f_p_dorm3", "priza", 886, 120), F("f_p_buc2", "priza_dubla", 800, 606, { z: 110 }), F("f_p_buc3", "priza", 886, 400),
+    F("f_p_hol", "priza", 264, 560), F("f_i_baie", "intrerupator", 264, 420), F("f_i_hol", "intrerupator", 400, 606),
+    F("f_i_buc", "intrerupator", 514, 340), F("f_l_buc2", "lampa", 650, 430), F("f_l_liv2", "lampa", 200, 80),
     // apă, încălzire, gaz
     F("f_contor_apa", "contor_apa", 14, 400), F("f_ar_baie", "apa_rece", 130, 612), F("f_ac_baie", "apa_calda", 150, 612),
     F("f_ar_buc", "apa_rece", 680, 612), F("f_ac_buc", "apa_calda", 700, 612),
-    F("f_centrala", "centrala", 886, 340), F("f_cal_liv", "calorifer", 250, 14), F("f_cal_dorm", "calorifer", 700, 14),
-    F("f_cal_baie", "calorifer", 14, 500), F("f_contor_gaz", "contor_gaz", 886, 600), F("f_racord_aragaz", "racord_aragaz", 800, 612),
+    F("f_centrala", "centrala", 886, 340), F("f_cal_baie", "calorifer", 14, 500, { label: "Port-prosop" }),
+    F("f_distrib", "distribuitor", 488, 450, { rot: 90 }), F("f_termostat", "termostat", 14, 300),
+    // ventilație cu recuperare de căldură, în tavanul fals din hol
+    F("f_recuperator", "recuperator", 340, 450), F("f_contor_gaz", "contor_gaz", 886, 600), F("f_racord_aragaz", "racord_aragaz", 800, 612),
     F("f_vent_baie", "ventilator", 14, 600), F("f_hota", "hota", 760, 600),
   ];
   const runs = [
-    Run("r_c1", "cablu", [[480, 606, 240], [480, 500, 240], [375, 500, 240]]),
-    Run("r_c2", "cablu", [[480, 500, 240], [480, 190, 240], [250, 190, 240]]),
-    Run("r_c3", "cablu", [[480, 500, 240], [520, 500, 240], [700, 460, 240]]),
-    Run("r_c4", "cablu", [[520, 500, 240], [520, 150, 240], [700, 150, 240]]),
-    Run("r_c5", "cablu", [[480, 606, 30], [620, 606, 30]]),
     Run("r_a1", "teava_rece", [[14, 400, 30], [130, 612, 30]]),
     Run("r_a2", "teava_rece", [[14, 400, 20], [14, 330, 20], [600, 330, 20], [680, 612, 20]]),
     Run("r_a3", "teava_calda", [[862, 330, 120], [850, 325, 45], [700, 612, 45]]),
     Run("r_a4", "teava_calda", [[700, 612, 45], [600, 355, 45], [150, 355, 45], [150, 612, 45]]),
-    Run("r_t1", "teava_tur", [[886, 340, 15], [700, 14, 15], [250, 14, 15]]),
-    Run("r_t2", "teava_tur", [[250, 14, 12], [14, 14, 12], [14, 500, 12]]),
+    // centrală → distribuitor (tur/retur), apoi serpentinele generate; port-prosopul din baie separat
+    Run("r_t1", "teava_tur", [[880, 340, 15], [520, 340, 15], [520, 440, 15], [494, 440, 15]]),
+    Run("r_t2", "teava_retur", [[880, 348, 22], [528, 348, 22], [528, 460, 22], [494, 460, 22]]),
+    Run("r_t3", "teava_tur", [[488, 470, 12], [300, 470, 12], [300, 500, 12], [14, 500, 12]]),
     Run("r_g1", "teava_gaz", [[886, 600, 60], [886, 345, 60], [886, 340, 150]]),
     Run("r_g2", "teava_gaz", [[886, 600, 60], [800, 612, 60]]),
   ];
@@ -120,8 +124,11 @@ export function demoModel(today = new Date().toISOString().slice(0, 10)) {
     rd("rd14", evNow, "rh", 47, [375, 500, 120]), rd("rd15", evNow, "radon", 70, [375, 520, 40]),
   ];
 
+  // instalațiile complete (electric prin tavan, pardoseală la 15 cm, ventilație) le face generatorul
+  const base = { walls, openings, rooms, items, fixtures, runs, settings: { wall_height: 260 } };
+  const full = autoMep(base).model;
   return migrateModel({
-    version: 2, walls, openings, rooms, items, fixtures, runs, settings: { wall_height: 260 }, views: [],
+    version: 2, ...full, views: [],
     level: { id: "L0", name: "Parter", elev: 0 }, levels: [], care, flags, evals: [evPrev, evNow], readings,
   });
 }
