@@ -12,7 +12,8 @@ from urllib.parse import urlparse
 
 import httpx
 
-API = "https://api.meshy.ai/openapi/v1/image-to-3d"
+API = "https://api.meshy.ai/openapi/v2/image-to-3d"
+TASKS_API = "https://api.meshy.ai/openapi/v2/tasks"
 ASSET_HOSTS = ("meshy.ai",)
 MAX_IMAGE_CHARS = 8 * 1024 * 1024
 MAX_RESULT_BYTES = 20 * 1024 * 1024
@@ -61,17 +62,22 @@ def asset_url_ok(url: Any) -> bool:
 
 
 async def create_task(image: str, client: httpx.AsyncClient | None = None) -> str:
-    body = {"image_url": check_image(image), "should_texture": True, "enable_pbr": True,
-            "should_remesh": True, "target_polycount": 30000}
+    body = {"image_url": check_image(image), "should_texture": True, "texture_model": "meshy-7",
+            "enable_pbr": True, "should_remesh": True, "target_polycount": 30000, "target_formats": ["glb"]}
     async with (client or httpx.AsyncClient(timeout=60)) as c:
         r = await c.post(API, json=body, headers=_headers())
-    if r.status_code in (401, 403):
+    if r.status_code == 401:
         raise Photo3DUnavailable("Cheia serviciului online e invalidă.")
     if r.status_code == 402:
         raise Photo3DError("Creditele serviciului online s-au terminat.")
+    if r.status_code == 403:
+        raise Photo3DError("Serviciul online a respins poza (conținut sau acces nepermis).")
+    if r.status_code == 429:
+        raise Photo3DError("Serviciul online e ocupat; reîncearcă peste un minut.")
     if r.status_code >= 400:
         raise Photo3DError("Serviciul online a refuzat poza.")
-    tid = (r.json() or {}).get("result")
+    d = r.json() or {}
+    tid = d.get("id") or d.get("result")
     if not isinstance(tid, str) or not TASK_ID_RE.match(tid):
         raise Photo3DError("Serviciul online a răspuns neașteptat.")
     return tid
@@ -80,14 +86,15 @@ async def create_task(image: str, client: httpx.AsyncClient | None = None) -> st
 async def get_task(task_id: str, client: httpx.AsyncClient | None = None) -> dict:
     check_task_id(task_id)
     async with (client or httpx.AsyncClient(timeout=30)) as c:
-        r = await c.get(f"{API}/{task_id}", headers=_headers())
+        r = await c.get(f"{TASKS_API}/{task_id}", headers=_headers())
     if r.status_code == 404:
         raise Photo3DError("Lucrare inexistentă.")
     if r.status_code >= 400:
         raise Photo3DError("Serviciul online nu răspunde.")
     d = r.json() or {}
     status = d.get("status") if d.get("status") in ("PENDING", "IN_PROGRESS") + DONE else "PENDING"
-    glb = (d.get("model_urls") or {}).get("glb")
+    urls = (d.get("output") or {}).get("model_urls") or d.get("model_urls") or {}
+    glb = urls.get("glb") if isinstance(urls, dict) else None
     err = (d.get("task_error") or {}).get("message") if status == "FAILED" else None
     try:
         progress = max(0, min(100, int(d.get("progress") or 0)))
