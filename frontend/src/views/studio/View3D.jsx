@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls, Environment, Lightformer } from "@react-three/drei";
+import { OrbitControls, Environment, Lightformer, ContactShadows } from "@react-three/drei";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Layers, Scissors, FlipHorizontal2 } from "lucide-react";
+import { Layers, Scissors, FlipHorizontal2, Sparkles } from "lucide-react";
+import { realismOf, roomLights } from "./model/realism";
 import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS } from "./studioLib";
 import { textureFor, surfaceMaterial } from "./textures";
 import { hugWall } from "./Plan2D";
@@ -325,6 +326,33 @@ function SectionClip({ plane }) {
     return () => { gl.clippingPlanes = []; };
   }, [gl, key]); // eslint-disable-line react-hooks/exhaustive-deps
   return null;
+}
+
+/** Expunerea și intensitatea mediului de lumină, după presetarea de realism. */
+function RealismGL({ preset }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = preset.exposure;
+    scene.environmentIntensity = preset.envIntensity;
+    invalidate();
+  }, [gl, scene, invalidate, preset]);
+  return null;
+}
+
+/** Comutatorul Standard / Realist, lângă Secțiune și Straturi. */
+function RealismToggle({ mode, setMode }) {
+  const on = mode === "realist";
+  return (
+    <button type="button" onClick={() => setMode(on ? "standard" : "realist")} data-testid="studio-realism"
+      title={on ? "Vedere de lucru (mai rapidă)" : "Lumină caldă în camere, umbre moi și reflexii mai bogate"}
+      aria-pressed={on}
+      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium shadow backdrop-blur ${on ? "bg-amber-500 text-slate-900 hover:bg-amber-400" : "bg-slate-900/75 text-white hover:bg-slate-900/90"}`}>
+      <Sparkles className="h-3.5 w-3.5" /> Realist
+    </button>
+  );
 }
 
 function SectionMenu({ section, setSection, b, wallHeight }) {
@@ -1003,8 +1031,15 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
   walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone, health = null, autoRotate = false,
-  layerMenu = true, hideLayers = null, sectionMenu = true, section: sectionIn = null,
+  layerMenu = true, hideLayers = null, sectionMenu = true, section: sectionIn = null, realism: realismIn = null,
 }) {
+  // realism: preferința utilizatorului (ținută local); `realism` o impune din afară (ex. prezentarea)
+  const [realismMode, setRealismMode] = useState(() => {
+    try { return localStorage.getItem("studio-realism") || "standard"; } catch { return "standard"; }
+  });
+  const mode = realismIn || realismMode;
+  const setMode = (m) => { setRealismMode(m); try { localStorage.setItem("studio-realism", m); } catch { /* fără stocare */ } };
+  const preset = realismOf(mode);
   // straturi ascunse doar în vizualizare (nu se salvează în model); hideLayers le impune din afară (ex. prezentarea)
   const [hidden, setHidden] = useState(hideLayers || []);
   const hideKey = JSON.stringify(hideLayers || []);
@@ -1042,6 +1077,9 @@ export default function View3D({
   const imageOf = (pid) => (pid ? (products || []).find((p) => p.id === pid)?.image_url : null);
   // modelul curent al produsului are prioritate (partenerul îl poate înlocui), apoi cel salvat pe obiect
   const modelOf = (it) => (it.product_id ? (products || []).find((p) => p.id === it.product_id)?.model_url : null) || it.model || null;
+  // umbrele de contact se calculează o dată; se refac când se mută pereți sau mobilier (nu la fiecare cadru)
+  const shadowKey = useMemo(() => (preset.contact ? JSON.stringify([walls.length, items.map((i) => [i.x, i.y, i.rotation, i.product_id])]) : ""), [preset, walls, items]);
+  const lights = useMemo(() => (preset.roomLights && !walk ? roomLights(model, wallHeight) : []), [preset, model, wallHeight, walk]);
 
   const pick = (sel) => {
     if (walk || pinMode) return;
@@ -1067,12 +1105,13 @@ export default function View3D({
     <div className="relative h-full w-full">
     {(layerMenu || sectionMenu) && (
       <div className="absolute right-3 top-3 z-10 flex items-start gap-1.5 text-xs" onPointerDown={(e) => e.stopPropagation()}>
+        {!realismIn && <RealismToggle mode={mode} setMode={setMode} />}
         {sectionMenu && <SectionMenu section={section} setSection={setSection} b={b} wallHeight={wallHeight} />}
         {layerMenu && <LayerMenu hidden={hidden} setHidden={setHidden} counts={layerCounts} />}
       </div>
     )}
     <Canvas
-      shadows
+      shadows={{ type: THREE.PCFShadowMap }}
       dpr={[1, 2]}
       gl={{ preserveDrawingBuffer: true, antialias: true }}
       camera={{ position: [center[0] + span * 0.7, span * 0.9 + 2, center[1] + span * 0.9 + 1], fov: 50, near: 0.05, far: 500 }}
@@ -1083,17 +1122,31 @@ export default function View3D({
       <color attach="background" args={["#eceae6"]} />
       <fog attach="fog" args={["#eceae6", span * 2.5, span * 6]} />
       {/* lumină de studio generată local (fără fișiere HDR): reflexii moi pe materiale */}
-      <Environment resolution={128} frames={1}>
+      <RealismGL preset={preset} />
+      <Environment key={preset.envRes} resolution={preset.envRes} frames={1}>
         <Lightformer form="rect" intensity={2.2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[12, 12, 1]} />
         <Lightformer form="rect" intensity={1.2} color="#fff1dc" position={[-8, 3, 2]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
         <Lightformer form="rect" intensity={0.8} color="#dbe7ff" position={[8, 3, -2]} rotation-y={-Math.PI / 2} scale={[10, 4, 1]} />
+        {preset.roomLights && <>
+          {/* „ferestre” calde și un inel jos: reflexii mai bogate pe lemn, sticlă și metal */}
+          <Lightformer form="rect" intensity={1.6} color="#ffe4bf" position={[0, 2.5, 9]} scale={[8, 2.5, 1]} />
+          <Lightformer form="ring" intensity={0.6} color="#fff6ea" position={[0, -2, 0]} rotation-x={-Math.PI / 2} scale={6} />
+        </>}
       </Environment>
-      <hemisphereLight args={["#fffaf2", "#bfb4a6", 0.55]} />
+      <hemisphereLight args={["#fffaf2", "#bfb4a6", preset.hemi]} />
       <directionalLight
-        position={[center[0] + 6, 12, center[1] + 4]} intensity={1.9} color="#fff4e2" castShadow={!cut}
-        shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span}
-        shadow-camera-top={span} shadow-camera-bottom={-span} shadow-bias={-0.0005}
+        key={preset.shadowMap}
+        position={[center[0] + 6, 12, center[1] + 4]} intensity={preset.sun} color="#fff4e2" castShadow={!cut}
+        shadow-mapSize={[preset.shadowMap, preset.shadowMap]} shadow-camera-left={-span} shadow-camera-right={span}
+        shadow-camera-top={span} shadow-camera-bottom={-span} shadow-bias={-0.0005} shadow-normalBias={0.02}
+        shadow-radius={preset.shadowRadius} shadow-blurSamples={16}
       />
+      {lights.map((l) => (
+        <pointLight key={l.id} position={[l.x * M, l.z * M, l.y * M]} color={l.color} intensity={l.intensity} distance={l.distance * M} decay={2} />
+      ))}
+      {preset.contact && !cut && (
+        <ContactShadows position={[center[0], 0.003, center[1]]} scale={span * 1.6} resolution={1024} opacity={0.5} blur={2} far={1.2} frames={1} key={shadowKey} />
+      )}
       <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId && !orbitOff} autoRotate={autoRotate} autoRotateSpeed={0.5} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
       <SectionClip plane={cutPlane} />
       <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
