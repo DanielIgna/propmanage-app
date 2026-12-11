@@ -789,16 +789,18 @@ class CheckoutRequest(BaseModel):
 @router.post("/checkout")
 async def create_checkout(body: CheckoutRequest, request: Request):
     """Create Stripe Checkout session for audit/twin/bundle.
-    Falls back to DEMO mode if Stripe key is the demo placeholder.
+    Fail-closed (ca la wallet): fără cheie Stripe reală → 503 și nu se creează nicio comandă.
+    Modul demo doar cu ALLOW_DEMO_STRIPE=true explicit (local).
     Stores order intent in `verified_estate_orders` collection."""
     _ensure_enabled()
+    import stripe_mode
+    stripe_mode.require_payments()  # 503 „plăți în curând" înainte de orice scriere
+    STRIPE_KEY = stripe_mode.STRIPE_KEY
+    demo_mode = stripe_mode.DEMO_STRIPE
 
     # lazy imports to keep module isolated
     import stripe as _stripe
     from stripe_checkout import StripeCheckout, CheckoutSessionRequest
-
-    STRIPE_KEY = os.environ.get("STRIPE_API_KEY", "sk_test_demo")
-    demo_mode = (STRIPE_KEY in ("sk_test_demo", "sk_test_emergent")) or not STRIPE_KEY.startswith(("sk_test_", "sk_live_"))
     _stripe.api_key = STRIPE_KEY
 
     if body.package == "audit":

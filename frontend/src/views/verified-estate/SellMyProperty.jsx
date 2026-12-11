@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import { useDynamicSEO } from "@/lib/useDynamicSEO";
+import { PaymentsWaitlist } from "@/components/PaymentsWaitlist";
 import { EcosystemFlow } from "@/components/ecosystem/EcosystemFlow";
 import { ServiceDetailModal } from "@/components/ecosystem/ServiceDetailModal";
 
@@ -75,6 +76,7 @@ export const SellMyProperty = () => {
     notes: "",
   });
   const [submitting, setSubmitting] = useState(false);
+  const [paymentsSoon, setPaymentsSoon] = useState(false);
   const [paymentResult, setPaymentResult] = useState(null);
   const [detailKind, setDetailKind] = useState(null);
   const [fromPassport, setFromPassport] = useState(false);
@@ -123,8 +125,12 @@ export const SellMyProperty = () => {
         window.location.href = res.data.checkout_url;
       }
     } catch (err) {
-      alert(err?.response?.data?.detail || "Eroare la procesare.");
       setSubmitting(false);
+      if (err?.response?.status === 503) {
+        setPaymentsSoon(true); // fără plăți reale: nu s-a creat nicio comandă, oferim lista de așteptare
+        return;
+      }
+      alert(err?.response?.data?.detail || "Eroare la procesare.");
     }
   };
 
@@ -306,6 +312,12 @@ export const SellMyProperty = () => {
                     {submitting ? "Se procesează..." : "Plătește cu Stripe"}
                   </button>
                 </div>
+                {paymentsSoon && (
+                  <div className="mt-5 p-4 rounded-2xl bg-white" data-testid="ve-payments-soon">
+                    <p className="text-sm font-bold text-slate-900">Plățile online vin în curând</p>
+                    <PaymentsWaitlist defaultEmail={form.contact_email} source="verified_estate" />
+                  </div>
+                )}
               </div>
             </div>
           )}
