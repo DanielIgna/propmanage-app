@@ -467,3 +467,19 @@ def test_duplicate_variants_and_chosen(client):
     client.who["u"] = {"id": "owner1", "role": "client", "email": "o@x.ro"}
     assert client.delete(f"/api/studio/projects/{pid}").status_code == 200
     assert len(client.get(f"/api/studio/projects/{v2['id']}/variants").json()["variants"]) == 2
+
+
+def test_clean_model_keeps_product_spec():
+    tex = "data:image/jpeg;base64," + "A" * 100
+    raw = {"items": [
+        {"kind": "custom", "spec": {"type": "dulap", "params": {"doors": 2, "x": "rau", "b": True}, "finish": "stejar", "evil": 1}},
+        {"kind": "custom", "spec": {"type": "photo", "mode": "rotatie", "outline": [[0, 0], [2, 0], [1, 1], "x"],
+                                    "profile": [[0.5, 0]], "tex": tex, "color": "#aabbcc", "name": "Vaza"}},
+        {"kind": "custom", "spec": {"type": "photo", "outline": [[0, 0]], "tex": tex}},
+        {"kind": "custom", "spec": {"type": "photo", "mode": "x", "outline": [[0, 0], [1, 0], [1, 1]], "tex": "javascript:1"}},
+    ]}
+    it = hs.clean_model(raw)["items"]
+    assert it[0]["spec"] == {"type": "dulap", "params": {"doors": 2.0}, "finish": "stejar"}
+    assert it[1]["spec"]["outline"] == [[0, 0], [1, 0], [1, 1]] and it[1]["spec"]["tex"] == tex
+    assert "spec" not in it[2]
+    assert it[3]["spec"]["mode"] == "frontal" and it[3]["spec"]["tex"] is None

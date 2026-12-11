@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { buildProduct, partMaterials } from "./model/productBuilder";
 import { surfaceMaterial, veneerMaterial } from "./textures";
+import PhotoBody from "./PhotoBody";
 
 const M = 0.01;
 
@@ -15,6 +16,11 @@ function makeMaterial(def) {
 
 /** Piesele produsului, în metri, cu originea la mijlocul bazei. */
 export default function ProductBody({ spec, w, d, h }) {
+  if (spec?.type === "photo") return <PhotoBody spec={spec} w={w} d={d} h={h} />;
+  return <ParametricBody spec={spec} w={w} d={d} h={h} />;
+}
+
+function ParametricBody({ spec, w, d, h }) {
   const parts = useMemo(() => buildProduct(spec, w, d, h), [spec, w, d, h]);
   const mats = useMemo(() => {
     const defs = partMaterials(spec);

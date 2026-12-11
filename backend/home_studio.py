@@ -128,12 +128,12 @@ def clean_model_url(v: Any) -> str | None:
     return s if s and ".." not in s and _MODEL_URL_RE.match(s) else None
 
 
-def check_glb(data: bytes) -> None:
+def check_glb(data: bytes, max_bytes: int = MAX_MODEL_BYTES) -> None:
     """GLB 2.0 valid: antet `glTF`, versiunea 2, lungime corectă, primul bloc JSON cu `asset`."""
     if not data or len(data) < 20:
         raise StudioError("Fișierul nu e un model GLB.")
-    if len(data) > MAX_MODEL_BYTES:
-        raise StudioError(f"Modelul depășește {MAX_MODEL_BYTES // (1024 * 1024)} MB. Micșorează texturile.")
+    if len(data) > max_bytes:
+        raise StudioError(f"Modelul depășește {max_bytes // (1024 * 1024)} MB. Micșorează texturile.")
     magic, version, length = data[:4], int.from_bytes(data[4:8], "little"), int.from_bytes(data[8:12], "little")
     if magic != b"glTF" or version != 2 or length != len(data):
         raise StudioError("Fișierul nu e un model GLB 2.0 valid.")
@@ -149,6 +149,42 @@ def check_glb(data: bytes) -> None:
     if any("uri" in b and not str(b["uri"]).startswith("data:") for b in (meta.get("buffers") or []) + (meta.get("images") or [])
            if isinstance(b, dict)):
         raise StudioError("Modelul trimite la fișiere externe. Exportă-l ca GLB cu totul inclus.")
+
+
+# Produse modelate (kind "custom"): parametrice sau din poză. Textura din poză e mică (JPEG inline).
+PHOTO_MODES = ("frontal", "profil", "rotatie")
+MAX_SPEC_TEX = 80_000
+
+
+def _pairs(v: Any, n: int) -> list:
+    if not isinstance(v, list):
+        return []
+    return [[round(_num(p[0], 0, 1, 0), 3), round(_num(p[1], 0, 1, 0), 3)] for p in v[:n]
+            if isinstance(p, (list, tuple)) and len(p) >= 2]
+
+
+def clean_spec(v: Any) -> dict | None:
+    if not isinstance(v, dict):
+        return None
+    t = _str(v.get("type"), 20)
+    if not t:
+        return None
+    if t == "photo":
+        outline = _pairs(v.get("outline"), 400)
+        if len(outline) < 3:
+            return None
+        tex = v.get("tex")
+        tex = tex if isinstance(tex, str) and tex.startswith("data:image/jpeg;base64,") and len(tex) <= MAX_SPEC_TEX else None
+        return {"type": "photo", "mode": v.get("mode") if v.get("mode") in PHOTO_MODES else "frontal",
+                "outline": outline, "profile": _pairs(v.get("profile"), 200), "tex": tex,
+                "color": _str(v.get("color"), 20) or None, "name": _str(v.get("name"), 80)}
+    params = v.get("params") if isinstance(v.get("params"), dict) else {}
+    out = {"type": t, "params": {_str(k, 30): _num(x, -10000, 10000, 0) for k, x in list(params.items())[:20]
+                                 if isinstance(x, (int, float)) and not isinstance(x, bool)}}
+    for k in ("finish", "front", "fabric", "metal"):
+        if isinstance(v.get(k), str):
+            out[k] = _str(v[k], 20)
+    return out
 
 
 def clean_model(raw: Any, _nested: bool = False) -> dict:
@@ -227,6 +263,7 @@ def clean_model(raw: Any, _nested: bool = False) -> dict:
             "color": _str(it.get("color"), 20) or None, "material": _str(it.get("material"), 40) or None,
             "label": _str(it.get("label"), 80) or None, "product_id": _str(it.get("product_id"), 40) or None,
             "model": clean_model_url(it.get("model")), "locked": bool(it.get("locked")),
+            **({"spec": sp} if (sp := clean_spec(it.get("spec"))) else {}),
         })
     fixtures = raw.get("fixtures") or []
     if not isinstance(fixtures, list) or len(fixtures) > MAX_FIXTURES:

@@ -1,11 +1,13 @@
 // City Partner Products — Admin CRUD catalog of REAL materials (super-admin).
 // Route: /admin/city-partner-products
 // Powers Digital Twin design-concept materials pricing (partner product > market fallback).
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import axios from "axios";
 import { ShoppingBag, Plus, Loader2, X, Save, Edit3, Trash2, ExternalLink, Search } from "lucide-react";
 import { FURNITURE } from "../studio/studioLib";
 import { importModelFiles, MODEL_ACCEPT } from "../studio/modelLib";
+
+const PhotoModeler = lazy(() => import("../studio/PhotoModeler"));
 
 const API = process.env.NEXT_PUBLIC_BACKEND_URL;
 const ax = axios.create({ baseURL: API, withCredentials: true });
@@ -18,8 +20,16 @@ const numOrNull = (v) => (v === "" || v == null ? null : Number(v) || null);
 
 // Model 3D al produsului: fișierele (GLB/GLTF/OBJ+MTL/FBX + texturi) se convertesc în browser într-un GLB
 // centrat și așezat pe podea, apoi se încarcă pe server. În studio se scalează la dimensiunile de mai sus.
-const ModelUpload = ({ productId, initialUrl, onChanged }) => {
+const ModelUpload = ({ productId, initialUrl, onChanged, product = {} }) => {
   const [url, setUrl] = useState(initialUrl || null);
+  const [photo, setPhoto] = useState(false);
+  const saved = (u) => { setUrl(u); onChanged?.(); };
+  const saveGlb = async (blob) => {
+    const fd = new FormData();
+    fd.append("file", blob, "model.glb");
+    const r = await ax.post(`/api/studio/products/${productId}/model`, fd);
+    saved(r.data.model_url);
+  };
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
   const pick = async (e) => {
@@ -61,10 +71,18 @@ const ModelUpload = ({ productId, initialUrl, onChanged }) => {
           {busy ? <Loader2 className="w-3.5 h-3.5 inline animate-spin" /> : url ? "Înlocuiește modelul" : "Alege fișierele modelului"}
           <input type="file" multiple accept={MODEL_ACCEPT} className="hidden" onChange={pick} data-testid="product-model-input" />
         </label>
+        <button type="button" disabled={busy} onClick={() => setPhoto(true)} data-testid="product-model-photo"
+          className="px-3 py-1.5 rounded-lg text-xs font-medium border border-violet-300 text-violet-700 hover:bg-violet-50">3D din poză</button>
         {url && <span className="text-xs text-emerald-700">Model încărcat</span>}
         {url && <button type="button" disabled={busy} onClick={remove} className="text-xs text-red-600 underline">Șterge modelul</button>}
       </div>
       {msg && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{msg}</p>}
+      {photo && (
+        <Suspense fallback={null}>
+          <PhotoModeler onClose={() => setPhoto(false)} onSaveGlb={saveGlb} initial={product}
+            online={{ productId, onSaved: saved }} />
+        </Suspense>
+      )}
     </div>
   );
 };
@@ -199,7 +217,8 @@ const ProductForm = ({ initial, partners, onSave, onClose, saving, onModelChange
             </select>
           </div>
           {initial?.id
-            ? <ModelUpload productId={initial.id} initialUrl={initial.model_url} onChanged={onModelChange} />
+            ? <ModelUpload productId={initial.id} initialUrl={initial.model_url} onChanged={onModelChange}
+                product={{ image: f.image_url || null, w: Number(f.width_cm) || null, d: Number(f.depth_cm) || null, h: Number(f.height_cm) || null, name: f.name }} />
             : <p className="sm:col-span-2 text-[11px] text-slate-500">Modelul 3D se poate încărca după ce salvezi produsul.</p>}
         </div>
         <div className="flex justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800">

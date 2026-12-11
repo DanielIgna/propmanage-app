@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field
 from db import db
 from deps import get_current_user
 import home_studio as hs
+import photo3d
 import storage_client
 
 logger = logging.getLogger(__name__)
@@ -507,6 +508,63 @@ async def upload_product_model(product_id: str, file: UploadFile = File(...), us
     url = f"/api/studio/models/{product_id}/{name}"
     await db.city_partner_products.update_one({"_id": oid}, {"$set": {"model_url": url, "updated_at": _now()}})
     return {"model_url": url, "bytes": len(data)}
+
+
+class Photo3DIn(BaseModel):
+    image: str
+    name: Optional[str] = None
+
+
+def _photo3d_admin(user: dict) -> None:
+    from sub_admin_deps import is_super_admin
+    if not is_super_admin(user):
+        raise HTTPException(403, "Generarea online e disponibilă doar pentru administrator.")
+
+
+def _photo3d_http(ex: photo3d.Photo3DError) -> HTTPException:
+    return HTTPException(503 if isinstance(ex, photo3d.Photo3DUnavailable) else 400, str(ex))
+
+
+@router.post("/photo3d")
+async def photo3d_start(payload: Photo3DIn, user: dict = Depends(get_current_user)):
+    """Pornește generarea online a unui model 3D complet dintr-o poză (cost per generare, doar admin)."""
+    _photo3d_admin(user)
+    try:
+        return {"task_id": await photo3d.create_task(payload.image)}
+    except photo3d.Photo3DError as ex:
+        raise _photo3d_http(ex) from ex
+    except Exception as ex:  # noqa: BLE001
+        logger.warning("photo3d: pornire eșuată: %s", type(ex).__name__)
+        raise HTTPException(502, "Serviciul online nu răspunde.") from ex
+
+
+@router.get("/photo3d/{task_id}")
+async def photo3d_status(task_id: str, product_id: Optional[str] = None, user: dict = Depends(get_current_user)):
+    """Starea lucrării; la final descarcă GLB-ul, îl verifică și îl păstrează la noi (și la produs, dacă e dat)."""
+    _photo3d_admin(user)
+    oid = _product_oid(product_id) if product_id else ObjectId()
+    if product_id and not await db.city_partner_products.find_one({"_id": oid}):
+        raise HTTPException(404, "Produs inexistent.")
+    try:
+        t = await photo3d.get_task(task_id)
+        if t["status"] != "SUCCEEDED":
+            return {"status": t["status"], "progress": t["progress"], "error": t["error"]}
+        if not t["glb_url"]:
+            return {"status": "FAILED", "progress": 100, "error": "Serviciul nu a dat un model GLB."}
+        data = await photo3d.download(t["glb_url"])
+        hs.check_glb(data, photo3d.MAX_RESULT_BYTES)
+    except (photo3d.Photo3DError, hs.StudioError) as ex:
+        raise (_photo3d_http(ex) if isinstance(ex, photo3d.Photo3DError) else HTTPException(400, str(ex))) from ex
+    except Exception as ex:  # noqa: BLE001
+        logger.warning("photo3d: verificare eșuată: %s", type(ex).__name__)
+        raise HTTPException(502, "Serviciul online nu răspunde.") from ex
+    folder = str(oid)
+    name = f"{uuid.uuid4().hex[:16]}.glb"
+    await asyncio.to_thread(storage_client.put_object, f"studio/models/{folder}/{name}", data, "model/gltf-binary")
+    url = f"/api/studio/models/{folder}/{name}"
+    if product_id:
+        await db.city_partner_products.update_one({"_id": oid}, {"$set": {"model_url": url, "updated_at": _now()}})
+    return {"status": "SUCCEEDED", "progress": 100, "model_url": url, "bytes": len(data)}
 
 
 @router.delete("/products/{product_id}/model")
