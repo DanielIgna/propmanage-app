@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeFixture, migrateModel, removeElement, inPlan, PLANS, ELEMENT_TYPES } from "./schema";
-import { snapToWall, placeOnWall, syncAttached, roomFaces, faceContents, faceToWorld, installZones, inZone, faceU } from "./geometry";
+import { snapToWall, placeOnWall, syncAttached, roomFaces, faceContents, faceToWorld, installZones, inZone, faceU, fixtureBox, runSegments } from "./geometry";
 
 // cameră 400 × 300 cu pereți pe contur (axa pereților pe contur, grosime 20), ușa pe peretele de jos
 const room = () => migrateModel({
@@ -66,4 +66,21 @@ test("zone de instalare și sincronizare la mutarea peretelui", () => {
   const s1 = syncAttached(moved);
   assert.equal(syncAttached(s1), s1);
   assert.equal(removeElement({ ...m, fixtures: [fx] }, "wall", "N").fixtures[0].wall, null);
+});
+
+test("3D: cutia fixture-ului stă la cota z și se rotește cu peretele", () => {
+  const b = fixtureBox({ x: 100, y: 50, z: 30, w: 8, d: 4, h: 8, rot: 90 });
+  assert.deepEqual(b.pos, [100, 34, 50]);
+  assert.deepEqual(b.size, [8, 8, 4]);
+  assert.ok(Math.abs(b.rotY + Math.PI / 2) < 1e-9);
+  assert.equal(fixtureBox({ x: 0, y: 0 }).pos[1], 3); // fără z/h: implicit la pardoseală
+});
+
+test("3D: segmentele traseului urcă pe verticală și sar peste punctele dublate", () => {
+  const s = runSegments([[0, 0, 30], [0, 0, 30], [100, 0, 30], [100, 0, 240]]);
+  assert.equal(s.length, 2);
+  assert.equal(s[0].len, 100);
+  assert.deepEqual(s[1].a, [100, 30, 0]);
+  assert.deepEqual(s[1].b, [100, 240, 0]);
+  assert.equal(s[1].len, 210);
 });

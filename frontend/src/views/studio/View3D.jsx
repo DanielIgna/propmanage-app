@@ -8,6 +8,8 @@ import { hugWall } from "./Plan2D";
 import { loadModel } from "./modelLib";
 import { blockers, step, lerpPose, collides, roomStart, freeRun, openYaw, EYE } from "./model/tour";
 import { pointInPolygon } from "./studioLib";
+import { DISCIPLINES, ELEMENT_TYPES, visible } from "./model/schema";
+import { fixtureBox, runSegments } from "./model/geometry";
 
 const M = 0.01; // cm → m
 const DEFAULT_WALL = "vopsea_alb";
@@ -21,8 +23,14 @@ function useDisposable(factory, deps) {
   return value;
 }
 
+/** Raze X: material semi-transparent care nu ascunde ce e în spatele lui (țevi în perete / în șapă). */
+function xrayMat(m, opacity) {
+  m.transparent = true; m.opacity = opacity; m.depthWrite = false;
+  return m;
+}
+
 // ------------------------------------------------------------------ pereți
-function WallSegment({ w, seg, L, low, painting, selected, onPick }) {
+function WallSegment({ w, seg, L, low, painting, selected, onPick, xray }) {
   const t = w.thickness || 15;
   const ext0 = seg.a <= 0.01 ? t / 2 : 0;
   const ext1 = seg.b >= L - 0.01 ? t / 2 : 0;
@@ -35,8 +43,9 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick }) {
     const ma = new THREE.MeshStandardMaterial({ map: textureFor(fa, len, h), roughness: 0.85 });
     const mb = new THREE.MeshStandardMaterial({ map: textureFor(fb, len, h), roughness: 0.85 });
     if (selected) { ma.emissive = new THREE.Color("#0ea5e9"); ma.emissiveIntensity = 0.15; mb.emissive = ma.emissive; mb.emissiveIntensity = 0.15; }
+    if (xray) for (const m of [cap, ma, mb]) xrayMat(m, 0.18);
     return [cap, cap, cap, cap, ma, mb];
-  }, [fa, fb, len, h, low, selected]);
+  }, [fa, fb, len, h, low, selected, xray]);
   if (h <= 0.5 || len <= 0.5) return null;
   const mid = pointOnWall(w, (a + b) / 2);
   return (
@@ -44,7 +53,7 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick }) {
       position={[mid.x * M, ((seg.y0 + y1) / 2) * M, mid.y * M]}
       rotation={[0, -wallAngle(w), 0]}
       material={mats}
-      castShadow receiveShadow
+      castShadow={!xray} receiveShadow
       onClick={(e) => {
         e.stopPropagation();
         const idx = e.face?.materialIndex;
@@ -176,20 +185,20 @@ function WindowBody({ o, len, h, t, frameC, hasSill }) {
   );
 }
 
-function Wall({ w, openings, wallHeight, low, painting, selected, onPick }) {
+function Wall({ w, openings, wallHeight, low, painting, selected, onPick, xray }) {
   const L = wallLen(w);
   const segs = wallSegments(w, openings, wallHeight);
   return (
     <group>
       {segs.map((s, i) => (s.opening
         ? <OpeningFill key={i} w={w} seg={s} low={low} />
-        : <WallSegment key={i} w={w} seg={s} L={L} low={low} painting={painting} selected={selected} onPick={onPick} />))}
+        : <WallSegment key={i} w={w} seg={s} L={L} low={low} painting={painting} selected={selected} onPick={onPick} xray={xray} />))}
     </group>
   );
 }
 
 // ------------------------------------------------------------------ pardoseli
-function Floor({ room, selected, onPick }) {
+function Floor({ room, selected, onPick, xray }) {
   const geo = useDisposable(() => {
     const shape = new THREE.Shape(room.points.map(([x, y]) => new THREE.Vector2(x * M, -y * M)));
     return new THREE.ShapeGeometry(shape);
@@ -197,11 +206,76 @@ function Floor({ room, selected, onPick }) {
   const mat = useDisposable(() => {
     const m = new THREE.MeshStandardMaterial({ map: textureFor(room.floor || "parchet_stejar", 100, 100), roughness: 0.75, side: THREE.DoubleSide });
     if (selected) { m.emissive = new THREE.Color("#0ea5e9"); m.emissiveIntensity = 0.12; }
+    if (xray) xrayMat(m, 0.3);
     return m;
-  }, [room.floor, selected]);
+  }, [room.floor, selected, xray]);
   return (
     <mesh geometry={geo} material={mat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow
       onClick={(e) => { e.stopPropagation(); onPick({ type: "room", id: room.id }); }} />
+  );
+}
+
+// ------------------------------------------------------------------ instalații (obiecte + trasee)
+/** Material pe disciplină, partajat; `sel` = evidențiat. Fără transparență — se văd prin pereții în raze X. */
+const instMats = new Map();
+function instMat(color, sel) {
+  const k = `${color}|${sel ? 1 : 0}`;
+  if (!instMats.has(k)) {
+    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.15 });
+    if (sel) { m.emissive = new THREE.Color("#0ea5e9"); m.emissiveIntensity = 0.6; }
+    instMats.set(k, m);
+  }
+  return instMats.get(k);
+}
+const colorOf = (type) => DISCIPLINES[ELEMENT_TYPES[type]?.discipline]?.color || "#64748b";
+const UP = new THREE.Vector3(0, 1, 0);
+
+function Fixture3D({ f, selected, onPick }) {
+  const b = fixtureBox(f);
+  const round = f.type === "coloana" || f.type === "sifon_pardoseala" || f.type === "scurgere";
+  return (
+    <mesh position={b.pos.map((v) => v * M)} rotation={[0, b.rotY, 0]} material={instMat(colorOf(f.type), selected)}
+      onClick={(e) => { e.stopPropagation(); onPick({ type: "fixture", id: f.id }); }}>
+      {round
+        ? <cylinderGeometry args={[(b.size[0] / 2) * M, (b.size[0] / 2) * M, b.size[1] * M, 16]} />
+        : <boxGeometry args={b.size.map((v) => v * M)} />}
+    </mesh>
+  );
+}
+
+function Run3D({ r, selected, onPick }) {
+  const segs = useMemo(() => runSegments(r.points), [JSON.stringify(r.points)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rad = Math.max(0.5, (+r.diameter || 2) / 2) * M;
+  const mat = instMat(colorOf(r.type), selected);
+  const pick = (e) => { e.stopPropagation(); onPick({ type: "run", id: r.id }); };
+  return (
+    <group>
+      {segs.map((s, i) => {
+        const dir = new THREE.Vector3(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]).normalize();
+        const q = new THREE.Quaternion().setFromUnitVectors(UP, dir);
+        return (
+          <mesh key={i} position={s.mid.map((v) => v * M)} quaternion={q} material={mat} onClick={pick}>
+            <cylinderGeometry args={[rad, rad, s.len * M, 10]} />
+          </mesh>
+        );
+      })}
+      {/* coturi: o sferă la fiecare îmbinare, ca traseul să nu aibă goluri */}
+      {segs.slice(1).map((s, i) => (
+        <mesh key={`j${i}`} position={s.a.map((v) => v * M)} material={mat} onClick={pick}>
+          <sphereGeometry args={[rad, 10, 8]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+function Installations({ model, selection, onPick }) {
+  const isSel = (t, id) => selection?.type === t && selection.id === id;
+  return (
+    <group>
+      {visible(model, "fixtures").map((f) => <Fixture3D key={f.id} f={f} selected={isSel("fixture", f.id)} onPick={onPick} />)}
+      {visible(model, "runs").map((r) => <Run3D key={r.id} r={r} selected={isSel("run", r.id)} onPick={onPick} />)}
+    </group>
   );
 }
 
@@ -705,7 +779,7 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
-  walk = false, moveRef, onPose,
+  walk = false, moveRef, onPose, xray = false,
 }) {
   const [orbitOff, setOrbitOff] = useState(false);
   const walls = model.walls || [];
@@ -780,11 +854,12 @@ export default function View3D({
         if (walk && dy > 0) return null; // în plimbare nu te uiți prin tavan
         return <GhostLevel key={l.id} data={l} dy={dy} wallHeight={wallHeight} opacity={dy < 0 ? 0.35 : 0.1} />;
       })}
-      {rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} />)}
+      {rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} xray={xray} />)}
       {walls.map((w) => (
         <Wall key={w.id} w={w} openings={openings} wallHeight={wallHeight} low={lowWalls} painting={paint}
-          selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} />
+          selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} xray={xray} />
       ))}
+      <Installations model={model} selection={selection} onPick={pick} />
       {items.map((it) => (
         <Item key={it.id} it={it} image={imageOf(it.product_id)} modelUrl={modelOf(it)} selected={selection?.type === "item" && selection.id === it.id}
           onDown={(e) => {

@@ -205,3 +205,27 @@ export function installZones(face, wallHeight, contents) {
 
 /** Punctul (u, z) e într-o zonă de instalare? */
 export const inZone = (zones, u, z) => zones.some((q) => u >= q.u0 && u <= q.u1 && z >= q.z0 && z <= q.z1);
+
+/**
+ * Cutia 3D a unui fixture, în cm: centru [x, înălțime, y] (y al planului devine adâncimea scenei),
+ * dimensiuni [w, h, d] și rotația în jurul verticalei (radiani, sensul scenei 3D).
+ * `z` = cota de jos față de pardoseală.
+ */
+export function fixtureBox(f) {
+  const w = Math.max(1, +f.w || 6), h = Math.max(1, +f.h || 6), d = Math.max(1, +f.d || 4);
+  const z = Number.isFinite(+f.z) ? +f.z : 0;
+  return { pos: [+f.x || 0, z + h / 2, +f.y || 0], size: [w, h, d], rotY: -((+f.rot || 0) * Math.PI) / 180 };
+}
+
+/** Segmentele unui traseu [[x,y,z],...] în coordonatele scenei [x, z, y] (cm); sare peste cele de lungime 0. */
+export function runSegments(points) {
+  const pts = (points || []).filter((p) => Array.isArray(p) && p.length >= 2)
+    .map(([x, y, z]) => [+x || 0, Number.isFinite(+z) ? +z : 0, +y || 0]);
+  const out = [];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (len > 0.01) out.push({ a, b, len, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2] });
+  }
+  return out;
+}

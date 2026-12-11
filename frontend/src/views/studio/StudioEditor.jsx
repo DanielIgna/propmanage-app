@@ -45,6 +45,7 @@ function Editor() {
   const [tab, setTab] = useState("props");
   const [fitSignal, setFitSignal] = useState(0);
   const [lowWalls, setLowWalls] = useState(false);
+  const [xray, setXray] = useState(false);
   const [paint, setPaint] = useState(null); // {key, target:'wall'|'floor'}
   const [products, setProducts] = useState([]);
   const [library, setLibrary] = useState([]); // modele 3D libere găzduite în /studio-models
@@ -191,10 +192,13 @@ function Editor() {
     <div className="relative h-full w-full">
       <View3D model={model} setModel={setModel} checkpoint={checkpoint} selection={selection} setSelection={setSelection}
         lowWalls={lowWalls} paint={paint} onPaint={onPaint} apiRef={api3d} products={products} readOnly={!canEdit}
-        walk={walk} moveRef={moveRef} onPose={setEye} />
+        walk={walk} moveRef={moveRef} onPose={setEye} xray={xray} />
       <TourBar model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} api3d={api3d} walk={walk} setWalk={(f) => { setWalk(f); setEye(null); }} moveRef={moveRef} />
       <div className="absolute left-2 top-2 flex gap-1">
         <button type="button" onClick={() => setLowWalls((v) => !v)} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">{lowWalls ? "Pereți întregi" : "Pereți joși"}</button>
+        <button type="button" onClick={() => setXray((v) => !v)} aria-pressed={xray} data-testid="studio-xray"
+          title="Pereți și podele transparente, ca să vezi țevile și cablurile din ele"
+          className={`rounded px-2 py-1 text-[11px] shadow ${xray ? "bg-sky-600 text-white" : "bg-white/90"}`}>Raze X</button>
         <button type="button" onClick={() => api3d.current?.view("persp")} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">Resetează vederea</button>
       </div>
       {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : "o podea"}.</div>}
