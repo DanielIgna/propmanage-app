@@ -160,6 +160,86 @@ function baseTexture(key) {
   return t;
 }
 
+// Luciu și relief pe tip de suprafață (fotorealism fără texturi descărcate).
+const FINISH = {
+  wood: { roughness: 0.5, bump: 0.6 }, herringbone: { roughness: 0.5, bump: 0.6 },
+  tiles: { roughness: 0.22, bump: 1.2 }, marble: { roughness: 0.12, bump: 0.15 },
+  brick: { roughness: 0.95, bump: 2.2 }, stone: { roughness: 0.9, bump: 2.5 },
+  concrete: { roughness: 0.85, bump: 0.8 }, paint: { roughness: 0.92, bump: 0.35 },
+};
+const bumpCache = new Map();
+
+/** Hartă de relief din luminozitatea texturii + zgomot fin de tencuială/fibră. */
+function bumpTexture(key) {
+  if (bumpCache.has(key)) return bumpCache.get(key);
+  const src = baseTexture(key).image;
+  const c = document.createElement("canvas");
+  c.width = c.height = SIZE;
+  const ctx = c.getContext("2d");
+  ctx.filter = "grayscale(1) contrast(1.6)";
+  ctx.drawImage(src, 0, 0);
+  ctx.filter = "none";
+  const r = rng(key.length * 31 + 7);
+  for (let i = 0; i < 2500; i++) {
+    const v = Math.floor(110 + r() * 60);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.25)`;
+    ctx.fillRect(r() * SIZE, r() * SIZE, 1 + r() * 2, 1 + r() * 2);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  bumpCache.set(key, t);
+  return t;
+}
+
+/** Material complet (culoare + relief + luciu) pentru o suprafață de w×h cm. */
+export function surfaceMaterial(key, wCm, hCm, extra = {}) {
+  const m = MATERIALS[key] || MATERIALS.vopsea_alb;
+  const f = FINISH[m.pattern] || FINISH.paint;
+  const tile = m.tile || 100;
+  const map = textureFor(key, wCm, hCm);
+  const bumpMap = bumpTexture(key).clone();
+  bumpMap.needsUpdate = true;
+  bumpMap.repeat.copy(map.repeat);
+  return new THREE.MeshStandardMaterial({
+    map, bumpMap, bumpScale: f.bump * Math.min(1, 100 / tile), roughness: f.roughness, ...extra,
+  });
+}
+
+const veneerCache = new Map();
+
+/** Furnir de lemn (fibră continuă, fără rosturi de parchet) pentru mobilier. */
+export function veneerMaterial(color, roughness = 0.5) {
+  if (!veneerCache.has(color)) {
+    const c = document.createElement("canvas");
+    c.width = c.height = SIZE;
+    const ctx = c.getContext("2d"), r = rng(parseInt(color.slice(1), 16) || 7);
+    ctx.fillStyle = color; ctx.fillRect(0, 0, SIZE, SIZE);
+    for (let i = 0; i < 70; i++) {
+      ctx.strokeStyle = shade(color, (r() - 0.6) * 0.14);
+      ctx.lineWidth = 0.6 + r() * 2.2;
+      ctx.beginPath();
+      let x = r() * SIZE; const amp = 2 + r() * 6, ph = r() * 6;
+      ctx.moveTo(x, 0);
+      for (let y = 0; y <= SIZE; y += 8) ctx.lineTo(x + Math.sin(y / 40 + ph) * amp, y);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 1200; i++) {
+      ctx.fillStyle = shade(color, (r() - 0.5) * 0.06);
+      ctx.fillRect(r() * SIZE, r() * SIZE, 1, 3 + r() * 5);
+    }
+    const map = new THREE.CanvasTexture(c);
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    const bump = new THREE.CanvasTexture(c);
+    bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
+    veneerCache.set(color, { map, bump });
+  }
+  const { map, bump } = veneerCache.get(color);
+  return new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.25, roughness });
+}
+
 /** Textură pentru o suprafață de w×h cm (repetarea corectă la scară reală). */
 export function textureFor(key, wCm, hCm) {
   const m = MATERIALS[key] || MATERIALS.vopsea_alb;

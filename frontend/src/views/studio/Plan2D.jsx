@@ -290,7 +290,7 @@ export default function Plan2D({
     if (!placing) return;
     let it = {
       id: uid(), kind: placing.kind, x: r1(p.x), y: r1(p.y), z: 0, rot: 0, w: placing.w, d: placing.d, h: placing.h,
-      color: placing.color, material: null, label: placing.label || null, product_id: placing.product_id || null, model: placing.model || null,
+      color: placing.color, material: null, label: placing.label || null, product_id: placing.product_id || null, model: placing.model || null, ...(placing.spec ? { spec: placing.spec } : {}),
     };
     it = hugWall(it, walls);
     checkpoint();

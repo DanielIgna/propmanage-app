@@ -1,12 +1,18 @@
 /** Panoul Mobilier: produse de la parteneri, biblioteca 3D și obiectele generice. */
 import { useMemo, useState } from "react";
+import { Lock, Ruler } from "lucide-react";
 import { FURNITURE } from "../studioLib";
+import { useEntitlements } from "../../../hooks/useEntitlements";
+import ProductModeler from "../ProductModeler";
 
 const match = (txt, f) => !f || txt.toLowerCase().includes(f.toLowerCase());
 
 export default function CatalogPanel({ ctx }) {
   const { products, library, canEdit, startPlace, placing } = ctx;
   const [filter, setFilter] = useState("");
+  const [modeler, setModeler] = useState(false);
+  const { hasFeature } = useEntitlements();
+  const isPro = hasFeature("house_health_advanced") || hasFeature("digital_twin_advanced");
   const furnByCat = useMemo(() => {
     const o = {};
     Object.entries(FURNITURE).forEach(([k, f]) => { (o[f.cat] = o[f.cat] || []).push([k, f]); });
@@ -14,6 +20,21 @@ export default function CatalogPanel({ ctx }) {
   }, []);
   return (
     <div className="space-y-3">
+      {isPro ? (
+        <button type="button" disabled={!canEdit} onClick={() => setModeler(true)}
+          className="flex w-full items-center gap-2 rounded-lg border border-sky-200 bg-gradient-to-r from-sky-50 to-white px-3 py-2 text-left hover:ring-1 hover:ring-sky-400 disabled:opacity-50">
+          <Ruler className="h-4 w-4 text-sky-600" />
+          <span><span className="block text-xs font-semibold text-sky-800">Modelează un produs pe dimensiuni</span>
+            <span className="block text-[10px] text-slate-500">Dulapuri, corpuri de bucătărie, mese, canapele, paturi</span></span>
+        </button>
+      ) : (
+        <a href="/pricing" className="flex w-full items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 text-left hover:bg-slate-50">
+          <Lock className="h-4 w-4 text-slate-400" />
+          <span><span className="block text-xs font-semibold text-slate-700">Modelator de produse · Pro</span>
+            <span className="block text-[10px] text-slate-500">Mobilier pe dimensiuni, cu finisaje și previzualizare 3D</span></span>
+        </a>
+      )}
+      {modeler && <ProductModeler onClose={() => setModeler(false)} onPlace={startPlace} />}
       <input className="w-full rounded border border-slate-300 px-2 py-1 text-xs" placeholder="Caută mobilier sau produse…" value={filter} onChange={(e) => setFilter(e.target.value)} />
       {products.length > 0 && (
         <div>

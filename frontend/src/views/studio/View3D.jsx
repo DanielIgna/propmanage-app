@@ -5,7 +5,7 @@ import { OrbitControls, Environment, Lightformer } from "@react-three/drei";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Layers } from "lucide-react";
 import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS } from "./studioLib";
-import { textureFor } from "./textures";
+import { textureFor, surfaceMaterial } from "./textures";
 import { hugWall } from "./Plan2D";
 import { loadModel } from "./modelLib";
 import { blockers, step, lerpPose, collides, roomStart, freeRun, openYaw, EYE } from "./model/tour";
@@ -13,6 +13,7 @@ import { pointInPolygon } from "./studioLib";
 import { DISCIPLINES, ELEMENT_TYPES, visible, disciplineOf } from "./model/schema";
 import { fixtureBox, runSegments } from "./model/geometry";
 import { HEALTH_COLOR, readingText, READING_KINDS } from "./model/health";
+import ProductBody from "./ProductBody";
 
 const M = 0.01; // cm → m
 const DEFAULT_WALL = "vopsea_alb";
@@ -52,8 +53,8 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick, xray }) {
       return [cap, cap, cap, cap, face, face];
     }
     const cap = new THREE.MeshStandardMaterial({ color: low ? "#64748b" : "#e5e7eb", roughness: 0.9 });
-    const ma = new THREE.MeshStandardMaterial({ map: textureFor(fa, len, h), roughness: 0.85 });
-    const mb = new THREE.MeshStandardMaterial({ map: textureFor(fb, len, h), roughness: 0.85 });
+    const ma = surfaceMaterial(fa, len, h);
+    const mb = surfaceMaterial(fb, len, h);
     if (selected) { ma.emissive = new THREE.Color("#0ea5e9"); ma.emissiveIntensity = 0.15; mb.emissive = ma.emissive; mb.emissiveIntensity = 0.15; }
     return [cap, cap, cap, cap, ma, mb];
   }, [fa, fb, len, h, low, selected, xray]);
@@ -223,7 +224,7 @@ function Floor({ room, selected, onPick, xray }) {
     return new THREE.ShapeGeometry(shape);
   }, [JSON.stringify(room.points)]);
   const mat = useDisposable(() => {
-    const m = new THREE.MeshStandardMaterial({ map: textureFor(room.floor || "parchet_stejar", 100, 100), roughness: 0.75, side: THREE.DoubleSide });
+    const m = surfaceMaterial(room.floor || "parchet_stejar", 100, 100, { side: THREE.DoubleSide });
     if (selected) { m.emissive = new THREE.Color("#0ea5e9"); m.emissiveIntensity = 0.12; }
     if (xray) xrayMat(m, 0.3);
     return m;
@@ -597,6 +598,8 @@ function FurnitureBody({ it, image }) {
           </mesh>
         </>
       );
+    case "custom":
+      return it.spec ? <ProductBody spec={it.spec} w={it.w} d={it.d} h={it.h} /> : <B p={[0, H / 2, 0]} s={[W, H, D]} c={c} />;
     default:
       return (
         <>
