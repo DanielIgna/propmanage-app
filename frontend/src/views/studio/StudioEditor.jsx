@@ -264,7 +264,8 @@ function Editor() {
         zones={zoneList} flags={flagList} pinMode={pinMode} onPin={onPin} health={health}
         onZone={(z) => { if (z.ref) setSelection(z.ref); setMark(z.at); setTab(z.source === "evaluare" ? "health" : "care"); setActiveZone(z); }} />
       <TourBar model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} api3d={api3d} walk={walk} setWalk={(f) => { setWalk(f); setEye(null); }} moveRef={moveRef} />
-      <div className="absolute left-2 top-2 flex gap-1">
+      {/* sub pastilele Realist / Secțiune / Straturi (dreapta sus), ca să nu se suprapună pe ecrane înguste */}
+      <div className="absolute left-2 top-14 flex max-w-[calc(100%-1rem)] flex-wrap gap-1">
         <button type="button" onClick={() => setLowWalls((v) => !v)} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">{lowWalls ? "Pereți întregi" : "Pereți joși"}</button>
         <button type="button" onClick={() => setXray((v) => !v)} aria-pressed={xray} data-testid="studio-xray"
           title="Pereți și podele transparente, ca să vezi țevile și cablurile din ele"
@@ -424,7 +425,7 @@ function ZoneCard({ zone, quote, canQuote, onQuote, onClose }) {
   const [label, dot] = ZONE_LEVEL[zone.level] || ZONE_LEVEL.note;
   const actionable = zone.level === "fix" || zone.level === "limit";
   return (
-    <div className="absolute right-2 top-10 w-72 rounded-lg bg-white/95 p-3 text-xs shadow-lg" data-testid="studio-zone-card">
+    <div className="absolute right-2 top-24 z-10 w-72 max-w-[calc(100%-1rem)] rounded-lg bg-white/95 p-3 text-xs shadow-lg" data-testid="studio-zone-card">
       <div className="mb-1 flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-semibold text-slate-800"><span className={`h-2.5 w-2.5 rounded-full ${dot}`} />{label}</span>
         <button type="button" onClick={onClose} aria-label="Închide" className="rounded px-1 text-slate-400 hover:bg-slate-100">✕</button>

@@ -328,6 +328,18 @@ function SectionClip({ plane }) {
   return null;
 }
 
+/**
+ * Semnele (Pin) se văd prin pereți, deci trebuie să prindă click-ul și când un perete e în fața lor:
+ * le punem primele în lista de intersecții; click-ul lor oprește propagarea spre perete.
+ */
+function PinsFirst() {
+  const setEvents = useThree((s) => s.setEvents);
+  useEffect(() => {
+    setEvents({ filter: (items) => [...items.filter((i) => i.object.userData?.pin), ...items.filter((i) => !i.object.userData?.pin)] });
+  }, [setEvents]);
+  return null;
+}
+
 /** Expunerea și intensitatea mediului de lumină, după presetarea de realism. */
 function RealismGL({ preset }) {
   const gl = useThree((s) => s.gl);
@@ -770,7 +782,7 @@ function Pin({ at, color, halo, phase = 0, onClick, title }) {
         <cylinderGeometry args={[0.008, 0.008, 0.5, 6]} />
         <meshBasicMaterial color={color} />
       </mesh>
-      <mesh position={[0, 0.52, 0]} onClick={click} renderOrder={21} userData={{ title }}>
+      <mesh position={[0, 0.52, 0]} onClick={click} renderOrder={21} userData={{ title, pin: true }}>
         <sphereGeometry args={[0.06, 16, 12]} />
         <meshBasicMaterial color={color} depthTest={false} transparent opacity={0.95} />
       </mesh>
@@ -1123,6 +1135,7 @@ export default function View3D({
       <fog attach="fog" args={["#eceae6", span * 2.5, span * 6]} />
       {/* lumină de studio generată local (fără fișiere HDR): reflexii moi pe materiale */}
       <RealismGL preset={preset} />
+      <PinsFirst />
       <Environment key={preset.envRes} resolution={preset.envRes} frames={1}>
         <Lightformer form="rect" intensity={2.2} position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[12, 12, 1]} />
         <Lightformer form="rect" intensity={1.2} color="#fff1dc" position={[-8, 3, 2]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
