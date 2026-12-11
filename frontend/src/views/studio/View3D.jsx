@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, Environment, Lightformer } from "@react-three/drei";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { Layers } from "lucide-react";
+import { Layers, Scissors, FlipHorizontal2 } from "lucide-react";
 import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS } from "./studioLib";
 import { textureFor, surfaceMaterial } from "./textures";
 import { hugWall } from "./Plan2D";
@@ -14,6 +14,7 @@ import { DISCIPLINES, ELEMENT_TYPES, visible, disciplineOf } from "./model/schem
 import { fixtureBox, runSegments } from "./model/geometry";
 import { HEALTH_COLOR, readingText, READING_KINDS } from "./model/health";
 import ProductBody from "./ProductBody";
+import { SECTION_MODES, SECTION_OFF, sectionRange, sectionPos, sectionPlane } from "./model/section";
 
 const M = 0.01; // cm → m
 const DEFAULT_WALL = "vopsea_alb";
@@ -34,7 +35,7 @@ function xrayMat(m, opacity) {
 }
 
 // ------------------------------------------------------------------ pereți
-function WallSegment({ w, seg, L, low, painting, selected, onPick, xray }) {
+function WallSegment({ w, seg, L, low, painting, selected, onPick, xray, cut }) {
   const t = w.thickness || 15;
   const ext0 = seg.a <= 0.01 ? t / 2 : 0;
   const ext1 = seg.b >= L - 0.01 ? t / 2 : 0;
@@ -78,6 +79,13 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick, xray }) {
       onPointerOut={painting ? () => { document.body.style.cursor = ""; } : undefined}
     >
       <boxGeometry args={[len * M, h * M, t * M]} />
+      {/* secțiune: fețele interioare văzute prin tăietură apar pline (hașura peretelui); instalațiile din perete rămân în față */}
+      {cut && !xray && (
+        <mesh raycast={() => null}>
+          <boxGeometry args={[len * M, h * M, t * M]} />
+          <meshBasicMaterial color="#475569" side={THREE.BackSide} />
+        </mesh>
+      )}
       {edges && (
         <lineSegments geometry={edges} renderOrder={3} raycast={() => null}>
           <lineBasicMaterial color={selected ? "#0284c7" : "#38bdf8"} transparent opacity={0.9} depthWrite={false} />
@@ -205,14 +213,14 @@ function WindowBody({ o, len, h, t, frameC, hasSill }) {
   );
 }
 
-function Wall({ w, openings, wallHeight, low, painting, selected, onPick, xray }) {
+function Wall({ w, openings, wallHeight, low, painting, selected, onPick, xray, cut }) {
   const L = wallLen(w);
   const segs = wallSegments(w, openings, wallHeight);
   return (
     <group>
       {segs.map((s, i) => (s.opening
         ? <OpeningFill key={i} w={w} seg={s} low={low} />
-        : <WallSegment key={i} w={w} seg={s} L={L} low={low} painting={painting} selected={selected} onPick={onPick} xray={xray} />))}
+        : <WallSegment key={i} w={w} seg={s} L={L} low={low} painting={painting} selected={selected} onPick={onPick} xray={xray} cut={cut} />))}
     </group>
   );
 }
@@ -308,13 +316,65 @@ export const LAYER_PRESETS = [
   { id: "mep", label: "Doar instalațiile", hide: ["walls", "floors", "furniture", "levels"] },
 ];
 
+/** Planul de tăiere global (toată scena); se scoate la oprire sau la demontare. */
+function SectionClip({ plane }) {
+  const gl = useThree((s) => s.gl);
+  const key = plane ? `${plane.normal.join(",")}|${plane.constant}` : "";
+  useEffect(() => {
+    gl.clippingPlanes = plane ? [new THREE.Plane(new THREE.Vector3(...plane.normal), plane.constant)] : [];
+    return () => { gl.clippingPlanes = []; };
+  }, [gl, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+function SectionMenu({ section, setSection, b, wallHeight }) {
+  const [open, setOpen] = useState(false);
+  const on = section.mode !== "off";
+  const r = sectionRange(section.mode, b, wallHeight);
+  const pos = sectionPos(section, b, wallHeight);
+  const pick = (mode) => setSection(mode === "off" ? SECTION_OFF : { mode, pos: null, flip: false });
+  return (
+    <div className="flex flex-col items-end gap-1.5" data-testid="view3d-section">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
+        className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium shadow backdrop-blur ${on ? "bg-amber-500 text-slate-900 hover:bg-amber-400" : "bg-slate-900/75 text-white hover:bg-slate-900/90"}`}>
+        <Scissors className="h-3.5 w-3.5" /> Secțiune{on ? ` · ${SECTION_MODES.find((m) => m.id === section.mode)?.label}` : ""}
+      </button>
+      {open && (
+        <div className="w-60 rounded-xl bg-white/95 p-2.5 text-slate-800 shadow-lg ring-1 ring-black/5 backdrop-blur">
+          <div className="flex flex-wrap gap-1">
+            {SECTION_MODES.map((m) => (
+              <button key={m.id} type="button" onClick={() => pick(m.id)} data-testid={`section-mode-${m.id}`}
+                className={`rounded-full px-2 py-0.5 ${section.mode === m.id ? "bg-slate-900 text-white" : "bg-slate-100 hover:bg-slate-200"}`}>{m.label}</button>
+            ))}
+          </div>
+          {r && (
+            <div className="mt-2.5 space-y-1.5">
+              <div className="flex items-center justify-between text-slate-500">
+                <span>{section.mode === "h" ? "Înălțime tăietură" : "Poziție tăietură"}</span>
+                <span className="font-medium text-slate-800">{(pos / 100).toFixed(2)} m</span>
+              </div>
+              <input type="range" min={r.min} max={r.max} step={1} value={pos} data-testid="section-pos"
+                onChange={(e) => setSection({ ...section, pos: +e.target.value })} className="w-full accent-amber-500" />
+              <button type="button" onClick={() => setSection({ ...section, flip: !section.flip })} data-testid="section-flip"
+                className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 hover:bg-slate-200">
+                <FlipHorizontal2 className="h-3 w-3" /> {section.mode === "h" ? (section.flip ? "Arată partea de sus" : "Arată partea de jos") : "Inversează partea"}
+              </button>
+              <p className="text-[11px] leading-snug text-slate-500">Pereții tăiați apar plini, iar cablurile și țevile din ei rămân vizibile.</p>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function LayerMenu({ hidden, setHidden, counts }) {
   const [open, setOpen] = useState(false);
   const toggle = (id) => setHidden((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
   const rows = VIEW_LAYERS.filter((l) => counts[l.id] !== 0);
   const preset = LAYER_PRESETS.find((p) => p.hide.length === hidden.length && p.hide.every((x) => hidden.includes(x)));
   return (
-    <div className="absolute right-3 top-3 z-10 flex flex-col items-end gap-1.5 text-xs" onPointerDown={(e) => e.stopPropagation()} data-testid="view3d-layers">
+    <div className="flex flex-col items-end gap-1.5" data-testid="view3d-layers">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open}
         className="inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-3 py-1.5 font-medium text-white shadow backdrop-blur hover:bg-slate-900/90">
         <Layers className="h-3.5 w-3.5" /> Straturi{hidden.length ? ` · ${VIEW_LAYERS.length - hidden.length}/${VIEW_LAYERS.length}` : ""}
@@ -943,7 +1003,7 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
   walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone, health = null, autoRotate = false,
-  layerMenu = true, hideLayers = null,
+  layerMenu = true, hideLayers = null, sectionMenu = true, section: sectionIn = null,
 }) {
   // straturi ascunse doar în vizualizare (nu se salvează în model); hideLayers le impune din afară (ex. prezentarea)
   const [hidden, setHidden] = useState(hideLayers || []);
@@ -961,6 +1021,10 @@ export default function View3D({
     c.furniture = (model.items || []).length + els.filter((d) => d === "mobilier").length;
     return c;
   }, [model]);
+  // secțiunea: doar în vizualizare; `section` o impune din afară (ex. un pas din prezentare)
+  const sectionKey = JSON.stringify(sectionIn || SECTION_OFF);
+  const [section, setSection] = useState(sectionIn || SECTION_OFF);
+  useEffect(() => { setSection(JSON.parse(sectionKey)); }, [sectionKey]);
   const pinDown = useRef(null);
   const [orbitOff, setOrbitOff] = useState(false);
   const walls = model.walls || [];
@@ -973,6 +1037,8 @@ export default function View3D({
   const span = Math.max(4, (b.maxX - b.minX) * M, (b.maxY - b.minY) * M);
   const [dragId, setDragId] = useState(null);
   const dragStart = useRef(null);
+  const cutPlane = sectionPlane(section, b, wallHeight, M);
+  const cut = !!cutPlane;
   const imageOf = (pid) => (pid ? (products || []).find((p) => p.id === pid)?.image_url : null);
   // modelul curent al produsului are prioritate (partenerul îl poate înlocui), apoi cel salvat pe obiect
   const modelOf = (it) => (it.product_id ? (products || []).find((p) => p.id === it.product_id)?.model_url : null) || it.model || null;
@@ -999,7 +1065,12 @@ export default function View3D({
 
   return (
     <div className="relative h-full w-full">
-    {layerMenu && <LayerMenu hidden={hidden} setHidden={setHidden} counts={layerCounts} />}
+    {(layerMenu || sectionMenu) && (
+      <div className="absolute right-3 top-3 z-10 flex items-start gap-1.5 text-xs" onPointerDown={(e) => e.stopPropagation()}>
+        {sectionMenu && <SectionMenu section={section} setSection={setSection} b={b} wallHeight={wallHeight} />}
+        {layerMenu && <LayerMenu hidden={hidden} setHidden={setHidden} counts={layerCounts} />}
+      </div>
+    )}
     <Canvas
       shadows
       dpr={[1, 2]}
@@ -1019,11 +1090,12 @@ export default function View3D({
       </Environment>
       <hemisphereLight args={["#fffaf2", "#bfb4a6", 0.55]} />
       <directionalLight
-        position={[center[0] + 6, 12, center[1] + 4]} intensity={1.9} color="#fff4e2" castShadow
+        position={[center[0] + 6, 12, center[1] + 4]} intensity={1.9} color="#fff4e2" castShadow={!cut}
         shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span}
         shadow-camera-top={span} shadow-camera-bottom={-span} shadow-bias={-0.0005}
       />
       <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId && !orbitOff} autoRotate={autoRotate} autoRotateSpeed={0.5} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
+      <SectionClip plane={cutPlane} />
       <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
       <Walker walk={walk} model={model} apiRef={apiRef} moveRef={moveRef} onPose={onPose} controlsOff={setOrbitOff} />
 
@@ -1057,7 +1129,7 @@ export default function View3D({
       {show("floors") && rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} xray={xray} />)}
       {show("walls") && walls.map((w) => (
         <Wall key={w.id} w={w} openings={openings} wallHeight={wallHeight} low={lowWalls} painting={paint}
-          selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} xray={xray} />
+          selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} xray={xray} cut={cut} />
       ))}
       <Installations model={viewModel} selection={selection} onPick={pick} plan={plan} />
       {show("furniture") && items.map((it) => (
