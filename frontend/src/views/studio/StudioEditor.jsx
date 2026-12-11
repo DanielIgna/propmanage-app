@@ -26,6 +26,9 @@ import { TOOLS, TOOL_BY_KEY, toolTitle } from "./tools";
 import { PANELS } from "./panels";
 import { LevelMenu, PlanMenu, VariantMenu } from "./ProjectMenus";
 import { useBlobUrl } from "./ui";
+import QuoteDialog from "./QuoteDialog";
+import { quoteOf } from "./model/quote";
+import { useEntitlements } from "../../hooks/useEntitlements";
 
 const SAVE_LABEL = { saved: "Salvat", saving: "Se salvează…", dirty: "Modificări nesalvate", error: "Salvare eșuată" };
 
@@ -53,6 +56,9 @@ function Editor() {
   const [planKey, setPlanKey] = useState(null); // planul de instalații evidențiat (cheie din PLANS) sau null = toate
   const [zones, setZones] = useState(false); // zonele de remediat și notițele în 3D
   const [pinMode, setPinMode] = useState(null); // {kind} cât timp se pune un marcaj în 3D ({kind:"reading", reading} = o măsurătoare)
+  const [activeZone, setActiveZone] = useState(null); // semnul pe care s-a dat click: cardul cu „Cere ofertă”
+  const [quoteZone, setQuoteZone] = useState(null);
+  const { hasFeature } = useEntitlements();
   const [healthMap, setHealthMap] = useState(null); // id-ul evaluării arătate ca hartă pe camere, sau null
   const [paint, setPaint] = useState(null); // {key, target:'wall'|'floor'}
   const [products, setProducts] = useState([]);
@@ -239,7 +245,7 @@ function Editor() {
         lowWalls={lowWalls} paint={paint} onPaint={onPaint} apiRef={api3d} products={products} readOnly={!canEdit}
         walk={walk} moveRef={moveRef} onPose={setEye} xray={xray} plan={planKey}
         zones={zoneList} flags={flagList} pinMode={pinMode} onPin={onPin} health={health}
-        onZone={(z) => { if (z.ref) setSelection(z.ref); setMark(z.at); setTab(z.source === "evaluare" ? "health" : "care"); }} />
+        onZone={(z) => { if (z.ref) setSelection(z.ref); setMark(z.at); setTab(z.source === "evaluare" ? "health" : "care"); setActiveZone(z); }} />
       <TourBar model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} api3d={api3d} walk={walk} setWalk={(f) => { setWalk(f); setEye(null); }} moveRef={moveRef} />
       <div className="absolute left-2 top-2 flex gap-1">
         <button type="button" onClick={() => setLowWalls((v) => !v)} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">{lowWalls ? "Pereți întregi" : "Pereți joși"}</button>
@@ -252,6 +258,9 @@ function Editor() {
           className={`rounded px-2 py-1 text-[11px] shadow ${zones ? "bg-red-600 text-white" : "bg-white/90"}`}>Remedieri</button>
       </div>
       {zones && zoneList && !health && <ZoneLegend list={zoneList} />}
+      {activeZone && (zones || health) && <ZoneCard zone={activeZone} quote={quoteOf(model, activeZone.id)} canQuote={hasFeature("house_health_advanced")}
+        onQuote={() => setQuoteZone(activeZone)} onClose={() => setActiveZone(null)} />}
+      {quoteZone && <QuoteDialog zone={quoteZone} modelRef={modelRef} commit={commit} api3d={api3d} user={user} onClose={() => setQuoteZone(null)} />}
       {health && <HealthLegend health={health} onClose={() => setHealthMap(null)} />}
       {pinMode && <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 rounded px-3 py-1 text-xs text-white shadow" style={{ background: PIN_BG[pinMode.kind] || PIN_BG.note }}>Click pe locul {pinMode.kind === "reading" ? "măsurătorii" : "marcajului"}. Esc anulează.</div>}
       {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : "o podea"}.</div>}
@@ -378,6 +387,35 @@ function HealthLegend({ health, onClose }) {
         </p>
       ))}
       <p className="mt-1 text-slate-500">Culoarea camerei = cea mai slabă măsurătoare din ea. Click pe un punct pentru detalii.</p>
+    </div>
+  );
+}
+
+const ZONE_LEVEL = { fix: ["De remediat", "bg-red-600"], limit: ["La limită", "bg-amber-500"], note: ["Notiță", "bg-sky-600"] };
+const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString("ro-RO") : "");
+
+/** Cardul semnului selectat în 3D: problema și „Cere ofertă” (Pro și Premium). */
+function ZoneCard({ zone, quote, canQuote, onQuote, onClose }) {
+  const [label, dot] = ZONE_LEVEL[zone.level] || ZONE_LEVEL.note;
+  const actionable = zone.level === "fix" || zone.level === "limit";
+  return (
+    <div className="absolute right-2 top-10 w-72 rounded-lg bg-white/95 p-3 text-xs shadow-lg" data-testid="studio-zone-card">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="flex items-center gap-1.5 font-semibold text-slate-800"><span className={`h-2.5 w-2.5 rounded-full ${dot}`} />{label}</span>
+        <button type="button" onClick={onClose} aria-label="Închide" className="rounded px-1 text-slate-400 hover:bg-slate-100">✕</button>
+      </div>
+      <p className="text-slate-700">{zone.msg}</p>
+      {actionable && (quote ? (
+        <p className="mt-2 rounded bg-emerald-50 px-2 py-1 text-emerald-800" data-testid="studio-zone-quoted">
+          Ofertă cerută pe {fmtDay(quote.date)}.{" "}
+          {quote.request_id && <Link to={`/client/requests/${quote.request_id}/offers`} className="underline">Vezi ofertele</Link>}
+        </p>
+      ) : canQuote ? (
+        <button type="button" onClick={onQuote} data-testid="studio-zone-quote"
+          className="mt-2 w-full rounded bg-red-600 px-2 py-1.5 font-medium text-white hover:bg-red-700">Cere ofertă</button>
+      ) : (
+        <p className="mt-2 rounded bg-slate-50 px-2 py-1 text-slate-600">Cererea de ofertă direct din 3D e inclusă în pachetele Pro și Premium. <Link to="/pricing" className="underline">Vezi pachetele</Link></p>
+      ))}
     </div>
   );
 }
