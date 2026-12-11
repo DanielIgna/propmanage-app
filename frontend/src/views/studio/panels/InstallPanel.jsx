@@ -28,6 +28,8 @@ function AutoMep({ ctx }) {
         <button type="button" className={btn} disabled={!canEdit} onClick={() => run((m) => floorHeating(m), "Încălzirea în pardoseală a fost trasată")} data-testid="automep-heating">Încălzire în pardoseală</button>
         <button type="button" className={btn} disabled={!canEdit} onClick={() => run(ventilation, "Ventilația a fost trasată")} data-testid="automep-hvac">Ventilație cu recuperare</button>
         <button type="button" className={btn} disabled={!canEdit} onClick={() => run((m) => autoMep(m), "Instalațiile au fost generate")} data-testid="automep-all">Toate</button>
+        <button type="button" className={`${btn} border-emerald-300 text-emerald-700`} disabled={!canEdit} onClick={ctx.runPipeline} data-testid="automep-pipeline"
+          title="Pune prize, lumini, întrerupătoare și echipamentele care lipsesc, apoi trasează tot">Cu puncte standard</button>
       </div>
     </div>
   );

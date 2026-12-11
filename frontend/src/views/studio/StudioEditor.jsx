@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
   ArrowLeft, MousePointer2, Maximize,
-  Undo2, Redo2, Sparkles, Trash2, Upload, Wand2, Image as ImageIcon, Loader2,
+  Undo2, Redo2, Sparkles, Trash2, Upload, Wand2, Image as ImageIcon, Loader2, ListChecks,
 } from "lucide-react";
 import { toast } from "sonner";
 import { API } from "../DashShared";
@@ -28,6 +28,8 @@ import { LevelMenu, PlanMenu, VariantMenu } from "./ProjectMenus";
 import { useBlobUrl } from "./ui";
 import QuoteDialog from "./QuoteDialog";
 import { quoteOf } from "./model/quote";
+import { autoPipeline } from "./model/autoPoints";
+import StartGuide from "./StartGuide";
 import { useEntitlements } from "../../hooks/useEntitlements";
 
 const SAVE_LABEL = { saved: "Salvat", saving: "Se salvează…", dirty: "Modificări nesalvate", error: "Salvare eșuată" };
@@ -64,6 +66,12 @@ function Editor() {
   const [products, setProducts] = useState([]);
   const [library, setLibrary] = useState([]); // modele 3D libere găzduite în /studio-models
   const [busy, setBusy] = useState(null);
+  const [guide, setGuideRaw] = useState(() => { try { return localStorage.getItem("studio-guide-hidden") !== "1"; } catch { return true; } });
+  const setGuide = (v) => setGuideRaw((g) => {
+    const n = typeof v === "function" ? v(g) : v;
+    try { localStorage.setItem("studio-guide-hidden", n ? "0" : "1"); } catch { /* fără stocare */ }
+    return n;
+  });
   const [quota, setQuota] = useState(null);
   const api3d = useRef(null);
   const moveRef = useRef({ x: 0, y: 0 });
@@ -176,8 +184,17 @@ function Editor() {
       const i = r.data.info || {};
       toast.success(`Am găsit ${i.walls ?? r.data.model.walls.length} pereți și ${i.rooms ?? r.data.model.rooms.length} camere. Verifică și corectează unde e nevoie.`);
       if (i.scale_note) toast.message(i.scale_note);
+      if (modelRef.current?.rooms?.length) runPipeline();
     } catch (e) { toast.error(errMsg(e, "Nu am putut citi planul.")); }
     setBusy(null);
+  };
+
+  // F2: puncte electrice standard + instalațiile complete, ca un singur pas de anulare
+  const runPipeline = () => {
+    const r = autoPipeline(modelRef.current);
+    commit(r.model);
+    if (r.errors.length) toast.error(r.errors[0]);
+    else toast.success(r.added ? `Am pus ${r.added} puncte standard și am generat instalațiile. Le poți muta sau șterge oricând.` : "Instalațiile au fost generate.");
   };
 
   const rename = async (name) => {
@@ -222,7 +239,7 @@ function Editor() {
     paint, setPaint, api3d, view, setView, quota, setQuota, mark, setMark,
     zones, setZones, pinMode, setPinMode: (p) => { setPinMode(p); if (p) setZones(true); },
     focus3d: (at) => api3d.current?.focus?.(at),
-    healthMap, setHealthMap,
+    healthMap, setHealthMap, runPipeline,
   };
   const Panel = PANELS.find((p) => p.id === tab)?.Component;
 
@@ -317,6 +334,10 @@ function Editor() {
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { uploadPlan(e.target.files?.[0]); e.target.value = ""; }} />
             </>
           )}
+          {canEdit && (
+            <button type="button" title="Ghid de start" onClick={() => setGuide((g) => !g)} data-testid="studio-guide-toggle"
+              className={`rounded p-2 ${guide ? "bg-emerald-100 text-emerald-700" : "hover:bg-slate-100"}`}><ListChecks className="h-4 w-4" /></button>
+          )}
           {selection && canEdit && (
             <button type="button" title="Șterge selecția (Delete)" onClick={removeSelection} className="mt-auto rounded p-2 text-red-600 hover:bg-red-50"><Trash2 className="h-4 w-4" /></button>
           )}
@@ -341,6 +362,10 @@ function Editor() {
                   {busy === "recognize" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wand2 className="h-4 w-4" />} Transformă planul în 3D cu AI
                 </button>
               </div>
+            )}
+            {canEdit && guide && (model.walls.length > 0 || proj.plan_image) && (
+              <StartGuide model={model} onClose={() => setGuide(false)} onRun={runPipeline}
+                onTool={(t) => { setTool(t); setPlacing(null); }} onTab={setTab} />
             )}
           </section>}
           {view === "elev" && <section className="relative min-h-0">
