@@ -148,6 +148,8 @@ function RoomEditor({ sel, ctx }) {
       <Swatches list={ceilMats} value={sel.ceiling || ""} disabled={!canEdit} onPick={(k) => up({ ceiling: k })} />
       {sel.ceiling && <button type="button" disabled={!canEdit} className="text-xs text-slate-500 hover:underline" onClick={() => up({ ceiling: null })}>Fără tavan desenat</button>}
       <FromPhoto ctx={ctx} />
+      <button type="button" disabled={!canEdit} onClick={ctx.openRoomPhoto} data-testid="room-photo-from-props"
+        className="mt-2 w-full rounded border border-emerald-300 bg-emerald-50 px-2 py-1 text-xs text-emerald-800">Mobilează din poze ale camerei</button>
       <button type="button" disabled={!canEdit} className="mt-2 w-full rounded border px-2 py-1 text-xs"
         onClick={() => {
           const n = model.walls.filter((w) => sel.points.some(([x, y]) => Math.hypot(w.x1 - x, w.y1 - y) < 30 || Math.hypot(w.x2 - x, w.y2 - y) < 30)).length;

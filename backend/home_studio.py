@@ -419,6 +419,67 @@ Rules:
 - Be precise; prefer fewer, correct walls over many noisy ones."""
 
 
+ROOM_SCAN_PROMPT = """You are an interior survey assistant. The image is a photo taken INSIDE a room ({room}).
+List the furniture and large equipment you can see and estimate where each piece stands on the floor.
+
+Allowed kinds (use exactly one of these keys per object; pick the closest; "box" if nothing fits):
+{kinds}
+
+Frame of reference: the camera looks at the BACK wall (the wall facing the camera).
+- "against": "back" | "left" | "right" | "none" — the wall the object's back touches ("none" = free-standing).
+- "u": 0..1 horizontal position across the room as seen in the photo (0 = left edge, 1 = right edge).
+- "v": 0..1 depth (0 = next to the camera, 1 = at the back wall).
+- "w", "d", "h": real size in cm (width, depth, height), estimated from standard furniture sizes and the room.
+- "color": dominant color of the object as #rrggbb.
+- "label": short Romanian name, e.g. "Fotoliu catifea verde".
+
+Finishes: choose the closest key or null.
+- floor from: {floors}
+- wall from: {walls}
+
+Return ONLY a JSON object, no prose:
+{{"objects":[{{"kind":"","label":"","against":"back","u":0.5,"v":0.9,"w":0,"d":0,"h":0,"color":"#000000","confidence":0.0}}],
+ "finishes":{{"floor":null,"wall":null,"wall_color":"#ffffff","floor_color":"#000000"}}}}
+Rules: max 30 objects; skip small decor (vases, books, pillows), people and pets; one entry per physical piece
+(two identical chairs = two entries); do not invent objects you cannot see."""
+
+SCAN_SIDES = ("back", "left", "right", "none")
+_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _hex(v: Any) -> str | None:
+    return v.lower() if isinstance(v, str) and _HEX_RE.match(v) else None
+
+
+def clean_room_scan(ai: Any, kinds: list[str], floors: list[str], walls: list[str]) -> dict:
+    """Validează răspunsul AI la poza unei camere: doar tipuri/finisaje din listele trimise, numere în limite."""
+    if not isinstance(ai, dict):
+        raise StudioError("Răspuns AI invalid.")
+    ks, fs, ws = set(kinds), set(floors), set(walls)
+    out = []
+    for o in (ai.get("objects") or [])[:30]:
+        if not isinstance(o, dict):
+            continue
+        kind = o.get("kind") if o.get("kind") in ks else ("box" if "box" in ks else None)
+        if not kind:
+            continue
+        side = o.get("against") if o.get("against") in SCAN_SIDES else "none"
+        out.append({
+            "kind": kind, "label": _str(o.get("label"), 60) or None, "against": side,
+            "u": _num(o.get("u"), 0, 1, 0.5), "v": _num(o.get("v"), 0, 1, 0.5),
+            "w": round(_num(o.get("w"), 10, 600, 80)), "d": round(_num(o.get("d"), 1, 400, 60)),
+            "h": round(_num(o.get("h"), 1, 300, 80)), "color": _hex(o.get("color")),
+            "confidence": round(_num(o.get("confidence"), 0, 1, 0.6), 2),
+        })
+    f = ai.get("finishes") if isinstance(ai.get("finishes"), dict) else {}
+    finishes = {
+        "floor": f.get("floor") if f.get("floor") in fs else None,
+        "wall": f.get("wall") if f.get("wall") in ws else None,
+        "wall_color": _hex(f.get("wall_color")), "floor_color": _hex(f.get("floor_color")),
+    }
+    return {"objects": out, "finishes": finishes}
+
+
 def extract_json(text: str) -> dict:
     """Scoate primul obiect JSON dintr-un răspuns LLM (tolerează ```json ... ```)."""
     if not text:

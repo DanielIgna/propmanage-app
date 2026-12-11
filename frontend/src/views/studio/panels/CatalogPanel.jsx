@@ -10,7 +10,7 @@ import { useAuth } from "../../../auth";
 const match = (txt, f) => !f || txt.toLowerCase().includes(f.toLowerCase());
 
 export default function CatalogPanel({ ctx }) {
-  const { products, library, canEdit, startPlace, placing } = ctx;
+  const { products, library, canEdit, startPlace, placing, openRoomPhoto } = ctx;
   const [filter, setFilter] = useState("");
   const [modeler, setModeler] = useState(false);
   const [photo, setPhoto] = useState(false);
@@ -24,6 +24,12 @@ export default function CatalogPanel({ ctx }) {
   }, []);
   return (
     <div className="space-y-3">
+      <button type="button" disabled={!canEdit} onClick={openRoomPhoto} data-testid="studio-room-photo-open"
+        className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white px-3 py-2 text-left hover:ring-1 hover:ring-emerald-400 disabled:opacity-50">
+        <Camera className="h-4 w-4 text-emerald-600" />
+        <span><span className="block text-xs font-semibold text-emerald-800">Camera ta din poze</span>
+          <span className="block text-[10px] text-slate-500">Pozezi camera reală și îți punem mobilierul în 3D</span></span>
+      </button>
       {isPro && (
         <button type="button" disabled={!canEdit} onClick={() => setModeler(true)}
           className="flex w-full items-center gap-2 rounded-lg border border-sky-200 bg-gradient-to-r from-sky-50 to-white px-3 py-2 text-left hover:ring-1 hover:ring-sky-400 disabled:opacity-50">

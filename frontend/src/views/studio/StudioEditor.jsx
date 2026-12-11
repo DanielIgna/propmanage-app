@@ -29,6 +29,7 @@ import { LevelMenu, PlanMenu, VariantMenu } from "./ProjectMenus";
 import { useBlobUrl } from "./ui";
 import QuoteDialog from "./QuoteDialog";
 import PhotoMaterialDialog from "./PhotoMaterialDialog";
+import RoomPhotoDialog from "./RoomPhotoDialog";
 import { quoteOf } from "./model/quote";
 import { autoPipeline } from "./model/autoPoints";
 import StartGuide from "./StartGuide";
@@ -62,6 +63,7 @@ function Editor() {
   const [pinMode, setPinMode] = useState(null); // {kind} cât timp se pune un marcaj în 3D ({kind:"reading", reading} = o măsurătoare)
   const [activeZone, setActiveZone] = useState(null); // semnul pe care s-a dat click: cardul cu „Cere ofertă”
   const [quoteZone, setQuoteZone] = useState(null);
+  const [roomPhoto, setRoomPhoto] = useState(false); // dialogul „Camera ta din poze”
   const [photoMat, setPhotoMat] = useState(null); // {target} → dialogul „Material din poză”
   const { hasFeature } = useEntitlements();
   const [healthMap, setHealthMap] = useState(null); // id-ul evaluării arătate ca hartă pe camere, sau null
@@ -252,6 +254,7 @@ function Editor() {
     sel, selection, setSelection, removeSelection, products, library, placing, startPlace,
     paint, setPaint, api3d, view, setView, quota, setQuota, mark, setMark,
     openPhotoMaterial: (target = null) => setPhotoMat({ target }),
+    openRoomPhoto: () => setRoomPhoto(true),
     zones, setZones, pinMode, setPinMode: (p) => { setPinMode(p); if (p) setZones(true); },
     focus3d: (at) => api3d.current?.focus?.(at),
     healthMap, setHealthMap, runPipeline,
@@ -300,6 +303,9 @@ function Editor() {
           if (brush && target) setPaint({ key, target });
           toast.success(count ? `Materialul e pus pe ${count === 1 ? "un element" : `${count} elemente`}. Ctrl+Z anulează.` : brush ? "Materialul e în paletă. Dă click pe suprafețe." : "Materialul e salvat în paletă.");
         }} />}
+      {roomPhoto && <RoomPhotoDialog projectId={id} modelRef={modelRef} commit={commit} selection={selection}
+        onClose={() => setRoomPhoto(false)}
+        onDone={({ placed, skipped }) => toast.success(`Am pus ${placed === 1 ? "un obiect" : `${placed} obiecte`} în cameră${skipped ? ` (${skipped} nu au încăput)` : ""}. Ctrl+Z anulează.`)} />}
       {health && <HealthLegend health={health} onClose={() => setHealthMap(null)} />}
       {pinMode && <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 rounded px-3 py-1 text-xs text-white shadow" style={{ background: PIN_BG[pinMode.kind] || PIN_BG.note }}>Click pe locul {pinMode.kind === "reading" ? "măsurătorii" : "marcajului"}. Esc anulează.</div>}
       {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : paint.target === "ceiling" ? "o cameră (în 3D, tavanul se vede de jos)" : "o podea"}. Esc oprește.</div>}

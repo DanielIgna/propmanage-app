@@ -10,6 +10,7 @@ import asyncio
 import base64
 import logging
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -404,6 +405,65 @@ async def render(pid: str, payload: RenderIn, user: dict = Depends(get_current_u
     else:
         await db.studio_usage.insert_one({"user_id": uid, "month": _month(), "renders": 1})
     return {"render": entry, "renders_used": used + 1, "render_limit": _render_limit()}
+
+
+# ------------------------------------------------------------------ poza camerei → obiecte
+def _scan_limit() -> int:
+    try:
+        return int(os.environ.get("STUDIO_SCAN_LIMIT", "40"))
+    except ValueError:
+        return 40
+
+
+_KEY = r"^[a-z0-9_]{1,40}$"
+
+
+class RoomScanIn(BaseModel):
+    image: str = Field(..., min_length=100, max_length=8_000_000)  # data URL JPEG, micșorată în browser
+    room_name: str = Field("", max_length=60)
+    room_type: str = Field("", max_length=30)
+    kinds: list[str] = Field(..., min_length=1, max_length=80)
+    floors: list[str] = Field(default_factory=list, max_length=120)
+    walls: list[str] = Field(default_factory=list, max_length=120)
+
+
+@router.post("/projects/{pid}/room-scan")
+async def room_scan(pid: str, payload: RoomScanIn, user: dict = Depends(get_current_user)):
+    """Poza unei camere → mobilierul și finisajele recunoscute. Poza nu se salvează."""
+    await _project(pid, user, write=True)
+    keys = [*payload.kinds, *payload.floors, *payload.walls]
+    if any(not isinstance(k, str) or not re.match(_KEY, k) for k in keys):
+        raise HTTPException(400, "Listă de tipuri invalidă")
+    uid = _uid(user)
+    u = await db.studio_usage.find_one({"user_id": uid, "month": _month()})
+    used = int((u or {}).get("scans") or 0)
+    if user.get("role") != "admin" and used >= _scan_limit():
+        raise HTTPException(429, f"Ai folosit toate cele {_scan_limit()} citiri de poze din luna aceasta.")
+    b64 = payload.image.split(",", 1)[1] if payload.image.startswith("data:") else payload.image
+    try:
+        img = await asyncio.to_thread(hs.sanitize_plan_image, base64.b64decode(b64, validate=False))
+    except Exception as ex:  # noqa: BLE001
+        raise HTTPException(400, "Poza nu este validă") from ex
+    room = " ".join(x for x in (payload.room_name, payload.room_type) if x) or "room"
+    prompt = hs.ROOM_SCAN_PROMPT.format(room=room, kinds=", ".join(payload.kinds),
+                                        floors=", ".join(payload.floors) or "-", walls=", ".join(payload.walls) or "-")
+    try:
+        from llm_chat import ImageContent, LlmChat, UserMessage
+        chat = LlmChat(session_id=f"studio-scan-{pid}", system_message="You output strict JSON only.") \
+            .with_model("anthropic", VISION_MODEL).with_params(max_tokens=4000, temperature=0)
+        text = await chat.send_message(UserMessage(
+            text=prompt, file_contents=[ImageContent(image_base64=base64.b64encode(img["data"]).decode(), media_type="image/jpeg")]))
+        scan = hs.clean_room_scan(hs.extract_json(text), payload.kinds, payload.floors, payload.walls)
+    except hs.StudioError as ex:
+        raise HTTPException(502, f"AI nu a putut citi poza: {ex}") from ex
+    except Exception as ex:  # noqa: BLE001
+        logger.warning("[studio] room-scan failed: %s", type(ex).__name__)
+        raise HTTPException(502, "Serviciul AI nu este disponibil acum. Încearcă din nou puțin mai târziu.") from ex
+    if u:
+        await db.studio_usage.update_one({"user_id": uid, "month": _month()}, {"$set": {"scans": used + 1}})
+    else:
+        await db.studio_usage.insert_one({"user_id": uid, "month": _month(), "renders": 0, "scans": 1})
+    return {**scan, "scans_used": used + 1, "scan_limit": _scan_limit()}
 
 
 @router.delete("/projects/{pid}/renders/{name}")

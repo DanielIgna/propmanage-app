@@ -483,3 +483,24 @@ def test_clean_model_keeps_product_spec():
     assert it[1]["spec"]["outline"] == [[0, 0], [1, 0], [1, 1]] and it[1]["spec"]["tex"] == tex
     assert "spec" not in it[2]
     assert it[3]["spec"]["mode"] == "frontal" and it[3]["spec"]["tex"] is None
+
+
+def test_clean_room_scan_keeps_only_known_keys_and_clamps():
+    ai = {"objects": [
+        {"kind": "armchair", "label": "Fotoliu verde", "against": "left", "u": 1.7, "v": -2, "w": 9999, "d": 85, "h": 90, "color": "#3A5F3a"},
+        {"kind": "rocket", "against": "ceiling", "w": 50},
+        "gunoi",
+    ], "finishes": {"floor": "parchet_stejar", "wall": "neon", "wall_color": "red", "floor_color": "#aabbcc"}}
+    out = hs.clean_room_scan(ai, ["armchair", "box"], ["parchet_stejar"], ["vopsea_alb"])
+    a, b = out["objects"]
+    assert a["kind"] == "armchair" and a["against"] == "left" and a["u"] == 1 and a["v"] == 0 and a["w"] == 600
+    assert a["color"] == "#3a5f3a"
+    assert b["kind"] == "box" and b["against"] == "none" and b["color"] is None
+    assert out["finishes"] == {"floor": "parchet_stejar", "wall": None, "wall_color": None, "floor_color": "#aabbcc"}
+
+
+def test_clean_room_scan_rejects_non_dict_and_caps_count():
+    with pytest.raises(hs.StudioError):
+        hs.clean_room_scan([], ["box"], [], [])
+    out = hs.clean_room_scan({"objects": [{"kind": "box"}] * 50}, ["box"], [], [])
+    assert len(out["objects"]) == 30
