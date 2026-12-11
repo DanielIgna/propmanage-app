@@ -18,6 +18,7 @@ import TourBar from "./TourBar";
 import Elevation from "./Elevation";
 import { MATERIALS, scaleModel } from "./studioLib";
 import { findElement, isLocked } from "./model/schema";
+import { technicalSheets, printSheets } from "./model/techplan";
 import useStudioStore, { errMsg } from "./model/useStudioStore";
 import { TOOLS, TOOL_BY_KEY, toolTitle } from "./tools";
 import { PANELS } from "./panels";
@@ -190,6 +191,13 @@ function Editor() {
       readOnly={!canEdit} fitSignal={fitSignal} products={products} eye={walk ? eye : null}
       onGoView={(view === "split" || view === "3d") ? (v) => api3d.current?.goTo(v, 1100) : undefined} plan={planKey} mark={mark} />
   );
+  const printPlans = (only) => {
+    const m = modelRef.current;
+    if (!(m.walls || []).length && !(m.fixtures || []).length) { toast.error("Planul e gol: desenează întâi pereții."); return; }
+    const sheets = technicalSheets(m, { project: proj.name, author: user?.name || "" }, only ? ["arhitectura", only] : null);
+    printSheets(sheets, `${proj.name || "Proiect"} - planse`);
+    toast.success(`${sheets.length === 1 ? "O planșă" : `${sheets.length} planșe`} A3: alege „Salvează ca PDF” în fereastra de printare.`);
+  };
   const three = (
     <div className="relative h-full w-full">
       <View3D model={model} setModel={setModel} checkpoint={checkpoint} selection={selection} setSelection={setSelection}
@@ -215,7 +223,7 @@ function Editor() {
           className="min-w-[8rem] max-w-xs flex-1 rounded px-1.5 py-0.5 text-sm font-semibold hover:bg-slate-50 focus:bg-white focus:outline-sky-500" />
         <VariantMenu proj={proj} setProj={setProj} canEdit={canEdit} flush={flush} pending={pending} nav={nav} />
         <LevelMenu model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} onSwitch={() => { setSelection(null); setPlacing(null); setWalk(false); setFitSignal((s) => s + 1); }} />
-        <PlanMenu model={model} plan={planKey} setPlan={setPlanKey} onPick={() => setXray(true)} />
+        <PlanMenu model={model} plan={planKey} setPlan={setPlanKey} onPick={() => setXray(true)} onPrint={printPlans} />
         <span className={`hidden text-[11px] sm:inline ${saveState === "error" ? "text-red-600" : "text-slate-400"}`} data-testid="studio-save-state">
           {!canEdit ? "doar vizualizare" : SAVE_LABEL[saveState]}
         </span>

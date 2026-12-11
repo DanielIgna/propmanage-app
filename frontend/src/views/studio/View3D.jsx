@@ -39,13 +39,23 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick, xray }) {
   const len = b - a, h = y1 - seg.y0;
   const fa = w.finish?.a || DEFAULT_WALL, fb = w.finish?.b || DEFAULT_WALL;
   const mats = useDisposable(() => {
+    if (xray) {
+      // sticlă: fețe ușor albăstrui, muchia de sus (grosimea peretelui) mai vizibilă
+      const glass = (color, opacity) => xrayMat(new THREE.MeshPhysicalMaterial({
+        color, roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.1, side: THREE.DoubleSide,
+        emissive: selected ? new THREE.Color("#0ea5e9") : new THREE.Color("#000000"), emissiveIntensity: selected ? 0.35 : 0,
+      }), opacity);
+      const cap = glass("#7dd3fc", 0.55), face = glass("#e0f2fe", 0.16);
+      return [cap, cap, cap, cap, face, face];
+    }
     const cap = new THREE.MeshStandardMaterial({ color: low ? "#64748b" : "#e5e7eb", roughness: 0.9 });
     const ma = new THREE.MeshStandardMaterial({ map: textureFor(fa, len, h), roughness: 0.85 });
     const mb = new THREE.MeshStandardMaterial({ map: textureFor(fb, len, h), roughness: 0.85 });
     if (selected) { ma.emissive = new THREE.Color("#0ea5e9"); ma.emissiveIntensity = 0.15; mb.emissive = ma.emissive; mb.emissiveIntensity = 0.15; }
-    if (xray) for (const m of [cap, ma, mb]) xrayMat(m, 0.18);
     return [cap, cap, cap, cap, ma, mb];
   }, [fa, fb, len, h, low, selected, xray]);
+  const edges = useDisposable(() => (xray && h > 0.5 && len > 0.5
+    ? new THREE.EdgesGeometry(new THREE.BoxGeometry(len * M, h * M, t * M)) : null), [xray, len, h, t]);
   if (h <= 0.5 || len <= 0.5) return null;
   const mid = pointOnWall(w, (a + b) / 2);
   return (
@@ -53,7 +63,8 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick, xray }) {
       position={[mid.x * M, ((seg.y0 + y1) / 2) * M, mid.y * M]}
       rotation={[0, -wallAngle(w), 0]}
       material={mats}
-      castShadow={!xray} receiveShadow
+      renderOrder={xray ? 2 : 0}
+      castShadow={!xray} receiveShadow={!xray}
       onClick={(e) => {
         e.stopPropagation();
         const idx = e.face?.materialIndex;
@@ -63,6 +74,11 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick, xray }) {
       onPointerOut={painting ? () => { document.body.style.cursor = ""; } : undefined}
     >
       <boxGeometry args={[len * M, h * M, t * M]} />
+      {edges && (
+        <lineSegments geometry={edges} renderOrder={3} raycast={() => null}>
+          <lineBasicMaterial color={selected ? "#0284c7" : "#38bdf8"} transparent opacity={0.9} depthWrite={false} />
+        </lineSegments>
+      )}
     </mesh>
   );
 }

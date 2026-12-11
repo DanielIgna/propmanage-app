@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { Layers, ChevronDown, Plus, Pencil, Trash2, Copy, Check, Star, Loader2, FileStack } from "lucide-react";
+import { Layers, ChevronDown, Plus, Pencil, Trash2, Copy, Check, Star, Loader2, FileStack, Printer } from "lucide-react";
 import { PLANS, planCounts } from "./model/schema";
 import { toast } from "sonner";
 import { API } from "../DashShared";
@@ -92,7 +92,7 @@ export function LevelMenu({ model, modelRef, commit, canEdit, onSwitch }) {
  * „Planuri”: arată doar instalațiile unui plan (electric, iluminat, apă...), în 2D și 3D.
  * Alegerea unui plan pornește Raze X, ca traseele din pereți și podea să se vadă.
  */
-export function PlanMenu({ model, plan, setPlan, onPick }) {
+export function PlanMenu({ model, plan, setPlan, onPick, onPrint }) {
   const { open, setOpen, ref } = useDropdown();
   const counts = useMemo(() => planCounts(model), [model.fixtures, model.runs]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = plan && PLANS[plan];
@@ -116,6 +116,18 @@ export function PlanMenu({ model, plan, setPlan, onPick }) {
               <span className="text-[11px] text-slate-400">{counts[k] || ""}</span>
             </button>
           ))}
+          {onPrint && (
+            <div className="mt-1 border-t border-slate-100 pt-1">
+              <button type="button" className={row} onClick={() => { setOpen(false); onPrint(null); }} data-testid="plan-print-all">
+                <Printer className="h-4 w-4 text-slate-500" />Planșe tehnice (PDF)
+              </button>
+              {cur && (
+                <button type="button" className={row} onClick={() => { setOpen(false); onPrint(plan); }} data-testid="plan-print-one">
+                  <Printer className="h-4 w-4" style={{ color: cur.color }} /><span className="truncate">Doar planul acesta (PDF)</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
