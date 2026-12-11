@@ -50,7 +50,7 @@ export function segDist(p1, q1, p2, q2) {
 }
 
 /** Punctele 3D ale unui traseu (z implicit după tip). */
-const pts3 = (r) => arr(r.points).map((p) => [p[0], p[1], p[2] ?? RUN_Z[r.type] ?? 0]);
+export const pts3 = (r) => arr(r.points).map((p) => [p[0], p[1], p[2] ?? RUN_Z[r.type] ?? 0]);
 
 /** Golurile (uși, ferestre) ca dreptunghiuri verticale pe perete. */
 function openingBoxes(model) {

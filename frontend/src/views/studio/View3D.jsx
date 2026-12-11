@@ -593,6 +593,59 @@ function Item({ it, selected, image, modelUrl, onDown }) {
   );
 }
 
+// ------------------------------------------------------------------ zone de remediat și marcaje
+const ZONE_COLOR = { fix: "#dc2626", limit: "#d97706", note: "#0284c7" };
+const toScene = (at) => [at[0] * M, (at[2] || 0) * M, at[1] * M];
+
+/** Halou pulsatoriu, vizibil și prin pereți (fără test de adâncime), ca să atragă privirea. */
+function Halo({ color, phase }) {
+  const ref = useRef(null);
+  useFrame(({ clock }) => {
+    if (!ref.current) return;
+    const k = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 3 + phase);
+    ref.current.scale.setScalar(0.85 + 0.35 * k);
+    ref.current.material.opacity = 0.18 + 0.22 * k;
+  });
+  return (
+    <mesh ref={ref} renderOrder={20} raycast={noRay}>
+      <sphereGeometry args={[0.22, 20, 14]} />
+      <meshBasicMaterial color={color} transparent opacity={0.3} depthWrite={false} depthTest={false} />
+    </mesh>
+  );
+}
+
+function Pin({ at, color, halo, phase = 0, onClick, title }) {
+  const p = toScene(at);
+  const click = (e) => { e.stopPropagation(); onClick?.(); };
+  return (
+    <group position={p}>
+      {halo && <Halo color={color} phase={phase} />}
+      <mesh position={[0, 0.25, 0]} raycast={noRay}>
+        <cylinderGeometry args={[0.008, 0.008, 0.5, 6]} />
+        <meshBasicMaterial color={color} />
+      </mesh>
+      <mesh position={[0, 0.52, 0]} onClick={click} renderOrder={21} userData={{ title }}>
+        <sphereGeometry args={[0.06, 16, 12]} />
+        <meshBasicMaterial color={color} depthTest={false} transparent opacity={0.95} />
+      </mesh>
+    </group>
+  );
+}
+
+function Zones({ zones, flags, onZone }) {
+  return (
+    <group>
+      {(zones || []).filter((z) => z.source !== "marcaj" && z.at).map((z, i) => (
+        <Pin key={z.id} at={z.at} color={ZONE_COLOR[z.level]} halo phase={i * 0.7} title={z.msg} onClick={() => onZone?.(z)} />
+      ))}
+      {(flags || []).map((f, i) => (
+        <Pin key={f.id} at={f.at} color={ZONE_COLOR[f.kind] || ZONE_COLOR.note} halo={f.kind !== "note"} phase={i * 0.9} title={f.text}
+          onClick={() => onZone?.({ id: `m:${f.id}`, level: f.kind, source: "marcaj", msg: f.text, at: f.at, ref: f.ref, flag: f.id })} />
+      ))}
+    </group>
+  );
+}
+
 // ------------------------------------------------------------------ scenă
 function Capture({ apiRef, center, rooms, span }) {
   const { gl, scene, camera, controls } = useThree();
@@ -616,6 +669,18 @@ function Capture({ apiRef, center, rooms, span }) {
           }
         } else camera.position.set(center[0] + span * 0.7, span * 0.9 + 2, center[1] + span * 0.9 + 1);
         if (controls) { controls.target.copy(target); controls.update(); } else camera.lookAt(target);
+      },
+      // aduce camera aproape de un punct din model ([x, y, z] în cm), păstrând direcția din care privești
+      focus: (at) => {
+        if (!at) return;
+        const t = new THREE.Vector3(at[0] * M, (at[2] || 0) * M, at[1] * M);
+        const from = controls ? controls.target : t;
+        const dir = camera.position.clone().sub(from);
+        if (dir.lengthSq() < 1e-6) dir.set(1, 1, 1);
+        dir.normalize();
+        if (dir.y < 0.35) { dir.y = 0.35; dir.normalize(); }
+        camera.position.copy(t).addScaledVector(dir, 3);
+        if (controls) { controls.target.copy(t); controls.update(); } else camera.lookAt(t);
       },
     };
     return () => { if (apiRef) apiRef.current = null; };
@@ -795,8 +860,9 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
-  walk = false, moveRef, onPose, xray = false, plan = null,
+  walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone,
 }) {
+  const pinDown = useRef(null);
   const [orbitOff, setOrbitOff] = useState(false);
   const walls = model.walls || [];
   const openings = model.openings || [];
@@ -813,7 +879,7 @@ export default function View3D({
   const modelOf = (it) => (it.product_id ? (products || []).find((p) => p.id === it.product_id)?.model_url : null) || it.model || null;
 
   const pick = (sel) => {
-    if (walk) return;
+    if (walk || pinMode) return;
     if (paint && sel.type === "wall" && sel.side) { onPaint?.({ wall: sel.id, side: sel.side }); return; }
     if (paint && sel.type === "room") { onPaint?.({ room: sel.id }); return; }
     setSelection({ type: sel.type, id: sel.id });
@@ -838,7 +904,7 @@ export default function View3D({
       dpr={[1, 2]}
       gl={{ preserveDrawingBuffer: true, antialias: true }}
       camera={{ position: [center[0] + span * 0.7, span * 0.9 + 2, center[1] + span * 0.9 + 1], fov: 50, near: 0.05, far: 500 }}
-      onPointerMissed={() => !paint && !walk && setSelection(null)}
+      onPointerMissed={() => !paint && !walk && !pinMode && setSelection(null)}
       onPointerUp={endDrag}
       data-testid="studio-view3d"
     >
@@ -854,6 +920,16 @@ export default function View3D({
       <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
       <Walker walk={walk} model={model} apiRef={apiRef} moveRef={moveRef} onPose={onPose} controlsOff={setOrbitOff} />
 
+      <Zones zones={zones} flags={flags} onZone={pinMode ? null : onZone} />
+      {/* în modul marcaj, primul obiect atins (cel mai apropiat) dă punctul; un click fără tragere îl pune */}
+      <group
+        onPointerDown={pinMode ? (e) => { e.stopPropagation(); pinDown.current = { p: e.point.clone(), x: e.clientX, y: e.clientY }; } : undefined}
+        onPointerUp={pinMode ? (e) => {
+          e.stopPropagation();
+          const d = pinDown.current; pinDown.current = null;
+          if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
+          onPin?.([d.p.x / M, d.p.z / M, Math.max(0, d.p.y / M)]);
+        } : undefined}>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.01, center[1]]} receiveShadow onPointerMove={onGroundMove}>
         <planeGeometry args={[span * 6, span * 6]} />
         <meshStandardMaterial color="#e2e8f0" roughness={1} />
@@ -879,6 +955,7 @@ export default function View3D({
       {items.map((it) => (
         <Item key={it.id} it={it} image={imageOf(it.product_id)} modelUrl={modelOf(it)} selected={selection?.type === "item" && selection.id === it.id}
           onDown={(e) => {
+            if (pinMode) return;
             e.stopPropagation();
             if (paint || walk) return;
             setSelection({ type: "item", id: it.id });
@@ -887,6 +964,7 @@ export default function View3D({
             setDragId(it.id);
           }} />
       ))}
+      </group>
     </Canvas>
   );
 }
