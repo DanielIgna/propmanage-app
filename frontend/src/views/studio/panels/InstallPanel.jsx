@@ -1,12 +1,68 @@
 /** Panoul Instalații: puncte și trasee pe discipline. Click pe un tip → plasare pe plan. */
+import { useMemo } from "react";
+import { toast } from "sonner";
+import { Zap, Route, Eraser, AlertTriangle } from "lucide-react";
 import { DISCIPLINES, ELEMENT_TYPES } from "../model/schema";
+import { circuitsOf, autoAssign, routeAll, routeCircuit, clearAutoRuns } from "../model/circuits";
 
 const GROUPS = Object.entries(DISCIPLINES).filter(([d]) => d !== "arhitectura" && d !== "mobilier");
+
+/** Circuitele electrice: împărțire automată, traseu automat al cablurilor din tablou, verificări. */
+function Circuits({ ctx }) {
+  const { model, modelRef, commit, canEdit, setSelection } = ctx;
+  const { list, unassigned } = useMemo(() => circuitsOf(model), [model.fixtures, model.runs]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!list.length && !unassigned.length) return null;
+  const hasAuto = (model.runs || []).some((r) => r.auto);
+  const route = (fn) => {
+    const r = fn(modelRef.current);
+    if (r.error) toast.error(r.error); else commit(r.model);
+  };
+  const btn = "flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-[11px] hover:bg-slate-50 disabled:opacity-40";
+  return (
+    <div className="rounded-lg border border-red-100 bg-red-50/40 p-2" data-testid="studio-circuits">
+      <h4 className="mb-1 flex items-center gap-1 text-xs font-semibold text-red-700"><Zap className="h-3.5 w-3.5" />Circuite electrice</h4>
+      {unassigned.length > 0 && <p className="mb-1 text-[11px] text-slate-600">{unassigned.length === 1 ? "Un punct" : `${unassigned.length} puncte`} fără circuit.</p>}
+      <div className="mb-2 flex flex-wrap gap-1">
+        <button type="button" className={btn} disabled={!canEdit || !unassigned.length} onClick={() => commit(autoAssign(modelRef.current))} data-testid="circuits-assign">
+          <Zap className="h-3 w-3" />Împarte pe circuite
+        </button>
+        <button type="button" className={btn} disabled={!canEdit || !list.length} onClick={() => route(routeAll)} data-testid="circuits-route">
+          <Route className="h-3 w-3" />Trasează cablurile
+        </button>
+        {hasAuto && (
+          <button type="button" className={btn} disabled={!canEdit} onClick={() => commit(clearAutoRuns(modelRef.current))} title="Cablurile desenate de mână rămân">
+            <Eraser className="h-3 w-3" />Șterge traseele automate
+          </button>
+        )}
+      </div>
+      <div className="space-y-1">
+        {list.map((c) => (
+          <div key={c.id} className="rounded bg-white px-2 py-1 text-[11px]" data-testid="circuit-row">
+            <div className="flex items-center gap-1">
+              <button type="button" className="font-semibold hover:underline" title="Selectează primul punct"
+                onClick={() => setSelection({ type: "fixture", id: c.points[0].id })}>{c.id}</button>
+              <span className="text-slate-600">{c.spec.label} · {c.points.length === 1 ? "1 punct" : `${c.points.length} puncte`}</span>
+              <span className="ml-auto text-slate-500">{c.spec.breaker} A · {c.spec.section} mm²</span>
+              {canEdit && (
+                <button type="button" aria-label={`Trasează ${c.id}`} title="Retrasează circuitul" className="p-0.5 text-slate-400 hover:text-sky-600"
+                  onClick={() => route((m) => routeCircuit(m, c.id))}><Route className="h-3 w-3" /></button>
+              )}
+            </div>
+            {c.length > 0 && <p className="text-slate-500">Cablu {c.length.toFixed(1)} m · cădere de tensiune {c.drop.toFixed(1)}%</p>}
+            {c.warnings.map((w) => <p key={w} className="flex items-start gap-1 text-amber-700"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />{w}</p>)}
+          </div>
+        ))}
+      </div>
+      <p className="mt-1 text-[10px] text-slate-400">Valori orientative. Proiectul de execuție îl semnează un electrician autorizat.</p>
+    </div>
+  );
+}
 
 export default function InstallPanel({ ctx }) {
   const { startPlace, canEdit, placing } = ctx;
   return (
     <div className="space-y-3">
+      <Circuits ctx={ctx} />
       <p className="text-[11px] text-slate-500">
         Punctele de perete se lipesc singure de fața cea mai apropiată (Shift = liber). Traseele: click pe puncte, Enter termină.
       </p>
