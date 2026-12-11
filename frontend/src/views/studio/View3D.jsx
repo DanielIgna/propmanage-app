@@ -269,12 +269,12 @@ function Run3D({ r, selected, onPick }) {
   );
 }
 
-function Installations({ model, selection, onPick }) {
+function Installations({ model, selection, onPick, plan }) {
   const isSel = (t, id) => selection?.type === t && selection.id === id;
   return (
     <group>
-      {visible(model, "fixtures").map((f) => <Fixture3D key={f.id} f={f} selected={isSel("fixture", f.id)} onPick={onPick} />)}
-      {visible(model, "runs").map((r) => <Run3D key={r.id} r={r} selected={isSel("run", r.id)} onPick={onPick} />)}
+      {visible(model, "fixtures", plan).map((f) => <Fixture3D key={f.id} f={f} selected={isSel("fixture", f.id)} onPick={onPick} />)}
+      {visible(model, "runs", plan).map((r) => <Run3D key={r.id} r={r} selected={isSel("run", r.id)} onPick={onPick} />)}
     </group>
   );
 }
@@ -779,7 +779,7 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
-  walk = false, moveRef, onPose, xray = false,
+  walk = false, moveRef, onPose, xray = false, plan = null,
 }) {
   const [orbitOff, setOrbitOff] = useState(false);
   const walls = model.walls || [];
@@ -859,7 +859,7 @@ export default function View3D({
         <Wall key={w.id} w={w} openings={openings} wallHeight={wallHeight} low={lowWalls} painting={paint}
           selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} xray={xray} />
       ))}
-      <Installations model={model} selection={selection} onPick={pick} />
+      <Installations model={model} selection={selection} onPick={pick} plan={plan} />
       {items.map((it) => (
         <Item key={it.id} it={it} image={imageOf(it.product_id)} modelUrl={modelOf(it)} selected={selection?.type === "item" && selection.id === it.id}
           onDown={(e) => {

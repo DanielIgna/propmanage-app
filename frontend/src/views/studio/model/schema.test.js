@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   MODEL_VERSION, ELEMENT_TYPES, FIXTURE_TYPES, RUN_TYPES, emptyModel, makeFixture, makeRun, migrateModel,
-  findElement, updateElement, removeElement, visible,
+  findElement, updateElement, removeElement, visible, planCounts,
 } from "./schema";
 import { polygonArea, projectOnWall, quantities } from "../studioLib";
 
@@ -101,4 +101,25 @@ test("geometrie: arie, proiecție pe perete, cantități", () => {
   assert.equal(p.dist, 50);
   const q = quantities(migrateModel(v1()));
   assert.ok(Math.abs(q.floors.parchet_stejar - 12) < 1e-6);
+});
+
+test("planuri: filtrul păstrează doar instalațiile planului ales, iar fără plan nu schimbă nimic", () => {
+  const m = {
+    ...emptyModel(),
+    fixtures: [{ id: "p", type: "priza" }, { id: "l", type: "lampa" }, { id: "d", type: "doza" }, { id: "c", type: "calorifer" }],
+    runs: [{ id: "k", type: "cablu", points: [] }, { id: "t", type: "teava_tur", points: [] }],
+    items: [{ id: "i" }],
+  };
+  assert.equal(visible(m, "fixtures").length, 4);
+  assert.deepEqual(visible(m, "fixtures", "iluminat").map((f) => f.id), ["l", "d"]);
+  assert.deepEqual(visible(m, "fixtures", "electric").map((f) => f.id), ["p", "d"]);
+  assert.deepEqual(visible(m, "runs", "incalzire").map((r) => r.id), ["t"]);
+  assert.equal(visible(m, "items", "apa").length, 1); // mobilierul nu e filtrat de plan
+  assert.equal(visible(m, "fixtures", "inexistent").length, 4);
+  // straturile ascunse rămân ascunse și în plan
+  assert.equal(visible({ ...m, layers: { ...m.layers, electric: false } }, "fixtures", "iluminat").length, 0);
+  const n = planCounts(m);
+  assert.equal(n.iluminat, 3);
+  assert.equal(n.incalzire, 2);
+  assert.equal(n.gaz, 0);
 });

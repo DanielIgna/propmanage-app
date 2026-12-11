@@ -100,7 +100,7 @@ export function hugWall(item, walls) {
 
 export default function Plan2D({
   model, setModel, checkpoint, tool, setTool, selection, setSelection, planUrl, placing, onCalibrate,
-  readOnly, fitSignal, products, eye, onGoView,
+  readOnly, fitSignal, products, eye, onGoView, plan = null,
 }) {
   const svgRef = useRef(null);
   const [vb, setVb] = useState(null);
@@ -116,8 +116,8 @@ export default function Plan2D({
   const openings = model.openings || [];
   const rooms = model.rooms || [];
   const items = model.items || [];
-  const fixtures = visible(model, "fixtures");
-  const runs = visible(model, "runs");
+  const fixtures = visible(model, "fixtures", plan);
+  const runs = visible(model, "runs", plan);
   const drawingRun = tool === "place" && placing?.run;
 
   // --------------------------------------------------------------- viewport

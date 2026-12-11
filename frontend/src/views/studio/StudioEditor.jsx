@@ -21,7 +21,7 @@ import { findElement, isLocked } from "./model/schema";
 import useStudioStore, { errMsg } from "./model/useStudioStore";
 import { TOOLS, TOOL_BY_KEY, toolTitle } from "./tools";
 import { PANELS } from "./panels";
-import { LevelMenu, VariantMenu } from "./ProjectMenus";
+import { LevelMenu, PlanMenu, VariantMenu } from "./ProjectMenus";
 import { useBlobUrl } from "./ui";
 
 const SAVE_LABEL = { saved: "Salvat", saving: "Se salvează…", dirty: "Modificări nesalvate", error: "Salvare eșuată" };
@@ -46,6 +46,7 @@ function Editor() {
   const [fitSignal, setFitSignal] = useState(0);
   const [lowWalls, setLowWalls] = useState(false);
   const [xray, setXray] = useState(false);
+  const [planKey, setPlanKey] = useState(null); // planul de instalații evidențiat (cheie din PLANS) sau null = toate
   const [paint, setPaint] = useState(null); // {key, target:'wall'|'floor'}
   const [products, setProducts] = useState([]);
   const [library, setLibrary] = useState([]); // modele 3D libere găzduite în /studio-models
@@ -186,13 +187,13 @@ function Editor() {
     <Plan2D model={model} setModel={setModel} checkpoint={checkpoint} tool={canEdit ? tool : "select"} setTool={setTool}
       selection={selection} setSelection={setSelection} planUrl={planUrl} placing={placing} onCalibrate={onCalibrate}
       readOnly={!canEdit} fitSignal={fitSignal} products={products} eye={walk ? eye : null}
-      onGoView={(view === "split" || view === "3d") ? (v) => api3d.current?.goTo(v, 1100) : undefined} />
+      onGoView={(view === "split" || view === "3d") ? (v) => api3d.current?.goTo(v, 1100) : undefined} plan={planKey} />
   );
   const three = (
     <div className="relative h-full w-full">
       <View3D model={model} setModel={setModel} checkpoint={checkpoint} selection={selection} setSelection={setSelection}
         lowWalls={lowWalls} paint={paint} onPaint={onPaint} apiRef={api3d} products={products} readOnly={!canEdit}
-        walk={walk} moveRef={moveRef} onPose={setEye} xray={xray} />
+        walk={walk} moveRef={moveRef} onPose={setEye} xray={xray} plan={planKey} />
       <TourBar model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} api3d={api3d} walk={walk} setWalk={(f) => { setWalk(f); setEye(null); }} moveRef={moveRef} />
       <div className="absolute left-2 top-2 flex gap-1">
         <button type="button" onClick={() => setLowWalls((v) => !v)} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">{lowWalls ? "Pereți întregi" : "Pereți joși"}</button>
@@ -213,6 +214,7 @@ function Editor() {
           className="min-w-[8rem] max-w-xs flex-1 rounded px-1.5 py-0.5 text-sm font-semibold hover:bg-slate-50 focus:bg-white focus:outline-sky-500" />
         <VariantMenu proj={proj} setProj={setProj} canEdit={canEdit} flush={flush} pending={pending} nav={nav} />
         <LevelMenu model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} onSwitch={() => { setSelection(null); setPlacing(null); setWalk(false); setFitSignal((s) => s + 1); }} />
+        <PlanMenu model={model} plan={planKey} setPlan={setPlanKey} onPick={() => setXray(true)} />
         <span className={`hidden text-[11px] sm:inline ${saveState === "error" ? "text-red-600" : "text-slate-400"}`} data-testid="studio-save-state">
           {!canEdit ? "doar vizualizare" : SAVE_LABEL[saveState]}
         </span>

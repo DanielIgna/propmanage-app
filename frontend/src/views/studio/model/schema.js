@@ -269,8 +269,18 @@ export function removeElement(model, type, id) {
   return out;
 }
 
-/** Elementele vizibile ale unei colecții, după straturile active. */
-export function visible(model, collection) {
+/**
+ * Elementele vizibile ale unei colecții, după straturile active.
+ * `plan` (opțional, cheie din PLANS): la instalații rămân doar cele din planul ales.
+ */
+export function visible(model, collection, plan = null) {
   const layers = model.layers || {};
-  return arr(model[collection]).filter((el) => layers[disciplineOf(collection, el)] !== false);
+  const onlyPlan = plan && PLANS[plan] && (collection === "fixtures" || collection === "runs");
+  return arr(model[collection]).filter((el) => layers[disciplineOf(collection, el)] !== false && (!onlyPlan || inPlan(plan, el)));
+}
+
+/** Câte elemente (fixtures + trasee) are fiecare plan pe nivelul activ. */
+export function planCounts(model) {
+  const els = [...arr(model.fixtures), ...arr(model.runs)];
+  return Object.fromEntries(Object.keys(PLANS).map((k) => [k, els.filter((el) => inPlan(k, el)).length]));
 }

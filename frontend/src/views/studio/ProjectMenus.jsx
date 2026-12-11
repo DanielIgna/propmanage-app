@@ -2,9 +2,10 @@
  * Meniurile din antetul editorului: etajele proiectului (comutare, + deasupra / + dedesubt,
  * redenumire, ștergere) și variantele (clone ale proiectului lucrate în paralel, una „aleasă”).
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { Layers, ChevronDown, Plus, Pencil, Trash2, Copy, Check, Star, Loader2 } from "lucide-react";
+import { Layers, ChevronDown, Plus, Pencil, Trash2, Copy, Check, Star, Loader2, FileStack } from "lucide-react";
+import { PLANS, planCounts } from "./model/schema";
 import { toast } from "sonner";
 import { API } from "../DashShared";
 import { listLevels, switchLevel, addLevel, renameLevel, deleteLevel, MAX_LEVELS } from "./model/levels";
@@ -81,6 +82,40 @@ export function LevelMenu({ model, modelRef, commit, canEdit, onSwitch }) {
             </button>
           )}
           {full && <p className="px-3 pb-1 text-[11px] text-slate-400">Maxim {MAX_LEVELS} niveluri.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * „Planuri”: arată doar instalațiile unui plan (electric, iluminat, apă...), în 2D și 3D.
+ * Alegerea unui plan pornește Raze X, ca traseele din pereți și podea să se vadă.
+ */
+export function PlanMenu({ model, plan, setPlan, onPick }) {
+  const { open, setOpen, ref } = useDropdown();
+  const counts = useMemo(() => planCounts(model), [model.fixtures, model.runs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cur = plan && PLANS[plan];
+  const choose = (k) => { setPlan(k); setOpen(false); if (k) onPick?.(k); };
+  return (
+    <div ref={ref} className="relative" data-testid="studio-plans">
+      <button type="button" className={pill} onClick={() => setOpen((o) => !o)} title="Planuri de instalații"
+        style={cur ? { borderColor: cur.color, color: cur.color } : undefined}>
+        <FileStack className="h-3.5 w-3.5" /><span className="max-w-[9rem] truncate">{cur ? cur.label : "Planuri"}</span><ChevronDown className="h-3 w-3" />
+      </button>
+      {open && (
+        <div className={`${menu} right-0`}>
+          <button type="button" className={`${row} ${!plan ? "bg-sky-50" : ""}`} onClick={() => choose(null)} data-testid="plan-item">
+            <span className="w-4">{!plan && <Check className="h-4 w-4 text-sky-600" />}</span>Toate instalațiile
+          </button>
+          {Object.entries(PLANS).map(([k, p]) => (
+            <button key={k} type="button" className={`${row} ${plan === k ? "bg-sky-50" : ""}`} onClick={() => choose(k)} data-testid="plan-item">
+              <span className="w-4">{plan === k && <Check className="h-4 w-4 text-sky-600" />}</span>
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.color }} />
+              <span className="flex-1 truncate">{p.label}</span>
+              <span className="text-[11px] text-slate-400">{counts[k] || ""}</span>
+            </button>
+          ))}
         </div>
       )}
     </div>
