@@ -4,7 +4,8 @@
  * Doar citire, fără cont. Se încarcă numai în browser (Three.js), prin lazy din pagină.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play, Check, Lock } from "lucide-react";
+import { stepAccess } from "./upsell";
 import View3D from "../View3D";
 import { MountOnce } from "../../../components/MountOnce";
 import { demoModel } from "./demoModel";
@@ -129,7 +130,11 @@ function StepInfo({ step, data, plan, setPlan }) {
  * @param {string} [props.height] clasa de înălțime pentru zona 3D
  * @param {React.ReactNode} [props.cta] buton/link afișat sub pași (ex. „Vezi pachetele”)
  */
-export default function StudioDemo({ autoplay = true, height = "h-[420px] lg:h-[560px]", cta = null }) {
+/**
+ * userPack: pachetul clientului ("free" | "basic" | …) sau null pentru vizitatori; cu userPack, pașii din afara
+ * pachetului arată lacăt și „Deblochează cu X” (onUnlock(pack)). startStep: id-ul pasului de pornire.
+ */
+export default function StudioDemo({ autoplay = true, height = "h-[420px] lg:h-[560px]", cta = null, userPack = null, onUnlock = null, startStep = null }) {
   const today = isoDay(new Date());
   const model = useMemo(() => demoModel(today), [today]);
   const data = useMemo(() => {
@@ -145,12 +150,13 @@ export default function StudioDemo({ autoplay = true, height = "h-[420px] lg:h-[
     };
   }, [model, today]);
 
-  const [i, setI] = useState(0);
+  const [i, setI] = useState(() => Math.max(0, STEPS.findIndex((s) => s.id === startStep)));
   const [playing, setPlaying] = useState(autoplay);
   const [plan, setPlan] = useState("electric");
   const [selection, setSelection] = useState(null);
   const api = useRef(null);
   const step = STEPS[i];
+  const access = stepAccess(step, userPack);
 
   // camera și selecția pentru pasul curent (apiRef apare după montarea Canvas-ului)
   useEffect(() => {
@@ -200,6 +206,7 @@ export default function StudioDemo({ autoplay = true, height = "h-[420px] lg:h-[
         <div className="flex items-center gap-2">
           <span className="text-[11px] text-white/50">Pasul {i + 1} din {STEPS.length}</span>
           <span className="flex-1" />
+          {access && !access.included && <Lock className="h-3.5 w-3.5 text-white/60" aria-label="Nu e inclus în pachetul tău" />}
           {step.packs.map((p) => <Badge key={p} pack={p} />)}
         </div>
         <h3 className="text-xl font-semibold leading-tight" data-testid="studio-demo-title">{step.title}</h3>
@@ -211,6 +218,14 @@ export default function StudioDemo({ autoplay = true, height = "h-[420px] lg:h-[
             {step.gets.map((g) => <li key={g} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-[#d4ff3a]" />{g}</li>)}
           </ul>
         </div>
+        {access && (access.included ? (
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-[#d4ff3a]" data-testid="studio-demo-included"><Check className="h-3.5 w-3.5" />Inclus în pachetul tău</p>
+        ) : (
+          <button type="button" onClick={() => { setPlaying(false); onUnlock?.(access.unlock); }} data-testid="studio-demo-unlock"
+            className="flex items-center justify-center gap-1.5 rounded-full border border-[#d4ff3a]/60 px-3 py-2 text-sm font-semibold text-[#d4ff3a] hover:bg-[#d4ff3a]/10">
+            <Lock className="h-3.5 w-3.5" />Deblochează cu {PACKS[access.unlock]?.label || access.unlock}
+          </button>
+        ))}
         <div className="mt-auto flex items-center gap-2 pt-2">
           <button type="button" onClick={() => go(i - 1)} className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Pasul anterior"><ChevronLeft className="h-4 w-4" /></button>
           <button type="button" onClick={() => setPlaying((v) => !v)} className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label={playing ? "Pauză" : "Redă"} data-testid="studio-demo-play">

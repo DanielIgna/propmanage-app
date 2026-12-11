@@ -12,6 +12,7 @@ import { chapterForNextStep } from "../../lib/houseHealthAxis";
 import { HouseHealthAxisPreview } from "../../components/HouseHealthAxisCard";
 import { API } from "../DashShared";
 import { formatApiError } from "../../auth";
+import { demoHook } from "../studio/demo/upsell";
 
 const TONE_DOT = { lime: "bg-[#ccff00]", amber: "bg-amber-400", sky: "bg-sky-400", rose: "bg-rose-400" };
 
@@ -281,8 +282,14 @@ export const HomeSkeleton = () => (
 // Demo 3D: prezentarea ghidată din Studio (apartament demo), ca clientul să vadă ce primește în fiecare pachet.
 const StudioDemo = lazy(() => import("../studio/demo/StudioDemo"));
 
-const DemoCard = ({ act }) => {
+// Abonat activ → cardul demo nu mai apare (ar fi doar reclamă la ce are deja).
+const isSubscribed = (d) => !!(d?.plan?.subscription_active || d?.copilot?.subscription?.active);
+
+// Cardul e arătat doar clienților fără abonament: pașii din afara Free au lacăt și „Deblochează”.
+const DemoCard = ({ act, d }) => {
   const [open, setOpen] = useState(false);
+  const hook = demoHook(d?.completeness);
+  const unlock = act ? () => { setOpen(false); act("hhUpgrade"); } : null;
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
@@ -294,6 +301,7 @@ const DemoCard = ({ act }) => {
       <Card tone="dark" tid="v3-demo-card">
         <Overline className="!text-white/50">Demo 3D · 2 minute</Overline>
         <h2 className="mt-2 xos-display text-xl lg:text-2xl font-medium tracking-tight">Vezi ce primești în fiecare pachet</h2>
+        {hook && <p className="mt-2 rounded-xl bg-[#d4ff3a]/10 px-3 py-2 text-sm text-[#d4ff3a]" data-testid="v3-demo-hook">{hook.text}</p>}
         <p className="mt-2 text-sm text-white/70">Un apartament demo în 3D: planul, instalațiile din pereți, fișele echipamentelor, problemele de remediat și sănătatea fiecărei camere.</p>
         <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wider">
           <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-800">Free</span>
@@ -312,7 +320,7 @@ const DemoCard = ({ act }) => {
           </div>
           <div className="mx-auto w-full max-w-7xl min-h-0 flex-1 overflow-auto">
             <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-white/60">Se încarcă prezentarea…</div>}>
-              <StudioDemo height="h-[50vh] lg:h-[calc(100vh-140px)]" />
+              <StudioDemo height="h-[50vh] lg:h-[calc(100vh-140px)]" userPack="free" onUnlock={unlock} startStep={hook?.step || null} />
             </Suspense>
           </div>
         </div>
@@ -333,11 +341,12 @@ export const HomeV3 = ({ d, go, act, explain }) => {
           <Primary className="mt-4" full onClick={() => act("addProperty")} tid="v2-hero-cta"><Plus className="w-4 h-4" /> Adaugă proprietatea</Primary>
         </Card>
         <HouseHealthAxisPreview onCta={() => act("addProperty")} />
-        <div className="mt-4"><DemoCard act={act} /></div>
+        {!isSubscribed(d) && <div className="mt-4"><DemoCard act={act} d={d} /></div>}
       </div>
     );
   }
   // Pasul 2 din onboarding: proprietate fără niciun document → CTA direct în Cartea casei
+  const demo = show("demo3d") && !isSubscribed(d);
   const firstDoc = d.completeness && d.completeness.docs_count === 0 && !d.requests.some(r => r.status !== "confirmed");
   return (
     <div className="px-5 lg:px-0 lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start" data-testid="v3-home">
@@ -351,10 +360,10 @@ export const HomeV3 = ({ d, go, act, explain }) => {
           </Card>
         )}
         <StatusNow d={d} explain={explain} go={go} />
+        {demo && <DemoCard act={act} d={d} />}
         {show("contextual") && <TodoNow d={d} act={act} go={go} />}
         {show("house_copilot") && <NextStep d={d} act={act} />}
         <HouseMapV3 completeness={d.completeness} mode="compact" onGo={(sec) => go("house", sec)} />
-        {show("demo3d") && <DemoCard act={act} />}
         <div className="lg:hidden"><BuiltSoFar d={d} go={go} /></div>
         <div className="lg:hidden pb-4"><ExploreMore d={d} go={go} act={act} /></div>
       </div>
