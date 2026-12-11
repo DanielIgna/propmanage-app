@@ -42,6 +42,43 @@ export function extractMask(data, width, height, { tolerance = 38 } = {}) {
   return keepLargest(mask, width, height);
 }
 
+/** Copie micșorată (cel mai apropiat pixel), ca alegerea sensibilității să fie rapidă. */
+function shrink(data, width, height, edge) {
+  const k = Math.min(1, edge / Math.max(width, height));
+  if (k === 1) return { data, width, height };
+  const w = Math.max(1, Math.round(width * k)), h = Math.max(1, Math.round(height * k));
+  const out = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const s = (Math.min(height - 1, Math.floor(y / k)) * width + Math.min(width - 1, Math.floor(x / k))) * 4;
+    const o = (y * w + x) * 4;
+    out[o] = data[s]; out[o + 1] = data[s + 1]; out[o + 2] = data[s + 2]; out[o + 3] = data[s + 3];
+  }
+  return { data: out, width: w, height: h };
+}
+
+/**
+ * Sensibilitatea aleasă automat: pragul la care suprafața obiectului se schimbă cel mai puțin între praguri
+ * vecine (marginea reală a obiectului), preferând pragul mai mic când stabilitatea e apropiată, ca produsele
+ * închise la culoare pe fundal închis să nu fie mâncate de fundal.
+ */
+export function autoTolerance(data, width, height, { min = 12, max = 56, step = 4, edge = 200 } = {}) {
+  const s = shrink(data, width, height, edge);
+  const ts = [];
+  for (let t = min - step; t <= max + step; t += step) ts.push(t);
+  const area = ts.map((t) => {
+    const m = extractMask(s.data, s.width, s.height, { tolerance: t });
+    let a = 0;
+    for (let p = 0; p < m.length; p++) a += m[p];
+    return a;
+  });
+  const score = [];
+  for (let i = 1; i < ts.length - 1; i++) score.push(area[i] ? Math.abs(area[i - 1] - area[i + 1]) / area[i] : Infinity);
+  const best = Math.min(...score);
+  if (!Number.isFinite(best)) return 38;
+  const limit = Math.max(best * 1.5, best + 0.015);
+  return ts[1 + score.findIndex((v) => v <= limit)];
+}
+
 /** Păstrează doar cea mai mare zonă conexă (scapă de praf și umbre mici). */
 export function keepLargest(mask, width, height) {
   const label = new Int32Array(width * height);

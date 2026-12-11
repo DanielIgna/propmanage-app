@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  backgroundColor, extractMask, maskBBox, traceOutline, simplify, latheProfile, analyzePhoto, photoSpec,
+  backgroundColor, extractMask, maskBBox, traceOutline, simplify, latheProfile, analyzePhoto, photoSpec, autoTolerance,
 } from "./photoModel.js";
 
 /** Poză sintetică: fundal alb, obiect desenat de `inside(x,y)` cu culoarea `fg`. */
@@ -70,6 +70,26 @@ test("analyzePhoto: contur normalizat 0..1 cu y în sus; null pe poză goală", 
   assert.ok(a.coverage > 0.95);
   assert.equal(a.color, "#783c1e");
   assert.equal(analyzePhoto(image(20, 20, () => false), 20, 20), null);
+});
+
+test("autoTolerance: produs închis pe fundal negru primește prag mic, nu e mâncat de fundal", () => {
+  // fundal negru cu zgomot fin, obiect albastru-închis cu zone mai întunecate (ca o canapea în umbră)
+  const w = 120, h = 80, d = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, inside = x > 20 && x < 100 && y > 25 && y < 65;
+    const shade = inside ? ((x + y) % 7 < 3 ? 36 : 60) : (x * 7 + y * 3) % 4;
+    d[i] = inside ? shade / 3 : shade; d[i + 1] = inside ? shade / 3 : shade; d[i + 2] = inside ? shade : shade; d[i + 3] = 255;
+  }
+  const t = autoTolerance(d, w, h);
+  assert.ok(t >= 12 && t <= 24, `prag ${t}`);
+  const bb = maskBBox(extractMask(d, w, h, { tolerance: t }), w, h);
+  assert.deepEqual([bb.x0, bb.y0, bb.x1, bb.y1], [21, 26, 99, 64]);
+});
+
+test("autoTolerance rămâne în interval pe poze simple și goale", () => {
+  const t = autoTolerance(image(60, 40, (x, y) => x >= 10 && x < 50 && y >= 10 && y < 30), 60, 40);
+  assert.ok(t >= 12 && t <= 56);
+  assert.equal(autoTolerance(image(20, 20, () => false), 20, 20), 38);
 });
 
 test("photoSpec curăță modul și numele", () => {

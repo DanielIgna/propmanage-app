@@ -7,7 +7,7 @@ import { Canvas } from "@react-three/fiber";
 import { Bounds, OrbitControls, ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/drei";
 import { Download, ImagePlus, Loader2, Sparkles, X } from "lucide-react";
 import PhotoBody, { exportGLB } from "./PhotoBody";
-import { PHOTO_MODES, analyzePhoto, photoSpec } from "./model/photoModel";
+import { PHOTO_MODES, analyzePhoto, autoTolerance, photoSpec } from "./model/photoModel";
 
 const ax = axios.create({ baseURL: process.env.NEXT_PUBLIC_BACKEND_URL, withCredentials: true });
 const ANALYZE_EDGE = 640;
@@ -29,7 +29,7 @@ function jpeg(img, sx, sy, sw, sh, maxEdge, q = 0.82) {
   return c.toDataURL("image/jpeg", q);
 }
 
-/** Analizează poza; textura e decupată exact pe obiect (UV 0..1 = cutia obiectului). */
+/** Analizează poza (sensibilitate automată când `tolerance` e null); textura e decupată exact pe obiect (UV 0..1 = cutia obiectului). */
 function processImage(img, tolerance) {
   const nw = img.naturalWidth, nh = img.naturalHeight;
   const k = Math.min(1, ANALYZE_EDGE / Math.max(nw, nh));
@@ -38,10 +38,12 @@ function processImage(img, tolerance) {
   c.width = w; c.height = h;
   const g = c.getContext("2d", { willReadFrequently: true });
   g.drawImage(img, 0, 0, w, h);
-  const a = analyzePhoto(g.getImageData(0, 0, w, h).data, w, h, { tolerance });
+  const data = g.getImageData(0, 0, w, h).data;
+  const t = tolerance ?? autoTolerance(data, w, h);
+  const a = analyzePhoto(data, w, h, { tolerance: t });
   if (!a) return null;
   const sx = a.bbox.x0 / k, sy = a.bbox.y0 / k, sw = a.bbox.w / k, sh = a.bbox.h / k;
-  return { ...a, texHi: jpeg(img, sx, sy, sw, sh, 1024, 0.88), texLo: jpeg(img, sx, sy, sw, sh, 384, 0.8) };
+  return { ...a, tolerance: t, texHi: jpeg(img, sx, sy, sw, sh, 1024, 0.88), texLo: jpeg(img, sx, sy, sw, sh, 384, 0.8) };
 }
 
 function Num({ label, value, onChange }) {
@@ -66,7 +68,7 @@ function OnlineModel({ url }) {
 export default function PhotoModeler({ onClose, onPlace, onSaveGlb, initial = {}, online = null }) {
   const [img, setImg] = useState(null);
   const [err, setErr] = useState(null);
-  const [tolerance, setTolerance] = useState(38);
+  const [tolerance, setTolerance] = useState(null); // null = automat
   const [mode, setMode] = useState("frontal");
   const [dims, setDims] = useState({ w: initial.w || 80, d: initial.d || 80, h: initial.h || 80 });
   const [name, setName] = useState(initial.name || "");
@@ -107,7 +109,7 @@ export default function PhotoModeler({ onClose, onPlace, onSaveGlb, initial = {}
     if (!f) return;
     setErr(null); setJob(null);
     const url = URL.createObjectURL(f);
-    try { setImg(await loadImage(url)); } catch { setErr("Fișierul nu e o imagine validă."); }
+    try { setImg(await loadImage(url)); setTolerance(null); } catch { setErr("Fișierul nu e o imagine validă."); }
   };
 
   const ok = analysis && !analysis.error;
@@ -220,8 +222,18 @@ export default function PhotoModeler({ onClose, onPlace, onSaveGlb, initial = {}
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={pick} data-testid="photo-input" />
             </div>
             <label className="block text-[11px] text-slate-600">
-              <span className="flex justify-between"><span>Sensibilitate fundal</span><span className="font-medium text-slate-800">{tolerance}</span></span>
-              <input type="range" min={8} max={90} value={tolerance} onChange={(e) => setTolerance(Number(e.target.value))} className="w-full accent-sky-600" />
+              <span className="flex items-center justify-between gap-2">
+                <span>Sensibilitate fundal</span>
+                <span className="flex items-center gap-2">
+                  {tolerance !== null && (
+                    <button type="button" onClick={() => setTolerance(null)} className="rounded border border-slate-300 px-1.5 py-0.5 text-[10px] hover:bg-slate-50" data-testid="photo-tol-auto">Automat</button>
+                  )}
+                  <span className="font-medium text-slate-800">
+                    {tolerance ?? analysis?.tolerance ?? "–"}{tolerance === null && <span className="ml-1 font-normal text-slate-500">automat</span>}
+                  </span>
+                </span>
+              </span>
+              <input type="range" min={8} max={90} value={tolerance ?? analysis?.tolerance ?? 38} onChange={(e) => setTolerance(Number(e.target.value))} className="w-full accent-sky-600" />
             </label>
             <div className="space-y-1.5">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Cum e fotografiat</p>
