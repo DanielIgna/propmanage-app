@@ -60,6 +60,7 @@ const ServiciiOverview = lazy(() => import("./views/ServiciiOverview"));
 const PartnerPortal = lazy(() => import("./views/partner/PartnerPortal"));
 const AcceptInvitePage = lazy(() => import("./views/partner/AcceptInvitePage"));
 const PublicDemoPage = lazy(() => import("./views/PublicDemoPage").then(m => ({ default: m.PublicDemoPage })));
+const PublicPresentationPage = lazy(() => import("./views/PublicPresentationPage"));
 const AdminAuthHealthPage = lazy(() => import("./views/admin/AdminAuthHealthPage").then(m => ({ default: m.AdminAuthHealthPage })));
 const SchedulerJobsPage = lazy(() => import("./views/admin/SchedulerJobsPage").then(m => ({ default: m.SchedulerJobsPage })));
 const ResearchCoveragePage = lazy(() => import("./views/admin/ResearchCoveragePage"));
@@ -275,6 +276,7 @@ function App() {
               <Route path="/partners/accept-invite" element={<AcceptInvitePage />} />
               <Route path="/servicii/design-interior" element={<Navigate to="/design-interior" replace />} />
               <Route path="/demo" element={<PublicDemoPage />} />
+              <Route path="/prezentare" element={<PublicPresentationPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/privacy/notices" element={<PrivacyNoticesPage />} />
               <Route path="/digital-twin" element={<DigitalTwinPage />} />

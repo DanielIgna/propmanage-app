@@ -1,37 +1,27 @@
-// Public landing CTA — preview poster + button to /demo (interactive viewer).
-// Three.js is intentionally NOT mounted on the landing page itself because
-// React Three Fiber + Babel's JSX __source dev props cause an applyProps
-// crash when the Canvas is part of the marketing bundle. The full interactive
-// 3D viewer lives on the dedicated /demo route.
-import React from "react";
-import { Box, Eye, Sparkles, Play, Maximize2 } from "lucide-react";
+// Ecranul 3D de pe home. Pe server și la prima randare: posterul SVG (fără Three.js).
+// Când secțiunea intră în ecran se încarcă, doar în browser, prezentarea ghidată din Studio
+// (StudioDemo, montată prin MountOnce ca să evite bug-ul r3f applyProps din StrictMode).
+import React, { Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Box, Eye, Sparkles, Play, Maximize2, ArrowRight } from "lucide-react";
+
+const StudioDemo = lazy(() => import("../views/studio/demo/StudioDemo"));
 
 export const LandingDemo3D = ({ onBookDemo }) => {
-  return (
-    <section
-      id="demo-3d"
-      className="py-24 px-6 relative bg-gradient-to-b from-stone-950 via-stone-900 to-stone-950"
-      data-testid="landing-demo-showcase"
-    >
-      <div className="max-w-7xl mx-auto">
-        <div className="text-center mb-12">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4ff3a]/10 border border-[#d4ff3a]/30 mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-[#d4ff3a]" />
-            <span className="text-[10px] uppercase tracking-[0.18em] text-[#d4ff3a] font-bold">Demo interactiv · fără cont</span>
-          </div>
-          <h2 className="font-serif text-4xl md:text-6xl tracking-tight mb-4 max-w-3xl mx-auto" data-testid="demo-3d-title">
-            Vezi-ți casa în <span className="italic text-[#d4ff3a]">3D</span> înainte să o cumperi.
-          </h2>
-          <p className="text-stone-400 text-base md:text-lg max-w-2xl mx-auto">
-            Învârte casa demo cu mouse-ul. Activează X-Ray ca să vezi instalațiile prin pereți.
-            Așa arată Digital Twin-ul tău în PropManage — interactiv, în browser.
-          </p>
-        </div>
+  const ref = useRef(null);
+  const [live, setLive] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") { setLive(true); return undefined; }
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setLive(true); io.disconnect(); } }, { rootMargin: "300px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
+  const poster = (
         <div className="grid lg:grid-cols-[1fr_320px] gap-6 items-stretch">
           {/* Preview poster card — opens /demo on click */}
           <a
-            href="/demo"
+            href="/prezentare"
             className="relative rounded-3xl overflow-hidden border border-white/10 group cursor-pointer aspect-[4/3] lg:aspect-auto lg:min-h-[520px] bg-gradient-to-br from-slate-900 via-cyan-950 to-slate-900"
             data-testid="demo-3d-poster"
           >
@@ -90,7 +80,7 @@ export const LandingDemo3D = ({ onBookDemo }) => {
             {/* Bottom-right hint */}
             <div className="absolute bottom-4 right-4 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-stone-950/85 backdrop-blur border border-white/10 text-[11px] text-stone-300">
               <Maximize2 className="w-3 h-3" />
-              Full-screen pe /demo
+              Prezentare pe tot ecranul
             </div>
           </a>
 
@@ -116,7 +106,7 @@ export const LandingDemo3D = ({ onBookDemo }) => {
                 ))}
               </ul>
               <a
-                href="/demo"
+                href="/prezentare"
                 className="mt-4 w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-white/10 text-white text-xs hover:bg-white/5 transition-colors"
                 data-testid="demo-3d-open-link"
               >
@@ -142,6 +132,47 @@ export const LandingDemo3D = ({ onBookDemo }) => {
             </div>
           </aside>
         </div>
+  );
+
+  return (
+    <section
+      id="demo-3d"
+      ref={ref}
+      className="py-24 px-6 relative bg-gradient-to-b from-stone-950 via-stone-900 to-stone-950"
+      data-testid="landing-demo-showcase"
+    >
+      <div className="max-w-7xl mx-auto">
+        <div className="text-center mb-12">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#d4ff3a]/10 border border-[#d4ff3a]/30 mb-4">
+            <Sparkles className="w-3.5 h-3.5 text-[#d4ff3a]" />
+            <span className="text-[10px] uppercase tracking-[0.18em] text-[#d4ff3a] font-bold">Demo interactiv · fără cont</span>
+          </div>
+          <h2 className="font-serif text-4xl md:text-6xl tracking-tight mb-4 max-w-3xl mx-auto" data-testid="demo-3d-title">
+            Vezi-ți casa în <span className="italic text-[#d4ff3a]">3D</span> înainte să o cumperi.
+          </h2>
+          <p className="text-stone-400 text-base md:text-lg max-w-2xl mx-auto">
+            Un apartament demo, pas cu pas: planul, instalațiile din pereți, fișele echipamentelor,
+            problemele de remediat și sănătatea fiecărei camere. La fiecare pas vezi în ce pachet e inclus.
+          </p>
+        </div>
+
+        {!live ? poster : (
+          <Suspense fallback={poster}>
+            <StudioDemo cta={
+              <a href="/pricing" className="inline-flex items-center justify-center gap-1 rounded-full border border-white/15 px-3 py-2 text-xs text-white hover:bg-white/5" data-testid="demo-3d-pricing">
+                Vezi pachetele <ArrowRight className="h-3 w-3" />
+              </a>
+            } />
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs">
+              <a href="/prezentare" className="inline-flex items-center gap-1.5 rounded-full border border-white/10 px-4 py-2 text-white hover:bg-white/5" data-testid="demo-3d-open-link">
+                <Maximize2 className="h-3 w-3" /> Deschide pe tot ecranul
+              </a>
+              <button type="button" onClick={onBookDemo} className="inline-flex items-center gap-1.5 rounded-full bg-[#d4ff3a] px-4 py-2 font-bold text-black hover:bg-[#c5f000]" data-testid="demo-3d-cta-book">
+                <Sparkles className="h-3.5 w-3.5" /> Programează vizita LiDAR
+              </button>
+            </div>
+          </Suspense>
+        )}
       </div>
     </section>
   );

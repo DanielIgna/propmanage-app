@@ -21,7 +21,9 @@ const nextConfig = {
     ];
   },
   // Antete mutate din public/_headers (format Netlify, fără efect pe Vercel).
+  // Doar în producție: în dev, chunk-urile păstrează același nume și browserul ar servi versiuni vechi.
   async headers() {
+    if (process.env.NODE_ENV !== "production") return [];
     return [
       { source: "/_next/static/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
     ];

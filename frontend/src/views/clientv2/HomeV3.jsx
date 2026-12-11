@@ -1,6 +1,6 @@
 // ACASĂ — răspunde, în ordine, la: Cum e casa mea? · Ce se întâmplă acum? · Ce trebuie să fac? ·
 // Ce am construit? · Care e următorul pas? Restul: dezvăluit progresiv („Explorează mai mult").
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import axios from "axios";
 import {
   ChevronRight, ShieldCheck, Sparkles, Clock, CircleHelp, Gift, Map, Trophy, Compass, Box, HeartPulse, BookOpen, Plus, Check, X,
@@ -278,6 +278,49 @@ export const HomeSkeleton = () => (
   <div className="px-5 lg:px-0 space-y-4" data-testid="v2-home-skeleton">{[160, 120, 140, 180].map((h, i) => <div key={i} className="cv2-skeleton rounded-3xl" style={{ height: h }} />)}</div>
 );
 
+// Demo 3D: prezentarea ghidată din Studio (apartament demo), ca clientul să vadă ce primește în fiecare pachet.
+const StudioDemo = lazy(() => import("../studio/demo/StudioDemo"));
+
+const DemoCard = ({ act }) => {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+  return (
+    <>
+      <Card tone="dark" tid="v3-demo-card">
+        <Overline className="!text-white/50">Demo 3D · 2 minute</Overline>
+        <h2 className="mt-2 xos-display text-xl lg:text-2xl font-medium tracking-tight">Vezi ce primești în fiecare pachet</h2>
+        <p className="mt-2 text-sm text-white/70">Un apartament demo în 3D: planul, instalațiile din pereți, fișele echipamentelor, problemele de remediat și sănătatea fiecărei camere.</p>
+        <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold uppercase tracking-wider">
+          <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-800">Free</span>
+          <span className="rounded-full bg-teal-200 px-2 py-0.5 text-teal-900">Basic</span>
+          <span className="rounded-full bg-amber-200 px-2 py-0.5 text-amber-900">Pro</span>
+          <span className="rounded-full bg-violet-200 px-2 py-0.5 text-violet-900">Premium</span>
+        </div>
+        <Primary className="mt-4" full onClick={() => setOpen(true)} tid="v3-demo-open"><Box className="w-4 h-4" /> Pornește prezentarea</Primary>
+      </Card>
+      {open && (
+        <div className="fixed inset-0 z-[80] flex flex-col bg-black/80 p-2 md:p-6" role="dialog" aria-modal="true" aria-label="Prezentare 3D" data-testid="v3-demo-modal">
+          <div className="mx-auto flex w-full max-w-7xl items-center gap-2 pb-2 text-white">
+            <p className="flex-1 text-sm font-medium">Ce primești cu PropManage</p>
+            {act && <button type="button" onClick={() => { setOpen(false); act("hhUpgrade"); }} className="rounded-full bg-[#d4ff3a] px-3 py-1.5 text-xs font-semibold text-black" data-testid="v3-demo-plans">Vezi planurile</button>}
+            <button type="button" onClick={() => setOpen(false)} className="rounded-full bg-white/10 p-2 hover:bg-white/20" aria-label="Închide" data-testid="v3-demo-close"><X className="w-4 h-4" /></button>
+          </div>
+          <div className="mx-auto w-full max-w-7xl min-h-0 flex-1 overflow-auto">
+            <Suspense fallback={<div className="flex h-full items-center justify-center text-sm text-white/60">Se încarcă prezentarea…</div>}>
+              <StudioDemo height="h-[50vh] lg:h-[calc(100vh-140px)]" />
+            </Suspense>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
+
 export const HomeV3 = ({ d, go, act, explain }) => {
   const show = (id) => !(d.hidden || []).includes(`widget:${id}`);
   if (!d.prop) {
@@ -290,6 +333,7 @@ export const HomeV3 = ({ d, go, act, explain }) => {
           <Primary className="mt-4" full onClick={() => act("addProperty")} tid="v2-hero-cta"><Plus className="w-4 h-4" /> Adaugă proprietatea</Primary>
         </Card>
         <HouseHealthAxisPreview onCta={() => act("addProperty")} />
+        <div className="mt-4"><DemoCard act={act} /></div>
       </div>
     );
   }
@@ -310,6 +354,7 @@ export const HomeV3 = ({ d, go, act, explain }) => {
         {show("contextual") && <TodoNow d={d} act={act} go={go} />}
         {show("house_copilot") && <NextStep d={d} act={act} />}
         <HouseMapV3 completeness={d.completeness} mode="compact" onGo={(sec) => go("house", sec)} />
+        {show("demo3d") && <DemoCard act={act} />}
         <div className="lg:hidden"><BuiltSoFar d={d} go={go} /></div>
         <div className="lg:hidden pb-4"><ExploreMore d={d} go={go} act={act} /></div>
       </div>

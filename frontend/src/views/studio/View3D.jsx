@@ -885,7 +885,7 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
-  walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone, health = null,
+  walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone, health = null, autoRotate = false,
 }) {
   const pinDown = useRef(null);
   const [orbitOff, setOrbitOff] = useState(false);
@@ -941,7 +941,7 @@ export default function View3D({
         shadow-mapSize={[2048, 2048]} shadow-camera-left={-span} shadow-camera-right={span}
         shadow-camera-top={span} shadow-camera-bottom={-span} shadow-bias={-0.0005}
       />
-      <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId && !orbitOff} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
+      <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId && !orbitOff} autoRotate={autoRotate} autoRotateSpeed={0.5} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
       <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
       <Walker walk={walk} model={model} apiRef={apiRef} moveRef={moveRef} onPose={onPose} controlsOff={setOrbitOff} />
 
