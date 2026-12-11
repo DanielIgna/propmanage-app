@@ -203,10 +203,13 @@ async def request_concept_render(req_id: str, user: dict = Depends(get_current_u
 # ============= SPECIALISTS / MARKETPLACE =============
 @router.get("/specialists")
 async def list_specialists(category: Optional[str] = None):
-    q = {"role": "specialist"}
+    """Public: listă de specialiști doar cu câmpuri permise (allowlist), fără conturi de test/demo."""
+    from privacy import PUBLIC_SPECIALIST_PROJECTION, public_specialist
+    from seo_gate import PUBLIC_SPECIALIST_EXCLUDE, is_test_account
+    q = {"role": "specialist", "deleted": {"$ne": True}, **PUBLIC_SPECIALIST_EXCLUDE}
     if category: q["specialty"] = category
-    docs = await db.users.find(q).to_list(100)
-    return [serialize_doc(d) for d in docs]
+    docs = await db.users.find(q, PUBLIC_SPECIALIST_PROJECTION).to_list(100)
+    return [public_specialist(d) for d in docs if not is_test_account(d) and not d.get("deleted")]
 
 class AcceptRequestIn(BaseModel):
     proposed_start_date: Optional[str] = None

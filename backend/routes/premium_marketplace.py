@@ -28,6 +28,8 @@ from pydantic import BaseModel, Field
 
 from db import db
 from deps import require_role
+from privacy import public_person_name
+from seo_gate import PUBLIC_SPECIALIST_EXCLUDE, is_test_account
 
 logger = logging.getLogger("propmanage.premium_marketplace")
 
@@ -95,7 +97,8 @@ async def list_premium_specialists(
     skip: int = 0,
 ):
     """Public list of PREMIUM tier specialists with their extended profile."""
-    filt = {"role": "specialist", "tier": "PREMIUM", "deleted": {"$ne": True}, "banned": {"$ne": True}}
+    filt = {"role": "specialist", "tier": "PREMIUM", "deleted": {"$ne": True}, "banned": {"$ne": True},
+            **PUBLIC_SPECIALIST_EXCLUDE}
     if category:
         filt["$or"] = [{"specialty": category}, {"service_categories": category}]
     if zone:
@@ -104,13 +107,17 @@ async def list_premium_specialists(
     cursor = db.users.find(filt, {
         "name": 1, "specialty": 1, "service_categories": 1, "coverage_zones": 1,
         "rating": 1, "reviews_count": 1, "tier": 1, "premium_profile": 1,
-        "phone": 1, "email": 1, "avatar_url": 1, "tier_warning_low_rating": 1,
+        "avatar_url": 1, "tier_warning_low_rating": 1, "account_type": 1, "is_company": 1,
+        # doar pentru filtrarea conturilor de test; nu ies în răspuns
+        "email": 1, "is_demo_account": 1, "_seed_tag": 1, "_tier_demo": 1,
     }).sort([("rating", -1), ("reviews_count", -1)]).skip(skip).limit(limit)
     items = []
     async for u in cursor:
+        if is_test_account(u):
+            continue
         items.append({
             "id": str(u.pop("_id")),
-            "name": u.get("name"),
+            "name": public_person_name(u),
             "specialty": u.get("specialty"),
             "service_categories": u.get("service_categories"),
             "coverage_zones": u.get("coverage_zones"),
@@ -128,18 +135,21 @@ async def list_premium_specialists(
 async def get_premium_card(specialist_id: str):
     """Public single premium card."""
     try:
-        u = await db.users.find_one({"_id": ObjectId(specialist_id), "role": "specialist", "tier": "PREMIUM"}, {
+        u = await db.users.find_one({"_id": ObjectId(specialist_id), "role": "specialist", "tier": "PREMIUM",
+                                   "deleted": {"$ne": True}, "banned": {"$ne": True}}, {
+            "account_type": 1, "is_company": 1,
+            "email": 1, "is_demo_account": 1, "_seed_tag": 1, "_tier_demo": 1,  # doar pt. filtrare
             "name": 1, "specialty": 1, "service_categories": 1, "coverage_zones": 1,
             "rating": 1, "reviews_count": 1, "tier": 1, "premium_profile": 1,
             "avatar_url": 1, "tier_warning_low_rating": 1, "verified": 1,
         })
     except Exception:
         u = None
-    if not u:
+    if not u or is_test_account(u):
         raise HTTPException(404, "Specialist Premium nu există sau nu mai e activ")
     return {
         "id": str(u.pop("_id")),
-        "name": u.get("name"),
+        "name": public_person_name(u),
         "specialty": u.get("specialty"),
         "service_categories": u.get("service_categories"),
         "coverage_zones": u.get("coverage_zones"),

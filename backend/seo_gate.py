@@ -24,8 +24,8 @@ MIN_LISTINGS_ESTATE_HUB = 1
 # NOTE: this does NOT affect request/lead creation — owners can still post requests
 # (open-request model) so demand keeps being measured even with an empty marketplace.
 TEST_EMAIL_RE = re.compile(
-    r"(^(test[_\-]|qa[_\-]|wv-test|specnew|pending@))"
-    r"|(@(propmanage\.io|test\.com|test\.io|test\.ro|example\.com)$)",
+    r"(^(test[_\-]|qa[_\-]|e2e[_\-]|lifecycle[_\-]|wv-test|specnew|pending@))"
+    r"|(@(propmanage\.io|propmanage\.deleted|test\.com|test\.io|test\.ro|example\.com)$)",
     re.IGNORECASE,
 )
 
