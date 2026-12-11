@@ -1,7 +1,8 @@
 /** Panoul Instalații: puncte și trasee pe discipline. Click pe un tip → plasare pe plan. */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Zap, Route, Eraser, AlertTriangle } from "lucide-react";
+import { Zap, Route, Eraser, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { findClashes } from "../model/clashes";
 import { DISCIPLINES, ELEMENT_TYPES } from "../model/schema";
 import { circuitsOf, autoAssign, routeAll, routeCircuit, clearAutoRuns } from "../model/circuits";
 
@@ -58,10 +59,58 @@ function Circuits({ ctx }) {
   );
 }
 
+function Clashes({ ctx }) {
+  const { model, setSelection, mark, setMark } = ctx;
+  const list = useMemo(() => findClashes(model), [model.fixtures, model.runs, model.openings, model.walls]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [open, setOpen] = useState(false);
+  if (!(model.fixtures || []).length && !(model.runs || []).length) return null;
+  const errors = list.filter((c) => c.level === "error").length;
+  const warns = list.length - errors;
+  const shown = open ? list : list.slice(0, 6);
+  const show = (c) => { setSelection(c.a); setMark(c.at); };
+  return (
+    <div className={`rounded-lg border p-2 ${errors ? "border-red-200 bg-red-50/50" : warns ? "border-amber-200 bg-amber-50/50" : "border-emerald-200 bg-emerald-50/50"}`} data-testid="studio-clashes">
+      <h4 className="mb-1 flex items-center gap-1 text-xs font-semibold text-slate-700">
+        {list.length ? <AlertTriangle className="h-3.5 w-3.5 text-red-600" /> : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+        Conflicte între instalații
+        {mark && <button type="button" className="ml-auto text-[10px] font-normal text-slate-500 hover:underline" onClick={() => setMark(null)}>Ascunde marcajul</button>}
+      </h4>
+      {!list.length ? (
+        <p className="text-[11px] text-emerald-700">Niciun conflict găsit.</p>
+      ) : (
+        <>
+          <p className="mb-1 text-[11px] text-slate-600">
+            {errors > 0 && <span className="font-semibold text-red-700">{errors === 1 ? "o eroare" : `${errors} erori`}</span>}
+            {errors > 0 && warns > 0 && " · "}
+            {warns > 0 && <span className="font-semibold text-amber-700">{warns === 1 ? "un avertisment" : `${warns} avertismente`}</span>}
+          </p>
+          <ul className="space-y-0.5">
+            {shown.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => show(c)} data-testid="clash-row"
+                  className={`flex w-full items-start gap-1 rounded bg-white px-1.5 py-1 text-left text-[11px] hover:bg-slate-50 ${c.level === "error" ? "text-red-700" : "text-amber-700"}`}>
+                  <span className={`mt-1 h-1.5 w-1.5 shrink-0 rounded-full ${c.level === "error" ? "bg-red-600" : "bg-amber-500"}`} />{c.msg}
+                </button>
+              </li>
+            ))}
+          </ul>
+          {list.length > 6 && (
+            <button type="button" className="mt-1 text-[11px] text-sky-700 hover:underline" onClick={() => setOpen((v) => !v)}>
+              {open ? "Arată mai puține" : `Arată toate (${list.length})`}
+            </button>
+          )}
+        </>
+      )}
+      <p className="mt-1 text-[10px] text-slate-400">Distanțe orientative; click pe un rând ca să vezi locul pe plan.</p>
+    </div>
+  );
+}
+
 export default function InstallPanel({ ctx }) {
   const { startPlace, canEdit, placing } = ctx;
   return (
     <div className="space-y-3">
+      <Clashes ctx={ctx} />
       <Circuits ctx={ctx} />
       <p className="text-[11px] text-slate-500">
         Punctele de perete se lipesc singure de fața cea mai apropiată (Shift = liber). Traseele: click pe puncte, Enter termină.

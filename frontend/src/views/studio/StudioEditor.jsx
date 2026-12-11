@@ -46,6 +46,7 @@ function Editor() {
   const [fitSignal, setFitSignal] = useState(0);
   const [lowWalls, setLowWalls] = useState(false);
   const [xray, setXray] = useState(false);
+  const [mark, setMark] = useState(null); // punctul unui conflict arătat pe plan: [x, y, z]
   const [planKey, setPlanKey] = useState(null); // planul de instalații evidențiat (cheie din PLANS) sau null = toate
   const [paint, setPaint] = useState(null); // {key, target:'wall'|'floor'}
   const [products, setProducts] = useState([]);
@@ -179,7 +180,7 @@ function Editor() {
   const ctx = {
     id, user, proj, setProj, model, modelRef, setModel, commit, update, canEdit,
     sel, selection, setSelection, removeSelection, products, library, placing, startPlace,
-    paint, setPaint, api3d, view, setView, quota, setQuota,
+    paint, setPaint, api3d, view, setView, quota, setQuota, mark, setMark,
   };
   const Panel = PANELS.find((p) => p.id === tab)?.Component;
 
@@ -187,7 +188,7 @@ function Editor() {
     <Plan2D model={model} setModel={setModel} checkpoint={checkpoint} tool={canEdit ? tool : "select"} setTool={setTool}
       selection={selection} setSelection={setSelection} planUrl={planUrl} placing={placing} onCalibrate={onCalibrate}
       readOnly={!canEdit} fitSignal={fitSignal} products={products} eye={walk ? eye : null}
-      onGoView={(view === "split" || view === "3d") ? (v) => api3d.current?.goTo(v, 1100) : undefined} plan={planKey} />
+      onGoView={(view === "split" || view === "3d") ? (v) => api3d.current?.goTo(v, 1100) : undefined} plan={planKey} mark={mark} />
   );
   const three = (
     <div className="relative h-full w-full">

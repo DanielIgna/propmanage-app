@@ -100,7 +100,7 @@ export function hugWall(item, walls) {
 
 export default function Plan2D({
   model, setModel, checkpoint, tool, setTool, selection, setSelection, planUrl, placing, onCalibrate,
-  readOnly, fitSignal, products, eye, onGoView, plan = null,
+  readOnly, fitSignal, products, eye, onGoView, plan = null, mark = null,
 }) {
   const svgRef = useRef(null);
   const [vb, setVb] = useState(null);
@@ -816,6 +816,14 @@ export default function Plan2D({
           </g>
         );
       })()}
+      {mark && (
+        <g pointerEvents="none" data-testid="plan-clash-mark">
+          <circle cx={mark[0]} cy={mark[1]} r={fontPx(14)} fill="none" stroke="#dc2626" strokeWidth={fontPx(2.5)}>
+            <animate attributeName="r" values={`${fontPx(10)};${fontPx(20)};${fontPx(10)}`} dur="1.4s" repeatCount="indefinite" />
+          </circle>
+          <circle cx={mark[0]} cy={mark[1]} r={fontPx(3)} fill="#dc2626" />
+        </g>
+      )}
     </svg>
   );
 }
