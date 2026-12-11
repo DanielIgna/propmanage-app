@@ -337,6 +337,19 @@ def test_product_model_upload_serve_and_catalog(client):
     assert client.get(second).status_code == 404
 
 
+def test_project_model_upload_by_editor(client):
+    pid = client.post("/api/studio/projects", json={"name": "P"}).json()["id"]
+    url = f"/api/studio/projects/{pid}/models"
+    assert client.post(url, files={"file": ("m.obj", b"v 0 0 0\n", "text/plain")}).status_code == 400
+    r = client.post(url, files={"file": ("m.glb", _glb(), "model/gltf-binary")})
+    assert r.status_code == 200, r.text
+    mu = r.json()["model_url"]
+    assert hs.clean_model_url(mu) == mu
+    assert client.get(mu).content[:4] == b"glTF"
+    client.who["u"] = {"id": "strain", "role": "client", "email": "s@x.ro"}
+    assert client.post(url, files={"file": ("m.glb", _glb(), "model/gltf-binary")}).status_code == 404
+
+
 def test_clean_model_v2_installations_layers_and_opening_styles():
     w = {"id": "w1", "x1": 0, "y1": 0, "x2": 500, "y2": 0}
     raw = {

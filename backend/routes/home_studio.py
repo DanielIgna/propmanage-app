@@ -646,6 +646,26 @@ async def delete_product_model(product_id: str, user: dict = Depends(get_current
     return {"ok": True}
 
 
+PROJECT_MODELS_MAX = 40
+
+
+@router.post("/projects/{pid}/models")
+async def upload_project_model(pid: str, file: UploadFile = File(...), user: dict = Depends(get_current_user)):
+    """Modelul GLB propriu al clientului pentru un obiect din proiect (servit pe aceeași rută ca modelele de catalog)."""
+    p, _ = await _project(pid, user, write=True)
+    if int(p.get("own_models") or 0) >= PROJECT_MODELS_MAX:
+        raise HTTPException(429, f"Proiectul are deja {PROJECT_MODELS_MAX} modele proprii.")
+    data = await file.read(hs.MAX_MODEL_BYTES + 1)
+    try:
+        hs.check_glb(data)
+    except hs.StudioError as ex:
+        raise HTTPException(400, str(ex)) from ex
+    name = f"{uuid.uuid4().hex[:16]}.glb"
+    await asyncio.to_thread(storage_client.put_object, f"studio/models/{pid}/{name}", data, "model/gltf-binary")
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"own_models": int(p.get("own_models") or 0) + 1}})
+    return {"model_url": f"/api/studio/models/{pid}/{name}", "bytes": len(data)}
+
+
 @router.get("/models/{product_id}/{name}")
 async def get_product_model(product_id: str, name: str):
     """Public (modelele produselor din catalog), nume unic per versiune → cache permanent în browser și CDN."""

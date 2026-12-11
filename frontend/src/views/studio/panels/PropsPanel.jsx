@@ -10,6 +10,7 @@ import { DISCIPLINES, ELEMENT_TYPES } from "../model/schema";
 import { Num, Select, Swatches } from "../ui";
 import { ImagePlus } from "lucide-react";
 import { applyMaterial, applyCount, customKey } from "../model/customMaterial";
+import ReplaceBox from "./ReplaceBox";
 
 const FromPhoto = ({ ctx, target }) => (
   <button type="button" disabled={!ctx.canEdit} onClick={() => ctx.openPhotoMaterial(target)}
@@ -189,6 +190,7 @@ function ItemEditor({ sel, ctx }) {
           onClick={() => { const c = { ...sel, id: uid(), x: sel.x + 30, y: sel.y + 30 }; commit({ ...model, items: [...model.items, c] }); setSelection({ type: "item", id: c.id }); }}>Duplică</button>
         <button type="button" disabled={!canEdit} className="flex-1 rounded border border-red-200 px-2 py-1 text-xs text-red-600" onClick={removeSelection}>Șterge</button>
       </div>
+      {!sel.locked && <ReplaceBox sel={sel} ctx={ctx} />}
     </div>
   );
 }
