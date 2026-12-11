@@ -4,16 +4,22 @@ import { toast } from "sonner";
 import { Lock, Unlock } from "lucide-react";
 import {
   ROOM_TYPES, MATERIALS, FURNITURE, OPENING_STYLES, OPENING_DEFAULT_STYLE, FRAME_COLORS, LEAF_COLORS,
-  wallMaterials, floorMaterials, wallLen, polygonArea, uid,
+  materialsFor, wallLen, polygonArea, uid,
 } from "../studioLib";
 import { DISCIPLINES, ELEMENT_TYPES } from "../model/schema";
 import { Num, Select, Swatches } from "../ui";
+import { ImagePlus } from "lucide-react";
+
+const FromPhoto = ({ ctx, target }) => (
+  <button type="button" disabled={!ctx.canEdit} onClick={() => ctx.openPhotoMaterial(target)}
+    className="mt-1 flex items-center gap-1 text-xs text-sky-700 hover:underline disabled:opacity-50"><ImagePlus className="h-3.5 w-3.5" /> Din poză</button>
+);
 
 const OPENING_LABEL = { door: "Ușă", window: "Fereastră", opening: "Gol" };
 
 function WallEditor({ sel, ctx }) {
-  const { update, canEdit } = ctx;
-  const wallMats = useMemo(() => wallMaterials(), []);
+  const { update, canEdit, model } = ctx;
+  const wallMats = useMemo(() => materialsFor("wall"), [model.materials]); // eslint-disable-line react-hooks/exhaustive-deps
   const up = (p) => update("wall", sel.id, p);
   return (
     <div className="space-y-2">
@@ -31,6 +37,7 @@ function WallEditor({ sel, ctx }) {
             onPick={(k) => up({ finish: { ...(sel.finish || {}), [s]: k } })} />
         </div>
       ))}
+      <FromPhoto ctx={ctx} target="wall" />
     </div>
   );
 }
@@ -80,7 +87,8 @@ function OpeningEditor({ sel, ctx }) {
 
 function RoomEditor({ sel, ctx }) {
   const { update, canEdit, model } = ctx;
-  const floorMats = useMemo(() => floorMaterials(), []);
+  const floorMats = useMemo(() => materialsFor("floor"), [model.materials]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ceilMats = useMemo(() => materialsFor("ceiling"), [model.materials]); // eslint-disable-line react-hooks/exhaustive-deps
   const up = (p) => update("room", sel.id, p);
   return (
     <div className="space-y-2">
@@ -92,6 +100,10 @@ function RoomEditor({ sel, ctx }) {
       </select>
       <p className="mt-2 text-xs font-medium text-slate-600">Pardoseală: {MATERIALS[sel.floor || "parchet_stejar"]?.label}</p>
       <Swatches list={floorMats} value={sel.floor || "parchet_stejar"} disabled={!canEdit} onPick={(k) => up({ floor: k })} />
+      <p className="mt-2 text-xs font-medium text-slate-600">Tavan: {sel.ceiling ? MATERIALS[sel.ceiling]?.label : "alb (implicit, nu se desenează)"}</p>
+      <Swatches list={ceilMats} value={sel.ceiling || ""} disabled={!canEdit} onPick={(k) => up({ ceiling: k })} />
+      {sel.ceiling && <button type="button" disabled={!canEdit} className="text-xs text-slate-500 hover:underline" onClick={() => up({ ceiling: null })}>Fără tavan desenat</button>}
+      <FromPhoto ctx={ctx} />
       <button type="button" disabled={!canEdit} className="mt-2 w-full rounded border px-2 py-1 text-xs"
         onClick={() => {
           const n = model.walls.filter((w) => sel.points.some(([x, y]) => Math.hypot(w.x1 - x, w.y1 - y) < 30 || Math.hypot(w.x2 - x, w.y2 - y) < 30)).length;

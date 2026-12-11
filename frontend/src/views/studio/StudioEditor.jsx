@@ -17,6 +17,7 @@ import View3D from "./View3D";
 import TourBar from "./TourBar";
 import Elevation from "./Elevation";
 import { MATERIALS, scaleModel } from "./studioLib";
+import { registerCustom } from "./model/customMaterial";
 import { findElement, isLocked } from "./model/schema";
 import { remediation, remediationSummary, levelFlags, addFlag, isoDay } from "./model/care";
 import { roomHealth, evalReadings, addReading, healthScore, HEALTH_COLOR, HEALTH_LABEL } from "./model/health";
@@ -27,6 +28,7 @@ import { PANELS } from "./panels";
 import { LevelMenu, PlanMenu, VariantMenu } from "./ProjectMenus";
 import { useBlobUrl } from "./ui";
 import QuoteDialog from "./QuoteDialog";
+import PhotoMaterialDialog from "./PhotoMaterialDialog";
 import { quoteOf } from "./model/quote";
 import { autoPipeline } from "./model/autoPoints";
 import StartGuide from "./StartGuide";
@@ -60,6 +62,7 @@ function Editor() {
   const [pinMode, setPinMode] = useState(null); // {kind} cât timp se pune un marcaj în 3D ({kind:"reading", reading} = o măsurătoare)
   const [activeZone, setActiveZone] = useState(null); // semnul pe care s-a dat click: cardul cu „Cere ofertă”
   const [quoteZone, setQuoteZone] = useState(null);
+  const [photoMat, setPhotoMat] = useState(null); // {target} → dialogul „Material din poză”
   const { hasFeature } = useEntitlements();
   const [healthMap, setHealthMap] = useState(null); // id-ul evaluării arătate ca hartă pe camere, sau null
   const [paint, setPaint] = useState(null); // {key, target:'wall'|'floor'}
@@ -89,6 +92,12 @@ function Editor() {
     const ev = healthMap && model ? (model.evals || []).find((e) => e.id === healthMap) : null;
     return ev ? { ev, rooms: roomHealth(model, ev.id), readings: evalReadings(model, ev.id) } : null;
   }, [healthMap, model]);
+  useEffect(() => {
+    if (!paint) return undefined;
+    const esc = (e) => { if (e.key === "Escape" && !photoMat) setPaint(null); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [paint, photoMat]);
   useEffect(() => {
     if (!pinMode) return undefined;
     const esc = (e) => { if (e.key === "Escape") setPinMode(null); };
@@ -217,8 +226,13 @@ function Editor() {
       if (w) update("wall", wall, { finish: { ...(w.finish || {}), [side]: paint.key } });
     } else if (room && paint.target === "floor") {
       update("room", room, { floor: paint.key });
+    } else if (room && paint.target === "ceiling") {
+      update("room", room, { ceiling: paint.key });
     }
   };
+
+  // materialele din poză ale proiectului intră în catalog înainte de randare
+  useMemo(() => registerCustom(MATERIALS, model?.materials), [model?.materials]);
 
   const sel = useMemo(() => (selection && model ? findElement(model, selection.type, selection.id) : null), [selection, model]);
 
@@ -237,6 +251,7 @@ function Editor() {
     id, user, proj, setProj, model, modelRef, setModel, commit, update, canEdit,
     sel, selection, setSelection, removeSelection, products, library, placing, startPlace,
     paint, setPaint, api3d, view, setView, quota, setQuota, mark, setMark,
+    openPhotoMaterial: (target = null) => setPhotoMat({ target }),
     zones, setZones, pinMode, setPinMode: (p) => { setPinMode(p); if (p) setZones(true); },
     focus3d: (at) => api3d.current?.focus?.(at),
     healthMap, setHealthMap, runPipeline,
@@ -279,9 +294,15 @@ function Editor() {
       {activeZone && (zones || health) && <ZoneCard zone={activeZone} quote={quoteOf(model, activeZone.id)} canQuote={hasFeature("house_health_advanced")}
         onQuote={() => setQuoteZone(activeZone)} onClose={() => setActiveZone(null)} />}
       {quoteZone && <QuoteDialog zone={quoteZone} modelRef={modelRef} commit={commit} api3d={api3d} user={user} onClose={() => setQuoteZone(null)} />}
+      {photoMat && <PhotoMaterialDialog modelRef={modelRef} commit={commit} selection={selection} initialTarget={photoMat.target}
+        onClose={() => setPhotoMat(null)}
+        onDone={({ key, target, count, brush }) => {
+          if (brush && target) setPaint({ key, target });
+          toast.success(count ? `Materialul e pus pe ${count === 1 ? "o suprafață" : `${count} suprafețe`}. Ctrl+Z anulează.` : brush ? "Materialul e în paletă. Dă click pe suprafețe." : "Materialul e salvat în paletă.");
+        }} />}
       {health && <HealthLegend health={health} onClose={() => setHealthMap(null)} />}
       {pinMode && <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 rounded px-3 py-1 text-xs text-white shadow" style={{ background: PIN_BG[pinMode.kind] || PIN_BG.note }}>Click pe locul {pinMode.kind === "reading" ? "măsurătorii" : "marcajului"}. Esc anulează.</div>}
-      {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : "o podea"}.</div>}
+      {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : paint.target === "ceiling" ? "o cameră (în 3D, tavanul se vede de jos)" : "o podea"}. Esc oprește.</div>}
     </div>
   );
 

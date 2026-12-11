@@ -41,8 +41,15 @@ export const MATERIALS = {
   mocheta: { label: "Mochetă", group: "floor", pattern: "concrete", color: "#8c8f94", tile: 100 },
 };
 
-export const wallMaterials = () => Object.entries(MATERIALS).filter(([, m]) => m.group !== "floor");
-export const floorMaterials = () => Object.entries(MATERIALS).filter(([, m]) => m.group !== "wall");
+const CEILING_PATTERNS = new Set(["paint", "concrete", "wood"]);
+/** Materialele potrivite pentru o suprafață: „wall” | „floor” | „ceiling”; cele din poză după `targets`. */
+export const materialsFor = (target) => Object.entries(MATERIALS).filter(([, m]) => {
+  if (m.custom) return (m.targets || []).includes(target);
+  if (target === "ceiling") return m.group !== "floor" && CEILING_PATTERNS.has(m.pattern);
+  return target === "wall" ? m.group !== "floor" : m.group !== "wall";
+});
+export const wallMaterials = () => materialsFor("wall");
+export const floorMaterials = () => materialsFor("floor");
 
 // Mobilier parametric — dimensiuni implicite în cm (w = lățime, d = adâncime, h = înălțime).
 export const FURNITURE = {

@@ -5,7 +5,8 @@ import { OrbitControls, Environment, Lightformer, ContactShadows } from "@react-
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { Layers, Scissors, FlipHorizontal2, Sparkles } from "lucide-react";
 import { realismOf, roomLights } from "./model/realism";
-import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS } from "./studioLib";
+import { wallLen, wallAngle, pointOnWall, wallSegments, bounds, centroid, FRAME_COLORS, LEAF_COLORS, MATERIALS } from "./studioLib";
+import { registerCustom } from "./model/customMaterial";
 import { textureFor, surfaceMaterial } from "./textures";
 import { hugWall } from "./Plan2D";
 import { loadModel } from "./modelLib";
@@ -59,7 +60,7 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick, xray, cut }) 
     const mb = surfaceMaterial(fb, len, h);
     if (selected) { ma.emissive = new THREE.Color("#0ea5e9"); ma.emissiveIntensity = 0.15; mb.emissive = ma.emissive; mb.emissiveIntensity = 0.15; }
     return [cap, cap, cap, cap, ma, mb];
-  }, [fa, fb, len, h, low, selected, xray]);
+  }, [fa, fb, MATERIALS[fa]?.rev, MATERIALS[fb]?.rev, len, h, low, selected, xray]);
   const edges = useDisposable(() => (xray && h > 0.5 && len > 0.5
     ? new THREE.EdgesGeometry(new THREE.BoxGeometry(len * M, h * M, t * M)) : null), [xray, len, h, t]);
   if (h <= 0.5 || len <= 0.5) return null;
@@ -237,10 +238,27 @@ function Floor({ room, selected, onPick, xray }) {
     if (selected) { m.emissive = new THREE.Color("#0ea5e9"); m.emissiveIntensity = 0.12; }
     if (xray) xrayMat(m, 0.3);
     return m;
-  }, [room.floor, selected, xray]);
+  }, [room.floor, MATERIALS[room.floor]?.rev, selected, xray]);
   return (
     <mesh geometry={geo} material={mat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.002, 0]} receiveShadow
       onClick={(e) => { e.stopPropagation(); onPick({ type: "room", id: room.id }); }} />
+  );
+}
+
+/** Tavan: o singură față, spre jos — se vede din interior (plimbare, secțiune), nu acoperă vederea de sus. */
+function Ceiling({ room, height, selected, onPick }) {
+  const geo = useDisposable(() => {
+    const shape = new THREE.Shape(room.points.map(([x, y]) => new THREE.Vector2(x * M, y * M)));
+    return new THREE.ShapeGeometry(shape);
+  }, [JSON.stringify(room.points)]);
+  const mat = useDisposable(() => {
+    const m = surfaceMaterial(room.ceiling, 100, 100);
+    if (selected) { m.emissive = new THREE.Color("#0ea5e9"); m.emissiveIntensity = 0.12; }
+    return m;
+  }, [room.ceiling, MATERIALS[room.ceiling]?.rev, selected]);
+  return (
+    <mesh geometry={geo} material={mat} rotation={[Math.PI / 2, 0, 0]} position={[0, height * M - 0.002, 0]} receiveShadow
+      onClick={(e) => { e.stopPropagation(); onPick({ type: "room", id: room.id, ceiling: true }); }} />
   );
 }
 
@@ -1079,6 +1097,8 @@ export default function View3D({
   const rooms = model.rooms || [];
   const items = model.items || [];
   const wallHeight = model.settings?.wall_height || 260;
+  // materialele din poză ale proiectului intră în catalog înainte de randarea suprafețelor
+  useMemo(() => registerCustom(MATERIALS, model.materials), [model.materials]);
   const b = bounds(model);
   const center = [((b.minX + b.maxX) / 2) * M, ((b.minY + b.maxY) / 2) * M];
   const span = Math.max(4, (b.maxX - b.minX) * M, (b.maxY - b.minY) * M);
@@ -1193,6 +1213,9 @@ export default function View3D({
         return <GhostLevel key={l.id} data={l} dy={dy} wallHeight={wallHeight} opacity={dy < 0 ? 0.35 : 0.1} />;
       })}
       {show("floors") && rooms.map((r) => <Floor key={r.id} room={r} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} xray={xray} />)}
+      {show("floors") && !lowWalls && !xray && rooms.filter((r) => r.ceiling && (r.points || []).length >= 3).map((r) => (
+        <Ceiling key={r.id} room={r} height={wallHeight} selected={selection?.type === "room" && selection.id === r.id} onPick={pick} />
+      ))}
       {show("walls") && walls.map((w) => (
         <Wall key={w.id} w={w} openings={openings} wallHeight={wallHeight} low={lowWalls} painting={paint}
           selected={selection?.type === "wall" && selection.id === w.id} onPick={pick} xray={xray} cut={cut} />

@@ -146,17 +146,75 @@ function draw(ctx, m) {
   }
 }
 
-function baseTexture(key) {
-  if (cache.has(key)) return cache.get(key);
-  const m = MATERIALS[key] || MATERIALS.vopsea_alb;
+// Materiale din poză: imaginea se încarcă asincron; până atunci suprafața are culoarea medie.
+// Clonele (câte una pe perete/cameră) se țin minte ca să se reîmprospăteze când vine poza.
+const PHOTO = 512;
+const dependents = new Map();
+const ckey = (key) => { const m = MATERIALS[key]; return m?.rev ? `${key}@${m.rev}` : key; };
+
+function track(key, t) {
+  if (!dependents.has(key)) return t;
+  const set = dependents.get(key);
+  set.add(t);
+  t.addEventListener("dispose", () => set.delete(t));
+  return t;
+}
+
+function refresh(key) {
+  for (const t of dependents.get(key) || []) t.needsUpdate = true;
+}
+
+/** Rosturi peste poză (când utilizatorul le cere): nx×ny plăci, grosime în mm. */
+function drawJoints(ctx, m, S) {
+  const j = m.joint;
+  if (!j?.mm) return;
+  const lw = Math.max(1, ((j.mm / 10) / (m.tile / (m.nx || 1))) * (S / (m.nx || 1)));
+  ctx.fillStyle = j.color || "#d8d4cc";
+  for (let i = 0; i < (m.nx || 1); i++) ctx.fillRect((i * S) / (m.nx || 1) - lw / 2, 0, lw, S);
+  for (let i = 0; i < (m.ny || 1); i++) ctx.fillRect(0, (i * S) / (m.ny || 1) - lw / 2, S, lw);
+  ctx.fillRect(S - lw / 2, 0, lw, S);
+  ctx.fillRect(0, S - lw / 2, S, lw);
+}
+
+function photoCanvas(key, m, onReady) {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = SIZE;
-  draw(canvas.getContext("2d"), m);
+  canvas.width = canvas.height = PHOTO;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = m.color || "#cccccc";
+  ctx.fillRect(0, 0, PHOTO, PHOTO);
+  const img = new Image();
+  img.onload = () => {
+    ctx.drawImage(img, 0, 0, PHOTO, PHOTO);
+    drawJoints(ctx, m, PHOTO);
+    onReady();
+  };
+  img.src = m.src;
+  return canvas;
+}
+
+function baseTexture(key) {
+  const ck = ckey(key);
+  if (cache.has(ck)) return cache.get(ck);
+  const m = MATERIALS[key] || MATERIALS.vopsea_alb;
+  let canvas;
+  if (m.pattern === "photo") {
+    dependents.set(ck, new Set());
+    canvas = photoCanvas(key, m, () => {
+      cache.get(ck).needsUpdate = true;
+      const b = bumpCache.get(ck);
+      if (b) { paintBump(b.image, canvas, ck); b.needsUpdate = true; }
+      refresh(ck);
+    });
+  } else {
+    canvas = document.createElement("canvas");
+    canvas.width = canvas.height = SIZE;
+    draw(canvas.getContext("2d"), m);
+  }
   const t = new THREE.CanvasTexture(canvas);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  cache.set(key, t);
+  t.anisotropy = m.pattern === "photo" ? 8 : 4;
+  cache.set(ck, t);
   return t;
 }
 
@@ -169,36 +227,48 @@ const FINISH = {
 };
 const bumpCache = new Map();
 
-/** Hartă de relief din luminozitatea texturii + zgomot fin de tencuială/fibră. */
-function bumpTexture(key) {
-  if (bumpCache.has(key)) return bumpCache.get(key);
-  const src = baseTexture(key).image;
-  const c = document.createElement("canvas");
-  c.width = c.height = SIZE;
+function paintBump(c, src, ck) {
   const ctx = c.getContext("2d");
   ctx.filter = "grayscale(1) contrast(1.6)";
-  ctx.drawImage(src, 0, 0);
+  ctx.drawImage(src, 0, 0, c.width, c.height);
   ctx.filter = "none";
-  const r = rng(key.length * 31 + 7);
-  for (let i = 0; i < 2500; i++) {
+  const r = rng(ck.length * 31 + 7), S = c.width;
+  for (let i = 0; i < 2500 * (S / SIZE) ** 2; i++) {
     const v = Math.floor(110 + r() * 60);
     ctx.fillStyle = `rgba(${v},${v},${v},0.25)`;
-    ctx.fillRect(r() * SIZE, r() * SIZE, 1 + r() * 2, 1 + r() * 2);
+    ctx.fillRect(r() * S, r() * S, 1 + r() * 2, 1 + r() * 2);
   }
+}
+
+/** Hartă de relief din luminozitatea texturii + zgomot fin de tencuială/fibră. */
+function bumpTexture(key) {
+  const ck = ckey(key);
+  if (bumpCache.has(ck)) return bumpCache.get(ck);
+  const src = baseTexture(key).image;
+  const c = document.createElement("canvas");
+  c.width = c.height = src.width;
+  paintBump(c, src, ck);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
-  bumpCache.set(key, t);
+  bumpCache.set(ck, t);
   return t;
+}
+
+/** Luciu și relief pentru o intrare din catalog (pozele: din „gloss”, plăcile au relief la rosturi). */
+function finishOf(m) {
+  if (m.pattern !== "photo") return FINISH[m.pattern] || FINISH.paint;
+  const g = m.gloss ?? 0.3;
+  return { roughness: Math.max(0.08, 1 - g * 0.85), bump: (m.nx || 1) * (m.ny || 1) > 1 || m.joint?.mm ? 1 : 0.5 };
 }
 
 /** Material complet (culoare + relief + luciu) pentru o suprafață de w×h cm. */
 export function surfaceMaterial(key, wCm, hCm, extra = {}) {
   const m = MATERIALS[key] || MATERIALS.vopsea_alb;
-  const f = FINISH[m.pattern] || FINISH.paint;
-  const tile = m.tile || 100;
+  const f = finishOf(m);
+  const tile = Math.max(m.tile || 100, m.tileH || 0);
   const map = textureFor(key, wCm, hCm);
-  const bumpMap = bumpTexture(key).clone();
+  const bumpMap = track(ckey(key), bumpTexture(key).clone());
   bumpMap.needsUpdate = true;
   bumpMap.repeat.copy(map.repeat);
   return new THREE.MeshStandardMaterial({
@@ -243,10 +313,10 @@ export function veneerMaterial(color, roughness = 0.5) {
 /** Textură pentru o suprafață de w×h cm (repetarea corectă la scară reală). */
 export function textureFor(key, wCm, hCm) {
   const m = MATERIALS[key] || MATERIALS.vopsea_alb;
-  const tile = m.tile || 100;
-  const t = baseTexture(key).clone();
+  const tile = m.tile || 100, tileH = m.tileH || tile;
+  const t = track(ckey(key), baseTexture(key).clone());
   t.needsUpdate = true;
-  t.repeat.set(Math.max(0.05, wCm / tile), Math.max(0.05, hCm / tile));
+  t.repeat.set(Math.max(0.05, wCm / tile), Math.max(0.05, hCm / tileH));
   return t;
 }
 
@@ -254,6 +324,7 @@ export function textureFor(key, wCm, hCm) {
 export function swatch(key) {
   const m = MATERIALS[key];
   if (!m || typeof document === "undefined") return "";
+  if (m.pattern === "photo") return m.src || "";
   const c = document.createElement("canvas");
   c.width = c.height = SIZE;
   draw(c.getContext("2d"), m);
