@@ -14,6 +14,7 @@ import { findElement, ELEMENT_TYPES } from "./schema";
 import { findClashes, pts3, runClearance, segDist } from "./clashes";
 import { circuitsOf } from "./circuits";
 import { centroid } from "../studioLib";
+import { healthZones } from "./health";
 
 const arr = (v) => (Array.isArray(v) ? v : []);
 
@@ -245,6 +246,8 @@ export function remediation(model, today) {
     if (item.missing || !item.at) continue;
     for (const iss of item.status.issues) push({ id: `f:${item.key}:${iss.kind}`, level: iss.level, source: "fisa", msg: `${item.name}: ${iss.msg}`, at: item.at, ref: item.ref });
   }
+
+  for (const h of healthZones(model)) push(h);
 
   for (const f of levelFlags(model)) {
     if (f.kind === "note") continue;

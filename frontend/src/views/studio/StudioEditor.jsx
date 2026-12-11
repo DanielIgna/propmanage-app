@@ -19,6 +19,7 @@ import Elevation from "./Elevation";
 import { MATERIALS, scaleModel } from "./studioLib";
 import { findElement, isLocked } from "./model/schema";
 import { remediation, remediationSummary, levelFlags, addFlag, isoDay } from "./model/care";
+import { roomHealth, evalReadings, addReading, healthScore, HEALTH_COLOR, HEALTH_LABEL } from "./model/health";
 import { technicalSheets, printSheets } from "./model/techplan";
 import useStudioStore, { errMsg } from "./model/useStudioStore";
 import { TOOLS, TOOL_BY_KEY, toolTitle } from "./tools";
@@ -51,7 +52,8 @@ function Editor() {
   const [mark, setMark] = useState(null); // punctul unui conflict arătat pe plan: [x, y, z]
   const [planKey, setPlanKey] = useState(null); // planul de instalații evidențiat (cheie din PLANS) sau null = toate
   const [zones, setZones] = useState(false); // zonele de remediat și notițele în 3D
-  const [pinMode, setPinMode] = useState(null); // {kind} cât timp se pune un marcaj în 3D
+  const [pinMode, setPinMode] = useState(null); // {kind} cât timp se pune un marcaj în 3D ({kind:"reading", reading} = o măsurătoare)
+  const [healthMap, setHealthMap] = useState(null); // id-ul evaluării arătate ca hartă pe camere, sau null
   const [paint, setPaint] = useState(null); // {key, target:'wall'|'floor'}
   const [products, setProducts] = useState([]);
   const [library, setLibrary] = useState([]); // modele 3D libere găzduite în /studio-models
@@ -69,6 +71,10 @@ function Editor() {
   const planUrl = useBlobUrl(id, proj?.plan_image?.name);
   const zoneList = useMemo(() => (zones && model ? remediation(model, isoDay(new Date())) : null), [zones, model]);
   const flagList = useMemo(() => (zones && model ? levelFlags(model) : null), [zones, model]);
+  const health = useMemo(() => {
+    const ev = healthMap && model ? (model.evals || []).find((e) => e.id === healthMap) : null;
+    return ev ? { ev, rooms: roomHealth(model, ev.id), readings: evalReadings(model, ev.id) } : null;
+  }, [healthMap, model]);
   useEffect(() => {
     if (!pinMode) return undefined;
     const esc = (e) => { if (e.key === "Escape") setPinMode(null); };
@@ -76,6 +82,12 @@ function Editor() {
     return () => window.removeEventListener("keydown", esc);
   }, [pinMode]);
   const onPin = useCallback((at) => {
+    if (pinMode?.kind === "reading") {
+      const { model: m, reading } = addReading(modelRef.current, { ...pinMode.reading, at }, user?.name || user?.email);
+      setPinMode(null);
+      if (reading) { commit(m); setHealthMap(reading.eval); }
+      return;
+    }
     const kind = pinMode?.kind || "note";
     const text = window.prompt(kind === "note" ? "Textul notiței" : "Ce trebuie remediat aici?", "");
     setPinMode(null);
@@ -204,6 +216,7 @@ function Editor() {
     paint, setPaint, api3d, view, setView, quota, setQuota, mark, setMark,
     zones, setZones, pinMode, setPinMode: (p) => { setPinMode(p); if (p) setZones(true); },
     focus3d: (at) => api3d.current?.focus?.(at),
+    healthMap, setHealthMap,
   };
   const Panel = PANELS.find((p) => p.id === tab)?.Component;
 
@@ -225,8 +238,8 @@ function Editor() {
       <View3D model={model} setModel={setModel} checkpoint={checkpoint} selection={selection} setSelection={setSelection}
         lowWalls={lowWalls} paint={paint} onPaint={onPaint} apiRef={api3d} products={products} readOnly={!canEdit}
         walk={walk} moveRef={moveRef} onPose={setEye} xray={xray} plan={planKey}
-        zones={zoneList} flags={flagList} pinMode={pinMode} onPin={onPin}
-        onZone={(z) => { if (z.ref) setSelection(z.ref); setMark(z.at); setTab("care"); }} />
+        zones={zoneList} flags={flagList} pinMode={pinMode} onPin={onPin} health={health}
+        onZone={(z) => { if (z.ref) setSelection(z.ref); setMark(z.at); setTab(z.source === "evaluare" ? "health" : "care"); }} />
       <TourBar model={model} modelRef={modelRef} commit={commit} canEdit={canEdit} api3d={api3d} walk={walk} setWalk={(f) => { setWalk(f); setEye(null); }} moveRef={moveRef} />
       <div className="absolute left-2 top-2 flex gap-1">
         <button type="button" onClick={() => setLowWalls((v) => !v)} className="rounded bg-white/90 px-2 py-1 text-[11px] shadow">{lowWalls ? "Pereți întregi" : "Pereți joși"}</button>
@@ -238,8 +251,9 @@ function Editor() {
           title="Arată ce trebuie remediat și ce e la limită"
           className={`rounded px-2 py-1 text-[11px] shadow ${zones ? "bg-red-600 text-white" : "bg-white/90"}`}>Remedieri</button>
       </div>
-      {zones && zoneList && <ZoneLegend list={zoneList} />}
-      {pinMode && <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 rounded px-3 py-1 text-xs text-white shadow" style={{ background: pinMode.kind === "fix" ? "#dc2626" : pinMode.kind === "limit" ? "#d97706" : "#0284c7" }}>Click pe locul marcajului. Esc anulează.</div>}
+      {zones && zoneList && !health && <ZoneLegend list={zoneList} />}
+      {health && <HealthLegend health={health} onClose={() => setHealthMap(null)} />}
+      {pinMode && <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 rounded px-3 py-1 text-xs text-white shadow" style={{ background: PIN_BG[pinMode.kind] || PIN_BG.note }}>Click pe locul {pinMode.kind === "reading" ? "măsurătorii" : "marcajului"}. Esc anulează.</div>}
       {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : "o podea"}.</div>}
     </div>
   );
@@ -328,7 +342,7 @@ function Editor() {
         </main>
 
         <aside className="flex w-72 shrink-0 flex-col border-l bg-white">
-          <nav className="grid grid-cols-8 border-b">
+          <nav className="grid grid-cols-9 border-b">
             {PANELS.map((t) => (
               <button key={t.id} type="button" title={t.label} onClick={() => setTab(t.id)}
                 className={`flex flex-col items-center gap-0.5 py-1.5 text-[9px] ${tab === t.id ? "border-b-2 border-sky-600 text-sky-700" : "text-slate-500 hover:bg-slate-50"}`}>
@@ -343,13 +357,38 @@ function Editor() {
   );
 }
 
+const PIN_BG = { fix: "#dc2626", limit: "#d97706", note: "#0284c7", reading: "#0f766e" };
+
+/** Legenda hărții pe camere: scorul evaluării și ce înseamnă fiecare culoare. */
+function HealthLegend({ health, onClose }) {
+  const { ev, rooms } = health;
+  const score = healthScore(rooms);
+  const count = (lv) => rooms.filter((r) => r.level === lv).length;
+  const d = ev.date ? ev.date.split("-").reverse().join(".") : "";
+  return (
+    <div className="absolute bottom-14 left-2 max-w-[15rem] rounded-lg bg-white/95 p-2.5 text-[11px] shadow" data-testid="studio-health-legend">
+      <div className="mb-1 flex items-start gap-2">
+        <p className="flex-1 font-semibold text-slate-800">Starea camerelor · {d}{ev.title ? ` · ${ev.title}` : ""}</p>
+        <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-700" title="Ascunde harta">×</button>
+      </div>
+      {score != null && <p className="mb-1">Scor general: <b data-testid="studio-health-score">{score}</b>/100</p>}
+      {["ok", "limit", "fix", "none"].map((lv) => (
+        <p key={lv} className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm" style={{ background: HEALTH_COLOR[lv] }} /><b>{count(lv)}</b> {HEALTH_LABEL[lv].toLowerCase()}
+        </p>
+      ))}
+      <p className="mt-1 text-slate-500">Culoarea camerei = cea mai slabă măsurătoare din ea. Click pe un punct pentru detalii.</p>
+    </div>
+  );
+}
+
 /** Legenda pentru client: ce înseamnă culorile din 3D și câte probleme sunt. */
 function ZoneLegend({ list }) {
   const s = remediationSummary(list);
   return (
     <div className="absolute bottom-14 left-2 max-w-[15rem] rounded-lg bg-white/95 p-2.5 text-[11px] shadow" data-testid="studio-zone-legend">
       <p className="mb-1 font-semibold text-slate-800">{s.fix || s.limit ? "Ce trebuie rezolvat" : "Nicio problemă găsită"}</p>
-      <p className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-600" /><b>{s.fix}</b> de remediat: conflicte, garanții expirate, revizii întârziate</p>
+      <p className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-600" /><b>{s.fix}</b> de remediat: conflicte, măsurători peste prag, garanții expirate, revizii întârziate</p>
       <p className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-500" /><b>{s.limit}</b> la limită: merg acum, dar trebuie urmărite</p>
       <p className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-sky-600" />notițe puse în 3D</p>
       <p className="mt-1 text-slate-500">Click pe un semn ca să vezi detalii în tabul Fișă.</p>

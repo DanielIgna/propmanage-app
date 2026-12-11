@@ -10,6 +10,7 @@ import { blockers, step, lerpPose, collides, roomStart, freeRun, openYaw, EYE } 
 import { pointInPolygon } from "./studioLib";
 import { DISCIPLINES, ELEMENT_TYPES, visible } from "./model/schema";
 import { fixtureBox, runSegments } from "./model/geometry";
+import { HEALTH_COLOR, readingText, READING_KINDS } from "./model/health";
 
 const M = 0.01; // cm → m
 const DEFAULT_WALL = "vopsea_alb";
@@ -632,10 +633,34 @@ function Pin({ at, color, halo, phase = 0, onClick, title }) {
   );
 }
 
-function Zones({ zones, flags, onZone }) {
+/** Pata colorată a unei camere în harta de evaluare (deasupra pardoselii, nu prinde click-uri). */
+function HealthTint({ room, level }) {
+  const geo = useDisposable(() => new THREE.ShapeGeometry(new THREE.Shape(room.points.map(([x, y]) => new THREE.Vector2(x * M, -y * M)))), [JSON.stringify(room.points)]);
+  return (
+    <mesh geometry={geo} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]} raycast={noRay} renderOrder={5}>
+      <meshBasicMaterial color={HEALTH_COLOR[level]} transparent opacity={level === "none" ? 0.18 : 0.38} depthWrite={false} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+/** Harta pe camere + punctele de măsură ale evaluării arătate. */
+function HealthMap({ health, onZone }) {
   return (
     <group>
-      {(zones || []).filter((z) => z.source !== "marcaj" && z.at).map((z, i) => (
+      {health.rooms.map((x) => <HealthTint key={x.room.id} room={x.room} level={x.level} />)}
+      {health.readings.map((r, i) => (
+        <Pin key={r.id} at={r.at} color={HEALTH_COLOR[r.level]} halo={r.level !== "ok"} phase={i * 0.8}
+          title={`${READING_KINDS[r.kind].label}: ${readingText(r)}`}
+          onClick={() => onZone?.({ id: `h:${r.id}`, level: r.level, source: "evaluare", at: r.at, ref: null, reading: r.id })} />
+      ))}
+    </group>
+  );
+}
+
+function Zones({ zones, flags, onZone, health }) {
+  return (
+    <group>
+      {(zones || []).filter((z) => z.source !== "marcaj" && z.at && !(health && z.source === "evaluare")).map((z, i) => (
         <Pin key={z.id} at={z.at} color={ZONE_COLOR[z.level]} halo phase={i * 0.7} title={z.msg} onClick={() => onZone?.(z)} />
       ))}
       {(flags || []).map((f, i) => (
@@ -860,7 +885,7 @@ function Walker({ walk, model, apiRef, moveRef, onPose, controlsOff }) {
 
 export default function View3D({
   model, setModel, checkpoint, selection, setSelection, lowWalls, paint, onPaint, apiRef, products, readOnly,
-  walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone,
+  walk = false, moveRef, onPose, xray = false, plan = null, zones = null, flags = null, pinMode = null, onPin, onZone, health = null,
 }) {
   const pinDown = useRef(null);
   const [orbitOff, setOrbitOff] = useState(false);
@@ -920,7 +945,8 @@ export default function View3D({
       <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
       <Walker walk={walk} model={model} apiRef={apiRef} moveRef={moveRef} onPose={onPose} controlsOff={setOrbitOff} />
 
-      <Zones zones={zones} flags={flags} onZone={pinMode ? null : onZone} />
+      <Zones zones={zones} flags={flags} onZone={pinMode ? null : onZone} health={health} />
+      {health && <HealthMap health={health} onZone={pinMode ? null : onZone} />}
       {/* în modul marcaj, primul obiect atins (cel mai apropiat) dă punctul; un click fără tragere îl pune */}
       <group
         onPointerDown={pinMode ? (e) => { e.stopPropagation(); pinDown.current = { p: e.point.clone(), x: e.clientX, y: e.clientY }; } : undefined}
