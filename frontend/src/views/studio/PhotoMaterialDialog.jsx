@@ -6,16 +6,23 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, X, Wand2 } from "lucide-react";
 import { uid } from "./studioLib";
 import {
-  KINDS, SURFACES, analyzePixels, makeCustomMaterial, makeSeamless, suggestTarget, repeatCm,
+  KINDS, SURFACES, JOINERY, isJoinery, analyzePixels, makeCustomMaterial, makeSeamless, suggestTarget, repeatCm,
   customKey, applyMaterial, applyCount,
 } from "./model/customMaterial";
 
-const MAX = 640; // latura maximă a pozei salvate (ține proiectul ușor)
+const MAX = 1024; // latura maximă a pozei salvate (clară de aproape, dar proiectul rămâne ușor)
+const Q = 0.8; // calitatea JPEG
+const HEAVY = 4e6; // peste ~4 MB de poze în proiect avertizăm (salvarea și deschiderea încetinesc)
 const SCOPES = [
   { id: "wall", label: "Peretele selectat", need: "wall" },
   { id: "room", label: "Camera selectată", need: "room" },
   { id: "type", label: "Toate camerele de același tip", need: "room" },
   { id: "all", label: "Toată casa" },
+];
+const JSCOPES = [
+  { id: "one", label: "Doar asta", need: "opening" },
+  { id: "kind", label: "Toate de același fel", need: "opening" },
+  { id: "all", label: "Toate ușile și ferestrele" },
 ];
 
 function loadImage(file) {
@@ -49,14 +56,14 @@ function statsOf(cv) {
 }
 
 function encode(cv, seamless) {
-  if (!seamless) return cv.toDataURL("image/jpeg", 0.82);
+  if (!seamless) return cv.toDataURL("image/jpeg", Q);
   const out = document.createElement("canvas");
   out.width = cv.width; out.height = cv.height;
   const ctx = out.getContext("2d");
   const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
   d.data.set(makeSeamless(d.data, cv.width, cv.height));
   ctx.putImageData(d, 0, 0);
-  return out.toDataURL("image/jpeg", 0.82);
+  return out.toDataURL("image/jpeg", Q);
 }
 
 const Chip = ({ on, children, ...p }) => (
@@ -80,6 +87,8 @@ export default function PhotoMaterialDialog({ modelRef, commit, selection, initi
 
   const room = selection?.type === "room" ? (model.rooms || []).find((r) => r.id === selection.id) : null;
   const wall = selection?.type === "wall" ? selection.id : null;
+  const opening = selection?.type === "opening" ? (model.openings || []).find((o) => o.id === selection.id) : null;
+  const surfaces = opening || isJoinery(initialTarget) ? [...SURFACES, ...JOINERY] : SURFACES;
 
   const pick = async (file) => {
     if (!file) return;
@@ -124,12 +133,17 @@ export default function PhotoMaterialDialog({ modelRef, commit, selection, initi
     setMat((m) => ({ ...m, kind, userKind: true, tw: k.tw, th: k.th, gloss: k.gloss, seamless: k.seamless,
       nx: k.seamless ? 1 : Math.max(1, m.nx), ny: k.seamless ? 1 : Math.max(1, m.ny), targets: k.targets }));
     setSeam(k.seamless);
-    if (!k.targets.includes(target)) setTarget(suggestTarget(kind, selection, room));
+    if (!isJoinery(target) && !k.targets.includes(target)) setTarget(suggestTarget(kind, selection, room));
   };
 
-  const scopes = SCOPES.filter((s) => (s.need === "wall" ? wall && target === "wall" : s.need === "room" ? !!room : true));
+  const jt = isJoinery(target);
+  const used = (model.materials || []).reduce((a, m) => a + (m.src?.length || 0), 0) + (src?.length || 0);
+  const heavy = used > HEAVY;
+  const scopes = jt
+    ? JSCOPES.filter((s) => !s.need || opening).map((s) => (s.id === "kind" && opening ? { ...s, label: opening.kind === "door" || target === "leaf" ? "Toate ușile" : "Toate ferestrele" } : s))
+    : SCOPES.filter((s) => (s.need === "wall" ? wall && target === "wall" : s.need === "room" ? !!room : true));
   const sc = scopes.some((s) => s.id === scope) ? scope : scopes[0]?.id;
-  const opts = { target, scope: sc, room, wall, side: selection?.side || null };
+  const opts = { target, scope: sc, room, wall, side: selection?.side || null, opening: opening?.id || null };
   const count = target && sc ? applyCount(model, opts) : 0;
 
   const save = (alsoBrush) => {
@@ -214,7 +228,7 @@ export default function PhotoMaterialDialog({ modelRef, commit, selection, initi
                   <span>
                     {mat.userKind ? "Ai ales" : "Pare"} <b>{k.label.toLowerCase()}</b>
                     {tiles && <> cu plăci de <b>{mat.tw}×{mat.th} cm</b></>}
-                    {target && <> → <b>{SURFACES.find((s) => s.id === target)?.label.toLowerCase()}</b></>}.
+                    {target && <> → <b>{surfaces.find((s) => s.id === target)?.label.toLowerCase()}</b></>}.
                     {!mat.userKind && mat.confidence < 0.6 && " Nu sunt sigur, alege tipul de mai jos dacă nu e corect."}
                   </span>
                 </div>
@@ -262,7 +276,7 @@ export default function PhotoMaterialDialog({ modelRef, commit, selection, initi
                 <div>
                   <p className="mb-1 font-medium text-slate-600">Pe ce o pui</p>
                   <div className="flex flex-wrap gap-1">
-                    {SURFACES.map((s) => <Chip key={s.id} on={target === s.id} onClick={() => setTarget(s.id)}>{s.label}{k.targets[0] === s.id ? " ★" : ""}</Chip>)}
+                    {surfaces.map((s) => <Chip key={s.id} on={target === s.id} onClick={() => setTarget(s.id)}>{s.label}{k.targets[0] === s.id ? " ★" : ""}</Chip>)}
                     <Chip on={!target} onClick={() => setTarget(null)}>Doar în paletă</Chip>
                   </div>
                 </div>
@@ -273,7 +287,8 @@ export default function PhotoMaterialDialog({ modelRef, commit, selection, initi
                     <div className="flex flex-wrap gap-1">
                       {scopes.map((s) => <Chip key={s.id} on={sc === s.id} onClick={() => setScope(s.id)}>{s.label}</Chip>)}
                     </div>
-                    {!room && !wall && <p className="mt-1 text-slate-400">Selectează o cameră sau un perete înainte, ca s-o pui doar acolo.</p>}
+                    {jt ? (!opening && <p className="mt-1 text-slate-400">Selectează o ușă sau o fereastră înainte, ca s-o pui doar acolo.</p>)
+                      : (!room && !wall && <p className="mt-1 text-slate-400">Selectează o cameră sau un perete înainte, ca s-o pui doar acolo.</p>)}
                   </div>
                 )}
               </div>
@@ -283,10 +298,11 @@ export default function PhotoMaterialDialog({ modelRef, commit, selection, initi
 
         {img && mat && (
           <div className="flex flex-wrap items-center justify-end gap-2 border-t px-4 py-2.5">
-            <button type="button" className="rounded border px-3 py-1.5 text-xs" onClick={() => save(true)} data-testid="photo-material-brush">Salvează și pictez eu</button>
+            {heavy && <span className="mr-auto text-[11px] text-amber-700">Proiectul are multe poze ({(used / 1e6).toFixed(1)} MB). Șterge din cele nefolosite ca să se deschidă repede.</span>}
+            {!jt && <button type="button" className="rounded border px-3 py-1.5 text-xs" onClick={() => save(true)} data-testid="photo-material-brush">Salvează și pictez eu</button>}
             <button type="button" className="rounded bg-sky-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50" onClick={() => save(false)}
               disabled={!src} data-testid="photo-material-apply">
-              {target && count ? `Aplică pe ${count === 1 ? "o suprafață" : `${count} suprafețe`}` : "Salvează în paletă"}
+              {target && count ? `Aplică pe ${jt ? (count === 1 ? "o ușă/fereastră" : `${count} uși/ferestre`) : count === 1 ? "o suprafață" : `${count} suprafețe`}` : "Salvează în paletă"}
             </button>
           </div>
         )}

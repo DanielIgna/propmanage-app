@@ -298,7 +298,7 @@ function Editor() {
         onClose={() => setPhotoMat(null)}
         onDone={({ key, target, count, brush }) => {
           if (brush && target) setPaint({ key, target });
-          toast.success(count ? `Materialul e pus pe ${count === 1 ? "o suprafață" : `${count} suprafețe`}. Ctrl+Z anulează.` : brush ? "Materialul e în paletă. Dă click pe suprafețe." : "Materialul e salvat în paletă.");
+          toast.success(count ? `Materialul e pus pe ${count === 1 ? "un element" : `${count} elemente`}. Ctrl+Z anulează.` : brush ? "Materialul e în paletă. Dă click pe suprafețe." : "Materialul e salvat în paletă.");
         }} />}
       {health && <HealthLegend health={health} onClose={() => setHealthMap(null)} />}
       {pinMode && <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 rounded px-3 py-1 text-xs text-white shadow" style={{ background: PIN_BG[pinMode.kind] || PIN_BG.note }}>Click pe locul {pinMode.kind === "reading" ? "măsurătorii" : "marcajului"}. Esc anulează.</div>}

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   analyzePixels, classifyMaterial, kindFromName, sizeFromName, makeCustomMaterial, suggestTarget, repeatCm,
   registerCustom, customKey, makeSeamless, roomWallFaces, applyMaterial, applyCount, removeCustomMaterial,
+  targetOpenings,
 } from "./customMaterial";
 
 /** Imagine RGBA sintetică: fn(x, y) → [r, g, b]. */
@@ -141,4 +142,22 @@ test("ștergere: materialul dispare și din camere și pereți", () => {
   assert.deepEqual(r.materials, [{ id: "h" }]);
   assert.ok(r.rooms.every((x) => !x.floor));
   assert.deepEqual(r.walls[0].finish, { a: null, b: null });
+});
+
+test("tâmplărie: toc pe una, pe toate ferestrele, foaie doar pe uși; ștergerea curăță", () => {
+  const model = { openings: [
+    { id: "f1", kind: "window" }, { id: "f2", kind: "window" }, { id: "u1", kind: "door" }, { id: "g", kind: "opening" },
+  ] };
+  const k = customKey("x");
+  assert.equal(applyCount(model, { target: "frame", scope: "one", opening: "f1" }), 1);
+  assert.equal(applyCount(model, { target: "frame", scope: "kind", opening: "f1" }), 2);
+  assert.equal(applyCount(model, { target: "frame", scope: "all" }), 3);
+  assert.equal(applyCount(model, { target: "leaf", scope: "all" }), 1);
+  assert.deepEqual(targetOpenings(model, { target: "leaf", scope: "one", opening: "f1" }), []);
+  const m = applyMaterial(model, { key: k, target: "frame", scope: "kind", opening: "f2" });
+  assert.deepEqual(m.openings.map((o) => o.frame || null), [k, k, null, null]);
+  const m2 = applyMaterial({ ...m, materials: [{ id: "x" }] }, { key: k, target: "leaf", scope: "all" });
+  assert.equal(m2.openings[2].leaf, k);
+  const r = removeCustomMaterial(m2, "x");
+  assert.ok(r.openings.every((o) => !o.frame && !o.leaf));
 });

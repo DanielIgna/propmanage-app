@@ -32,12 +32,14 @@ export function Select({ label, value, options, onChange, disabled }) {
   );
 }
 
+/** Paleta de finisaje; materialele din pozele utilizatorului apar primele, în grupul „Ale mele”. */
 export function Swatches({ list, value, onPick, disabled }) {
   const [imgs, setImgs] = useState({});
   useEffect(() => { const o = {}; list.forEach(([k]) => { o[k] = swatch(k); }); setImgs(o); }, [list]);
-  return (
+  const mine = list.filter(([, m]) => m.custom), rest = list.filter(([, m]) => !m.custom);
+  const grid = (items) => (
     <div className="grid grid-cols-4 gap-1.5">
-      {list.map(([k, m]) => (
+      {items.map(([k, m]) => (
         <button
           key={k} type="button" title={m.label} disabled={disabled} onClick={() => onPick(k)}
           className={`group flex flex-col items-center gap-0.5 rounded p-0.5 text-[10px] leading-tight ${value === k ? "ring-2 ring-sky-500" : "hover:ring-1 hover:ring-slate-300"}`}
@@ -46,6 +48,15 @@ export function Swatches({ list, value, onPick, disabled }) {
           <span className="line-clamp-2 text-center text-slate-600">{m.label}</span>
         </button>
       ))}
+    </div>
+  );
+  if (!mine.length) return grid(rest);
+  return (
+    <div className="space-y-1.5" data-testid="swatches-mine">
+      <p className="text-[11px] font-medium text-slate-500">Ale mele</p>
+      {grid(mine)}
+      <p className="pt-1 text-[11px] font-medium text-slate-500">Catalog</p>
+      {grid(rest)}
     </div>
   );
 }

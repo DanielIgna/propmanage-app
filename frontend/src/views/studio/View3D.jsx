@@ -97,8 +97,20 @@ function WallSegment({ w, seg, L, low, painting, selected, onPick, xray, cut }) 
   );
 }
 
+/** Finisajul tâmplăriei: culoare din listă, culoare liberă (#rrggbb) sau material din poză (cheie din catalog). */
+function joineryLook(key, table, def) {
+  if (typeof key === "string" && /^#[0-9a-f]{6}$/i.test(key)) return key;
+  if (table[key]) return table[key].color;
+  if (key && MATERIALS[key]) return surfaceMaterial(key, 100, 100);
+  return table[def].color;
+}
+function useJoinery(key, table, def) {
+  return useMemo(() => joineryLook(key, table, def), [key, def, MATERIALS[key]?.rev]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 function OpeningFill({ w, seg, low }) {
   const o = seg.opening;
+  const frameC = useJoinery(o?.frame, FRAME_COLORS, "alb");
   if (!o || o.kind === "opening") return null;
   if (low && seg.y0 > 110) return null;
   const t = (w.thickness || 15) * M;
@@ -109,7 +121,6 @@ function OpeningFill({ w, seg, low }) {
   const mid = pointOnWall(w, (seg.a + seg.b) / 2);
   const pos = [mid.x * M, ((seg.y0 + y1) / 2) * M, mid.y * M];
   const rot = [0, -wallAngle(w), 0];
-  const frameC = (FRAME_COLORS[o.frame] || FRAME_COLORS.alb).color;
   if (o.kind === "door") return <group position={pos} rotation={rot}><DoorBody o={o} len={len} h={h} t={t} frameC={frameC} /></group>;
   return <group position={pos} rotation={rot}><WindowBody o={o} len={len} h={h} t={t} frameC={frameC} hasSill={seg.y0 > 0} /></group>;
 }
@@ -128,7 +139,7 @@ const Handle = ({ x, y, z = 0.03, vertical }) => (
 /** Ușă: toc + foaie (foi) după model. Coordonate locale: x în lungul peretelui, y în sus, centrul golului în origine. */
 function DoorBody({ o, len, h, t, frameC }) {
   const style = o.style || "plina";
-  const leafC = (LEAF_COLORS[o.leaf] || (style === "intrare" ? LEAF_COLORS.antracit : LEAF_COLORS.stejar)).color;
+  const leafC = useJoinery(o.leaf, LEAF_COLORS, style === "intrare" ? "antracit" : "stejar");
   const fw = 0.05;
   const toc = (
     <>
@@ -164,7 +175,7 @@ function DoorBody({ o, len, h, t, frameC }) {
           <B s={[w - 0.004, lh, thick]} c={leafC} r={style === "intrare" ? 0.35 : 0.6} m={style === "intrare" ? 0.3 : 0} />
           {style === "geam" && <Glass p={[0, lh * 0.12, 0]} s={[w * 0.55, lh * 0.55, thick + 0.006]} />}
           {style === "panouri" && [lh * 0.22, -lh * 0.22].map((py) => [1, -1].map((sz) => (
-            <B key={`${py}${sz}`} p={[0, py, sz * (thick / 2 + 0.004)]} s={[w * 0.68, lh * 0.36, 0.008]} c={lighten(leafC, 0.04)} />
+            <B key={`${py}${sz}`} p={[0, py, sz * (thick / 2 + 0.004)]} s={[w * 0.68, lh * 0.36, 0.008]} c={leafC?.isMaterial ? leafC : lighten(leafC, 0.04)} />
           )))}
           {style === "dubla" && <Glass p={[0, lh * 0.12, 0]} s={[w * 0.5, lh * 0.55, thick + 0.006]} />}
           {style === "intrare"
@@ -503,7 +514,7 @@ function GhostLevel({ data, dy, wallHeight, opacity }) {
 const B = ({ p = [0, 0, 0], s, c, r = 0.7, m = 0, children, ...rest }) => (
   <mesh position={p} castShadow receiveShadow {...rest}>
     <boxGeometry args={s} />
-    {children || <meshStandardMaterial color={c} roughness={r} metalness={m} />}
+    {children || (c?.isMaterial ? <primitive object={c} attach="material" /> : <meshStandardMaterial color={c} roughness={r} metalness={m} />)}
   </mesh>
 );
 const Cyl = ({ p, rt, rb, h, c, seg = 24, r = 0.6 }) => (

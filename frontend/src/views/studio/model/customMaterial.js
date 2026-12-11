@@ -18,6 +18,22 @@ export const SURFACES = [
   { id: "ceiling", label: "Tavan" },
 ];
 
+/** Tâmplărie: tocul ușilor/ferestrelor și foaia ușii (nu sunt în paleta de suprafețe a camerelor). */
+export const JOINERY = [
+  { id: "frame", label: "Toc (uși, ferestre)" },
+  { id: "leaf", label: "Foaie ușă" },
+];
+export const isJoinery = (t) => t === "frame" || t === "leaf";
+
+/** Golurile vizate: „one” = cel selectat, „kind” = toate de același fel, „all” = toate ușile și ferestrele. */
+export function targetOpenings(model, { target, scope, opening = null }) {
+  const ops = arr(model?.openings).filter((o) => o.kind !== "opening" && (target !== "leaf" || o.kind === "door"));
+  const sel = opening ? ops.find((o) => o.id === opening) : null;
+  if (scope === "one") return sel ? [sel] : [];
+  if (scope === "kind") return sel ? ops.filter((o) => o.kind === sel.kind) : [];
+  return ops;
+}
+
 /** Tipuri recunoscute: unde se potrivesc (primul = sugestia), mărimea tipică a plăcii, luciul, fără cusături. */
 export const KINDS = {
   gresie: { label: "Gresie", targets: ["floor", "wall"], tw: 60, th: 60, gloss: 0.6, seamless: false },
@@ -315,8 +331,13 @@ export function targetRooms(model, room, scope) {
  * Aplică materialul `key` pe suprafața `target` și întoarce un model nou.
  * scope: "wall" (peretele selectat, fața dată), "room", "type", "all".
  */
-export function applyMaterial(model, { key, target, scope, room = null, wall = null, side = null }) {
+export function applyMaterial(model, { key, target, scope, room = null, wall = null, side = null, opening = null }) {
   const m = { ...model };
+  if (isJoinery(target)) {
+    const ids = new Set(targetOpenings(model, { target, scope, opening }).map((o) => o.id));
+    m.openings = arr(model.openings).map((o) => (ids.has(o.id) ? { ...o, [target]: key } : o));
+    return m;
+  }
   if (target === "wall" && scope === "wall" && wall) {
     m.walls = arr(model.walls).map((w) => {
       if (w.id !== wall) return w;
@@ -343,6 +364,7 @@ export function applyMaterial(model, { key, target, scope, room = null, wall = n
 
 /** Câte suprafețe ar schimba aplicarea (pentru eticheta butonului). */
 export function applyCount(model, opts) {
+  if (isJoinery(opts.target)) return targetOpenings(model, opts).length;
   if (opts.target === "wall" && opts.scope === "wall") return opts.wall ? 1 : 0;
   const rooms = targetRooms(model, opts.room, opts.scope);
   if (opts.target !== "wall") return rooms.length;
@@ -366,5 +388,12 @@ export function removeCustomMaterial(model, id) {
     walls: arr(model.walls).map((w) => (w.finish && (w.finish.a === key || w.finish.b === key)
       ? { ...w, finish: { ...w.finish, a: w.finish.a === key ? null : w.finish.a, b: w.finish.b === key ? null : w.finish.b } }
       : w)),
+    ...(model.openings ? { openings: arr(model.openings).map((o) => {
+      if (o.frame !== key && o.leaf !== key) return o;
+      const n = { ...o };
+      if (n.frame === key) delete n.frame;
+      if (n.leaf === key) delete n.leaf;
+      return n;
+    }) } : {}),
   };
 }

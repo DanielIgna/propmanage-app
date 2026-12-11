@@ -9,11 +9,59 @@ import {
 import { DISCIPLINES, ELEMENT_TYPES } from "../model/schema";
 import { Num, Select, Swatches } from "../ui";
 import { ImagePlus } from "lucide-react";
+import { applyMaterial, applyCount, customKey } from "../model/customMaterial";
 
 const FromPhoto = ({ ctx, target }) => (
   <button type="button" disabled={!ctx.canEdit} onClick={() => ctx.openPhotoMaterial(target)}
     className="mt-1 flex items-center gap-1 text-xs text-sky-700 hover:underline disabled:opacity-50"><ImagePlus className="h-3.5 w-3.5" /> Din poză</button>
 );
+
+/**
+ * Finisaj de tâmplărie (toc sau foaie de ușă): culori gata făcute, culoare liberă, materialele din poze
+ * și „pune pe toate” (ferestrele sau ușile), într-un singur pas anulabil.
+ */
+function JoineryFinish({ sel, ctx, target, label, table, def }) {
+  const { canEdit, model, modelRef, commit, update } = ctx;
+  const cur = sel[target] || def;
+  const custom = model.materials || [];
+  const isHex = /^#[0-9a-f]{6}$/i.test(cur);
+  const set = (v) => update("opening", sel.id, { [target]: v });
+  const all = { target, scope: "kind", opening: sel.id };
+  const n = applyCount(model, all);
+  const allLabel = target === "leaf" || sel.kind === "door" ? "toate ușile" : "toate ferestrele";
+  const dot = (on) => `h-6 w-6 rounded-full border-2 bg-cover ${on ? "border-sky-500 ring-1 ring-sky-300" : "border-white shadow-[0_0_0_1px_#cbd5e1]"}`;
+  return (
+    <div data-testid={`joinery-${target}`}>
+      <p className="mb-1 text-xs text-slate-500">{label}</p>
+      <div className="flex flex-wrap items-center gap-1">
+        {Object.entries(table).map(([k, c]) => (
+          <button key={k} type="button" disabled={!canEdit} title={c.label} aria-label={c.label} onClick={() => set(k)}
+            className={dot(cur === k)} style={{ background: c.color }} />
+        ))}
+        {custom.map((m) => {
+          const k = customKey(m.id);
+          return <button key={k} type="button" disabled={!canEdit} title={m.label} aria-label={m.label} onClick={() => set(k)}
+            className={dot(cur === k)} style={{ backgroundImage: m.src ? `url(${m.src})` : undefined, backgroundColor: m.color }} />;
+        })}
+        <label title="Altă culoare" className={`${dot(isHex)} relative cursor-pointer overflow-hidden`}
+          style={{ background: isHex ? cur : "conic-gradient(#ef4444,#f59e0b,#22c55e,#0ea5e9,#8b5cf6,#ef4444)" }}>
+          <input type="color" disabled={!canEdit} aria-label="Altă culoare" className="absolute inset-0 cursor-pointer opacity-0"
+            value={isHex ? cur : (table[cur]?.color || "#888888")} onChange={(e) => set(e.target.value)} />
+        </label>
+      </div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-3">
+        <FromPhoto ctx={ctx} target={target} />
+        {n > 1 && (
+          <button type="button" disabled={!canEdit} data-testid={`joinery-${target}-all`}
+            className="mt-1 text-xs text-sky-700 hover:underline disabled:opacity-50"
+            onClick={() => { commit(applyMaterial(modelRef.current, { ...all, key: cur })); toast.success(`Pus pe ${allLabel} (${n}). Ctrl+Z anulează.`); }}>
+            Pune pe {allLabel} ({n})
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 const OPENING_LABEL = { door: "Ușă", window: "Fereastră", opening: "Gol" };
 
@@ -67,13 +115,9 @@ function OpeningEditor({ sel, ctx }) {
           </div>
         </div>
       )}
-      {sel.kind !== "opening" && (
-        <Select label="Culoare toc" value={sel.frame || "alb"} disabled={!canEdit}
-          options={Object.entries(FRAME_COLORS).map(([k, c]) => [k, c.label])} onChange={(v) => up({ frame: v })} />
-      )}
+      {sel.kind !== "opening" && <JoineryFinish sel={sel} ctx={ctx} target="frame" label="Toc" table={FRAME_COLORS} def="alb" />}
       {sel.kind === "door" && sel.style !== "glisanta" && (
-        <Select label="Culoare ușă" value={sel.leaf || (sel.style === "intrare" ? "antracit" : "stejar")} disabled={!canEdit}
-          options={Object.entries(LEAF_COLORS).map(([k, c]) => [k, c.label])} onChange={(v) => up({ leaf: v })} />
+        <JoineryFinish sel={sel} ctx={ctx} target="leaf" label="Foaia ușii" table={LEAF_COLORS} def={sel.style === "intrare" ? "antracit" : "stejar"} />
       )}
       <Num label="Lățime" value={sel.width} min={30} max={600} disabled={!canEdit} onChange={(v) => up({ width: v })} />
       <Num label="Înălțime" value={sel.height} min={30} max={400} disabled={!canEdit} onChange={(v) => up({ height: v })} />
