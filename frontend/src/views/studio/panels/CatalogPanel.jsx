@@ -1,6 +1,6 @@
 /** Panoul Mobilier: produse de la parteneri, biblioteca 3D și obiectele generice. */
 import { useMemo, useState } from "react";
-import { Camera, Lock, Ruler, Sparkles } from "lucide-react";
+import { Camera, Lock, Ruler, ScanLine, Sparkles } from "lucide-react";
 import { FURNITURE } from "../studioLib";
 import { useEntitlements } from "../../../hooks/useEntitlements";
 import ProductModeler from "../ProductModeler";
@@ -10,7 +10,7 @@ import { useAuth } from "../../../auth";
 const match = (txt, f) => !f || txt.toLowerCase().includes(f.toLowerCase());
 
 export default function CatalogPanel({ ctx }) {
-  const { products, library, canEdit, startPlace, placing, openRoomPhoto, openGuided } = ctx;
+  const { products, library, canEdit, startPlace, placing, openRoomPhoto, openGuided, openLidar } = ctx;
   const [filter, setFilter] = useState("");
   const [modeler, setModeler] = useState(false);
   const [photo, setPhoto] = useState(false);
@@ -35,6 +35,12 @@ export default function CatalogPanel({ ctx }) {
         <Camera className="h-4 w-4 text-emerald-600" />
         <span><span className="block text-xs font-semibold text-emerald-800">Camera ta din poze</span>
           <span className="block text-[10px] text-slate-500">Pozezi camera reală și îți punem mobilierul în 3D</span></span>
+      </button>
+      <button type="button" disabled={!canEdit} onClick={openLidar} data-testid="studio-lidar-open"
+        className="flex w-full items-center gap-2 rounded-lg border border-indigo-200 bg-gradient-to-r from-indigo-50 to-white px-3 py-2 text-left hover:ring-1 hover:ring-indigo-400 disabled:opacity-50">
+        <ScanLine className="h-4 w-4 text-indigo-600" />
+        <span><span className="block text-xs font-semibold text-indigo-800">Importă scanare LiDAR</span>
+          <span className="block text-[10px] text-slate-500">Planul exact al casei, scanat cu iPhone sau iPad Pro</span></span>
       </button>
       {isPro && (
         <button type="button" disabled={!canEdit} onClick={() => setModeler(true)}

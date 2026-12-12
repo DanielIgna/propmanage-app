@@ -31,6 +31,7 @@ import QuoteDialog from "./QuoteDialog";
 import PhotoMaterialDialog from "./PhotoMaterialDialog";
 import RoomPhotoDialog from "./RoomPhotoDialog";
 import GuidedDesignDialog from "./GuidedDesignDialog";
+import LidarImportDialog from "./LidarImportDialog";
 import { quoteOf } from "./model/quote";
 import { autoPipeline } from "./model/autoPoints";
 import StartGuide from "./StartGuide";
@@ -66,6 +67,7 @@ function Editor() {
   const [quoteZone, setQuoteZone] = useState(null);
   const [guided, setGuided] = useState(false); // dialogul „Design ghidat”
   const [roomPhoto, setRoomPhoto] = useState(false); // dialogul „Camera ta din poze”
+  const [lidar, setLidar] = useState(false); // dialogul „Importă scanare LiDAR”
   const [photoMat, setPhotoMat] = useState(null); // {target} → dialogul „Material din poză”
   const { hasFeature } = useEntitlements();
   const [healthMap, setHealthMap] = useState(null); // id-ul evaluării arătate ca hartă pe camere, sau null
@@ -258,6 +260,7 @@ function Editor() {
     openPhotoMaterial: (target = null) => setPhotoMat({ target }),
     openRoomPhoto: () => setRoomPhoto(true),
     openGuided: () => setGuided(true),
+    openLidar: () => setLidar(true),
     zones, setZones, pinMode, setPinMode: (p) => { setPinMode(p); if (p) setZones(true); },
     focus3d: (at) => api3d.current?.focus?.(at),
     healthMap, setHealthMap, runPipeline,
@@ -311,6 +314,8 @@ function Editor() {
       {roomPhoto && <RoomPhotoDialog projectId={id} modelRef={modelRef} commit={commit} selection={selection}
         onClose={() => setRoomPhoto(false)}
         onDone={({ placed, skipped }) => toast.success(`Am pus ${placed === 1 ? "un obiect" : `${placed} obiecte`} în cameră${skipped ? ` (${skipped} nu au încăput)` : ""}. Ctrl+Z anulează.`)} />}
+      {lidar && <LidarImportDialog modelRef={modelRef} commit={commit} onClose={() => setLidar(false)}
+        onDone={(st) => toast.success(`Scanare importată: ${st.rooms} ${st.rooms === 1 ? "cameră" : "camere"}, ${st.walls} pereți, ${st.items} obiecte. Ctrl+Z anulează.`)} />}
       {health && <HealthLegend health={health} onClose={() => setHealthMap(null)} />}
       {pinMode && <div className="pointer-events-none absolute left-1/2 top-10 -translate-x-1/2 rounded px-3 py-1 text-xs text-white shadow" style={{ background: PIN_BG[pinMode.kind] || PIN_BG.note }}>Click pe locul {pinMode.kind === "reading" ? "măsurătorii" : "marcajului"}. Esc anulează.</div>}
       {paint && <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded bg-sky-600 px-3 py-1 text-xs text-white shadow">Pensulă: {MATERIALS[paint.key]?.label}. Click pe {paint.target === "wall" ? "un perete" : paint.target === "ceiling" ? "o cameră (în 3D, tavanul se vede de jos)" : "o podea"}. Esc oprește.</div>}
