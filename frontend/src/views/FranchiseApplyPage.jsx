@@ -44,10 +44,9 @@ const FAQ = [
 ];
 
 export default function FranchiseApplyPage() {
-  useDynamicSEO({
+  useDynamicSEO("devino_francizat", {
     title: "Devino francizat PropManage — Aplică acum",
     description: "Deschide franciza PropManage în orașul tău. Model probat, platformă completă, teritoriu exclusiv. Investiție de la 10.000 EUR.",
-    canonical: "/devino-francizat",
   });
 
   const [form, setForm] = useState({

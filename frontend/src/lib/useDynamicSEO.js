@@ -19,7 +19,8 @@ function fetchSettings() {
 }
 
 function fetchPageConfig(pageKey) {
-  if (!pageKey) return Promise.resolve(null);
+  // Doar chei text (ex. "home"); un obiect ar produce /pages/[object Object].
+  if (!pageKey || typeof pageKey !== "string") return Promise.resolve(null);
   if (_pageCache.has(pageKey)) return Promise.resolve(_pageCache.get(pageKey));
   if (_pagePromise.has(pageKey)) return _pagePromise.get(pageKey);
   const p = axios
