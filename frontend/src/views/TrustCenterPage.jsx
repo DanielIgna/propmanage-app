@@ -15,13 +15,13 @@ function useTrustSEO(stats) {
   useEffect(() => {
     const base = process.env.NEXT_PUBLIC_BACKEND_URL || "https://propmanage.ro";
     const ogImg = `${base}/api/public/trust-og.svg`;
-    const verdict = stats?.release_gate?.verdict || "READY";
-    const passCount = stats?.release_gate?.pass ?? 38;
-    const total = stats?.release_gate?.total ?? 38;
-    const verified = stats?.platform?.verified_specialists ?? 6;
+    // Titlul public nu conține statusul QA intern (release gate), doar date verificabile.
+    const verified = stats?.platform?.verified_specialists;
 
-    const title = `Trust Center · PropManage — ${verdict} · ${passCount}/${total} tests · ${verified} verified specialists`;
-    const description = `Transparență live PropManage: status release gate, backup-uri, specialiști verificați KYC și conformitate GDPR. Date actualizate la fiecare 60 secunde.`;
+    const title = verified
+      ? `Centrul de încredere · PropManage — ${verified} specialiști verificați`
+      : "Centrul de încredere · PropManage";
+    const description = `Transparență PropManage: specialiști verificați, plăți prin Stripe, date găzduite în UE și conformitate GDPR.`;
     const url = `${base}/trust`;
 
     document.title = title;
@@ -173,7 +173,7 @@ const EmbedSection = () => {
 
       <div className="mt-5 flex flex-wrap items-center gap-3 text-[11px] text-stone-500">
         <span className="inline-flex items-center gap-1.5">
-          <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Date LIVE (cache 5 min)
+          <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Date actualizate (cache 5 min)
         </span>
         <span className="inline-flex items-center gap-1.5">
           <CheckCircle2 className="w-3 h-3 text-emerald-400" /> Zero JavaScript extern necesar
@@ -201,7 +201,7 @@ export const TrustCenterPage = ({ initialData = null }) => {
       setData(r.data);
       setError(null);
     } catch {
-      setError("Nu am putut încărca statisticile live. Reîncearcă în câteva secunde.");
+      setError("Nu am putut încărca statisticile. Reîncearcă în câteva secunde.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -209,11 +209,14 @@ export const TrustCenterPage = ({ initialData = null }) => {
   };
 
   useEffect(() => {
-    if (!initialData) fetchStats(false);
+    // Și cu date SSR reîncărcăm o dată: adminul primește statusul QA intern doar cu token.
+    fetchStats(false);
     const i = setInterval(() => fetchStats(false), 60000);
     return () => clearInterval(i);
   }, []);
 
+  // release_gate / last_backup vin de la backend doar pentru admin (QA intern).
+  const isInternal = !!data && ("release_gate" in data || "last_backup" in data);
   const gate = data?.release_gate;
   useTrustSEO(data);
   const gateOk = gate && !gate.blocked;
@@ -231,10 +234,10 @@ export const TrustCenterPage = ({ initialData = null }) => {
         <header className="mb-10">
           <div className="flex items-center gap-3 mb-3">
             <ShieldCheck className="w-7 h-7 text-[#d4ff3a]" />
-            <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-white">Trust Center</h1>
+            <h1 className="font-serif text-4xl sm:text-5xl lg:text-6xl text-white">Centrul de încredere</h1>
           </div>
           <p className="text-stone-400 text-base sm:text-lg max-w-2xl">
-            Transparență live. Datele de mai jos sunt extrase direct din infrastructura noastră — fără numere statice, fără PR.
+            Datele de mai jos sunt extrase direct din platformă: specialiști verificați, activitate și modul în care îți protejăm datele.
           </p>
           <div className="mt-4 flex items-center gap-3">
             <button
@@ -256,7 +259,7 @@ export const TrustCenterPage = ({ initialData = null }) => {
 
         {loading && (
           <Card testid="trust-loading">
-            <div className="text-stone-400 text-sm py-6 text-center">Se încarcă statisticile live...</div>
+            <div className="text-stone-400 text-sm py-6 text-center">Se încarcă statisticile...</div>
           </Card>
         )}
 
@@ -268,7 +271,8 @@ export const TrustCenterPage = ({ initialData = null }) => {
 
         {!loading && !error && data && (
           <div className="space-y-6">
-            {/* HERO row — Release Gate + Uptime */}
+            {/* HERO row — Release Gate + Uptime (QA intern, doar admin) */}
+            {isInternal && (
             <div className="grid md:grid-cols-2 gap-6">
               <Card testid="trust-card-gate">
                 <div className="flex items-start justify-between mb-4">
@@ -302,13 +306,15 @@ export const TrustCenterPage = ({ initialData = null }) => {
                 </div>
                 <Stat label="Proces activ" value={data.uptime.human} sub={`Pornit ${data.uptime.started_at_age}`} />
                 <div className="text-[11px] text-stone-500 mt-4">
-                  Acest counter măsoară uptime-ul procesului FastAPI curent. Pentru disponibilitate totală (Kubernetes auto-restart), uptime real este &gt;99.5% lunar.
+                  Acest contor măsoară timpul de funcționare al procesului API curent.
                 </div>
               </Card>
             </div>
+            )}
 
             {/* Backup + Platform metrics */}
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className={`grid gap-6 ${isInternal ? "md:grid-cols-3" : "md:grid-cols-2"}`}>
+              {isInternal && (
               <Card testid="trust-card-backup">
                 <div className="flex items-center gap-2 mb-4">
                   <Database className="w-5 h-5 text-amber-400" />
@@ -331,6 +337,7 @@ export const TrustCenterPage = ({ initialData = null }) => {
                   </>
                 )}
               </Card>
+              )}
 
               <Card testid="trust-card-specialists">
                 <div className="flex items-center gap-2 mb-4">
@@ -384,7 +391,7 @@ export const TrustCenterPage = ({ initialData = null }) => {
                 <div className="flex items-start gap-2">
                   <Globe2 className="w-4 h-4 text-sky-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <div className="text-stone-100">Date stocate în EU</div>
+                    <div className="text-stone-100">Date stocate în UE</div>
                     <div className="text-[11px] text-stone-500">{compliance.data_residency || "EU (Frankfurt)"}</div>
                   </div>
                 </div>
@@ -392,7 +399,7 @@ export const TrustCenterPage = ({ initialData = null }) => {
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
                   <div>
                     <div className="text-stone-100">Criptare în repaus</div>
-                    <div className="text-[11px] text-stone-500">AES-256 pe MongoDB Atlas</div>
+                    <div className="text-[11px] text-stone-500">AES-256, bază de date găzduită în UE</div>
                   </div>
                 </div>
                 <div className="flex items-start gap-2">

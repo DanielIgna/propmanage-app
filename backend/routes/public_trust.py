@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import Response, HTMLResponse
 from db import db
 
@@ -20,7 +20,7 @@ _PROCESS_STARTED_AT = time.time()
 
 
 def _fmt_age(iso_or_ts: Any) -> str:
-    """Return human-friendly age like '2h 14m ago' or '3 days ago'."""
+    """Vârstă lizibilă în română: „acum 2 h 14 min”, „acum 3 zile”."""
     try:
         if isinstance(iso_or_ts, str):
             ts = datetime.fromisoformat(iso_or_ts.replace("Z", "+00:00")).timestamp()
@@ -32,21 +32,32 @@ def _fmt_age(iso_or_ts: Any) -> str:
         return "—"
     delta = max(0, int(time.time() - ts))
     if delta < 90:
-        return f"{delta}s ago"
+        return "chiar acum"
     if delta < 3600:
-        return f"{delta // 60}m ago"
+        return f"acum {delta // 60} min"
     if delta < 86400:
         h = delta // 3600
         m = (delta % 3600) // 60
-        return f"{h}h {m}m ago" if m else f"{h}h ago"
+        return f"acum {h} h {m} min" if m else f"acum {h} h"
     days = delta // 86400
-    return f"{days} {'day' if days == 1 else 'days'} ago"
+    return "acum o zi" if days == 1 else f"acum {days} zile"
+
+
+async def _is_admin(request: Request) -> bool:
+    """Autentificare opțională: statusul QA intern (release gate, backup) e doar pentru admin."""
+    try:
+        from deps import get_current_user
+        user = await get_current_user(request)
+    except Exception:  # noqa: BLE001
+        return False
+    return (user or {}).get("role") == "admin"
 
 
 @router.get("/public/trust-stats")
-async def trust_stats() -> dict:
-    """Aggregate trust signals for the public /trust page. Cached implicitly by Mongo speeds (<150ms)."""
+async def trust_stats(request: Request) -> dict:
+    """Semnale de încredere pentru /trust. Release gate-ul și backup-ul (QA intern) apar doar pentru admin."""
     out: dict = {"generated_at": datetime.now(timezone.utc).isoformat()}
+    internal = await _is_admin(request)
 
     # --- Release Gate (latest) ---
     try:
@@ -110,11 +121,11 @@ async def trust_stats() -> dict:
         "seconds": uptime_s,
         "started_at_age": _fmt_age(_PROCESS_STARTED_AT),
         "human": (
-            f"{uptime_s // 86400}d {(uptime_s % 86400) // 3600}h"
+            f"{uptime_s // 86400} z {(uptime_s % 86400) // 3600} h"
             if uptime_s >= 86400
-            else f"{uptime_s // 3600}h {(uptime_s % 3600) // 60}m"
+            else f"{uptime_s // 3600} h {(uptime_s % 3600) // 60} min"
             if uptime_s >= 3600
-            else f"{uptime_s // 60}m"
+            else f"{uptime_s // 60} min"
         ),
     }
 
@@ -128,6 +139,10 @@ async def trust_stats() -> dict:
         "daily_backups": True,
     }
 
+    if not internal:
+        # Publicul vede doar informații reale și verificabile; QA-ul intern rămâne la admin.
+        out.pop("release_gate", None)
+        out.pop("last_backup", None)
     return out
 
 
@@ -167,10 +182,10 @@ def _approx_text_width(text: str, char_px: float = 6.6) -> float:
 async def trust_badge_svg() -> Response:
     """Shields.io-style SVG badge. Markdown-friendly. Cache 5min on CDN."""
     s = await _badge_stats()
-    blocked = s["blocked"]
-    right_color = "#dc2626" if blocked else "#16a34a"  # red-600 / green-600
+    # Statusul QA intern (release gate) nu apare public.
+    right_color = "#16a34a"  # green-600
     label = "PropManage Trust"
-    value = f"{s['verdict']} · {s['pass_count']}/{s['total']} tests · {s['verified']} verified"
+    value = f"{s['verified']} specialiști verificați · GDPR · date în UE"
 
     left_w = max(112, int(_approx_text_width(label) + 18))
     right_w = max(180, int(_approx_text_width(value) + 18))
@@ -215,9 +230,7 @@ async def trust_og_svg() -> Response:
     Most platforms (LinkedIn, Twitter, Facebook, Slack) render SVG OG images.
     """
     s = await _badge_stats()
-    blocked = s["blocked"]
-    accent = "#ef4444" if blocked else "#10b981"
-    verdict_label = "BLOCKED" if blocked else "READY"
+    accent = "#10b981"
 
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
   <defs>
@@ -242,7 +255,7 @@ async def trust_og_svg() -> Response:
   <g transform="translate(80, 80)">
     <rect width="220" height="42" rx="21" fill="#1a1a1f" stroke="#232329" stroke-width="1"/>
     <circle cx="22" cy="21" r="5" fill="{accent}"/>
-    <text x="38" y="27" font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#a3a3a3" letter-spacing="2">PROPMANAGE TRUST · LIVE</text>
+    <text x="38" y="27" font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#a3a3a3" letter-spacing="2">PROPMANAGE TRUST</text>
   </g>
 
   <!-- Shield emblem -->
@@ -253,8 +266,8 @@ async def trust_og_svg() -> Response:
 
   <!-- Verdict block -->
   <g transform="translate(200, 220)">
-    <text x="0" y="0" font-family="Inter, Verdana, sans-serif" font-size="16" font-weight="600" fill="#9ca3af" letter-spacing="3">RELEASE GATE</text>
-    <text x="0" y="80" font-family="Georgia, 'Times New Roman', serif" font-size="120" font-weight="700" fill="{accent}">{verdict_label}</text>
+    <text x="0" y="0" font-family="Inter, Verdana, sans-serif" font-size="16" font-weight="600" fill="#9ca3af" letter-spacing="3">CENTRUL DE ÎNCREDERE</text>
+    <text x="0" y="80" font-family="Georgia, 'Times New Roman', serif" font-size="88" font-weight="700" fill="{accent}">Transparență</text>
   </g>
 
   <!-- Stats grid -->
@@ -262,18 +275,18 @@ async def trust_og_svg() -> Response:
     <rect width="1040" height="120" rx="20" fill="#1a1a1f" stroke="#232329" stroke-width="1"/>
 
     <g transform="translate(48, 36)">
-      <text font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="2">TESTS</text>
-      <text y="40" font-family="Georgia, serif" font-size="36" font-weight="700" fill="#d4ff3a">{s["pass_count"]}/{s["total"]}</text>
+      <text font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="2">PLĂȚI</text>
+      <text y="40" font-family="Georgia, serif" font-size="36" font-weight="700" fill="#d4ff3a">Stripe</text>
     </g>
 
     <g transform="translate(360, 36)">
-      <text font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="2">VERIFIED SPECIALISTS</text>
+      <text font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="2">SPECIALIȘTI VERIFICAȚI</text>
       <text y="40" font-family="Georgia, serif" font-size="36" font-weight="700" fill="#ffffff">{s["verified"]}</text>
     </g>
 
     <g transform="translate(720, 36)">
-      <text font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="2">COMPLIANCE</text>
-      <text y="40" font-family="Georgia, serif" font-size="36" font-weight="700" fill="#ffffff">GDPR · PCI · EU</text>
+      <text font-family="Inter, Verdana, sans-serif" font-size="13" font-weight="600" fill="#9ca3af" letter-spacing="2">CONFORMITATE</text>
+      <text y="40" font-family="Georgia, serif" font-size="36" font-weight="700" fill="#ffffff">GDPR · date în UE</text>
     </g>
   </g>
 
@@ -298,9 +311,7 @@ async def trust_badge_embed() -> HTMLResponse:
     width="380" height="120" frameborder="0" style="border:0"></iframe>`.
     """
     s = await _badge_stats()
-    blocked = s["blocked"]
-    color = "#ef4444" if blocked else "#10b981"
-    verdict_label = "BLOCKED" if blocked else "READY"
+    color = "#10b981"
     html = f"""<!doctype html>
 <html lang="ro">
 <head>
@@ -351,7 +362,7 @@ async def trust_badge_embed() -> HTMLResponse:
 </style>
 </head>
 <body>
-<a class="badge" href="https://propmanage.ro/trust" target="_blank" rel="noopener" title="Vezi Trust Center complet">
+<a class="badge" href="https://propmanage.ro/trust" target="_blank" rel="noopener" title="Vezi Centrul de încredere">
   <span class="shield">
     <svg viewBox="0 0 24 24" fill="none" stroke="#0a0a0b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 2L4 5v6c0 5.5 3.4 10.4 8 11.9 4.6-1.5 8-6.4 8-11.9V5l-8-3z"></path>
@@ -359,10 +370,10 @@ async def trust_badge_embed() -> HTMLResponse:
     </svg>
   </span>
   <span class="body">
-    <span class="row1"><span class="dot"></span> PropManage Trust Center · LIVE</span>
+    <span class="row1"><span class="dot"></span> PropManage · Centrul de încredere</span>
     <span class="row2">
-      <span class="verdict {'bad' if blocked else ''}">{verdict_label}</span>
-      <span class="stats"><b>{s['pass_count']}/{s['total']}</b> tests · <b>{s['verified']}</b> verified specialists</span>
+      <span class="verdict">Verificat</span>
+      <span class="stats"><b>{s['verified']}</b> specialiști verificați · GDPR</span>
     </span>
   </span>
 </a>
