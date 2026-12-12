@@ -31,7 +31,7 @@ export default function RenderPanel({ ctx }) {
   const { id, proj, setProj, model, modelRef, api3d, view, setView, canEdit, quota, setQuota } = ctx;
   const [opt, setOpt] = useState({ style: "modern", room: "", notes: "" });
   const [busy, setBusy] = useState(false);
-  const [photo, setPhoto] = useState({ room: model.rooms[0]?.id || "", format: "16:9", light: "zi", quality: "buna" });
+  const [photo, setPhoto] = useState({ room: model.rooms[0]?.id || "", format: "16:9", light: "zi", quality: "buna", mep: false });
   const [run, setRun] = useState(null); // { progress, samples } în timpul randării
   const [shot, setShot] = useState(null); // ultima foto randată, încă nesalvată
   const [saving, setSaving] = useState(false);
@@ -62,10 +62,10 @@ export default function RenderPanel({ ctx }) {
     setShot(null); setRun({ progress: 0, samples: 0 });
     try {
       const res = await api3d.current.pathTrace({
-        format: photo.format, quality: photo.quality, light: photo.light, wide: !!photo.room, signal: ctl.signal,
+        format: photo.format, quality: photo.quality, light: photo.light, wide: !!photo.room, showMep: photo.mep, signal: ctl.signal,
         onProgress: (progress, samples) => setRun({ progress, samples }),
       });
-      setShot({ ...res, room: model.rooms.find((r) => r.id === photo.room)?.name || null, light: photo.light, quality: photo.quality });
+      setShot({ ...res, room: model.rooms.find((r) => r.id === photo.room)?.name || null, light: photo.light, quality: photo.quality, mep: photo.mep });
       toast.success(`Fotografia e gata (${Math.round(res.ms / 1000)} s).`);
     } catch (e) {
       if (e.name !== "AbortError") toast.error(e.message || "Randarea foto a eșuat.");
@@ -153,6 +153,13 @@ export default function RenderPanel({ ctx }) {
             </select>
           </label>
         </div>
+        <div className="flex gap-1 text-[11px]" role="group" aria-label="Instalații în foto" data-testid="photo-mep">
+          {[[false, "Fără instalații"], [true, "Cu instalații"]].map(([v, l]) => (
+            <button key={l} type="button" aria-pressed={photo.mep === v} onClick={() => setP({ mep: v })} data-testid={v ? "photo-mep-on" : "photo-mep-off"}
+              className={`flex-1 rounded border px-2 py-1 ${photo.mep === v ? "border-emerald-600 bg-emerald-600 text-white" : "bg-white text-slate-600 hover:bg-slate-50"}`}>{l}</button>
+          ))}
+        </div>
+        {photo.mep && <p className="text-[10px] text-slate-500">Se văd țevile, cablurile și aparatele din straturile vizibile: util ca să știi pe unde trec înainte să dai o gaură în perete.</p>}
         <p className="text-[10px] text-slate-500">{size.width}×{size.height} px{photo.quality === "rapid" ? " · pentru calculatoare mai slabe" : photo.quality === "maxima" ? " · durează câteva minute" : ""}{photo.light !== "zi" ? " · lămpile din camere sunt aprinse" : ""}</p>
         {run ? (
           <div className="space-y-1" data-testid="photo-progress">
@@ -172,7 +179,7 @@ export default function RenderPanel({ ctx }) {
           <div className="space-y-1" data-testid="photo-result">
             <a href={shot.url} target="_blank" rel="noreferrer"><img src={shot.url} alt="Foto realistă" className="w-full rounded border" /></a>
             <div className="flex gap-1">
-              <a href={shot.url} download={`foto-${shot.room || "cadru"}-${shot.light}.jpg`} className="flex flex-1 items-center justify-center gap-1 rounded border bg-white px-2 py-1 text-[11px]"><Download className="h-3 w-3" /> Descarcă</a>
+              <a href={shot.url} download={`foto-${shot.room || "cadru"}-${shot.light}${shot.mep ? "-instalatii" : ""}.jpg`} className="flex flex-1 items-center justify-center gap-1 rounded border bg-white px-2 py-1 text-[11px]"><Download className="h-3 w-3" /> Descarcă</a>
               {canEdit && <button type="button" disabled={saving} onClick={saveShot} data-testid="photo-save" className="flex flex-1 items-center justify-center gap-1 rounded bg-slate-800 px-2 py-1 text-[11px] text-white disabled:opacity-50"><Save className="h-3 w-3" /> {saving ? "Salvez…" : "În galerie"}</button>}
             </div>
           </div>

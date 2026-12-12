@@ -288,11 +288,14 @@ function instMat(color, sel) {
 const colorOf = (type) => DISCIPLINES[ELEMENT_TYPES[type]?.discipline]?.color || "#64748b";
 const UP = new THREE.Vector3(0, 1, 0);
 
+// instalațiile (aparate și trasee) apar în randarea foto doar cu „Cu instalații”
+const NOT_IN_PHOTO = { photoHide: true };
+
 function Fixture3D({ f, selected, onPick }) {
   const b = fixtureBox(f);
   const round = f.type === "coloana" || f.type === "sifon_pardoseala" || f.type === "scurgere";
   return (
-    <mesh position={b.pos.map((v) => v * M)} rotation={[0, b.rotY, 0]} material={instMat(colorOf(f.type), selected)}
+    <mesh position={b.pos.map((v) => v * M)} rotation={[0, b.rotY, 0]} material={instMat(colorOf(f.type), selected)} userData={NOT_IN_PHOTO}
       onClick={(e) => { e.stopPropagation(); onPick({ type: "fixture", id: f.id }); }}>
       {round
         ? <cylinderGeometry args={[(b.size[0] / 2) * M, (b.size[0] / 2) * M, b.size[1] * M, 16]} />
@@ -323,7 +326,7 @@ function Run3D({ r, selected, onPick }) {
   useEffect(() => () => geo?.dispose(), [geo]);
   const mat = instMat(colorOf(r.type), selected);
   if (!geo) return null;
-  return <mesh geometry={geo} material={mat} castShadow onClick={(e) => { e.stopPropagation(); onPick({ type: "run", id: r.id }); }} />;
+  return <mesh geometry={geo} material={mat} castShadow userData={NOT_IN_PHOTO} onClick={(e) => { e.stopPropagation(); onPick({ type: "run", id: r.id }); }} />;
 }
 
 /** Straturile din vizualizare: ce poate ascunde utilizatorul ca să vadă o singură structură. */

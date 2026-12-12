@@ -124,12 +124,13 @@ function splitGeometry(g, made, cache) {
 }
 
 /** Copiază din scena de lucru doar ce poate randa motorul, cu poziția din lume aplicată. */
-export function buildPhotoScene(src) {
+export function buildPhotoScene(src, { showMep = false } = {}) {
   const scene = new THREE.Scene(), madeMat = [], madeGeo = [], memo = { mats: new Map(), keys: new Map() }, geoCache = new Map();
   let skipped = 0;
   src.updateMatrixWorld(true);
   src.traverseVisible((o) => {
     if (!o.isMesh || o.isSkinnedMesh || !o.geometry?.attributes?.position) return;
+    if (o.userData?.photoHide && !showMep) { skipped++; return; } // instalații: doar la cerere (unde trec țevile/cablurile)
     if (o.material?.depthTest === false) { skipped++; return; } // marcaje desenate peste tot
     const list = Array.isArray(o.material) ? o.material : [o.material];
     const pieces = splitGeometry(o.geometry, madeGeo, geoCache)
@@ -155,7 +156,7 @@ export function buildPhotoScene(src) {
  * Randează o fotografie a scenei. lamps: [{ x, y, z, color, intensity }] în metri (lumini de tavan).
  * Întoarce { url (JPEG data URL), width, height, samples, ms }. Se poate opri cu signal (AbortController).
  */
-export async function pathTrace({ scene: src, camera: cam, lamps = [], center = [0, 0], format = "16:9", quality = "buna", light = "zi", wide = false, onProgress, signal }) {
+export async function pathTrace({ scene: src, camera: cam, lamps = [], center = [0, 0], format = "16:9", quality = "buna", light = "zi", wide = false, showMep = false, onProgress, signal }) {
   const gl2 = document.createElement("canvas").getContext("webgl2");
   if (!gl2) throw new Error("Browserul nu suportă WebGL2, necesar pentru randarea foto.");
   const { WebGLPathTracer } = await import("three-gpu-pathtracer");
@@ -163,7 +164,7 @@ export async function pathTrace({ scene: src, camera: cam, lamps = [], center = 
   const L = PHOTO_LIGHT[light] || PHOTO_LIGHT.zi;
   const { width, height } = photoSize(format, quality);
 
-  const built = buildPhotoScene(src);
+  const built = buildPhotoScene(src, { showMep });
   const scene = built.scene;
   const sky = skyTexture(L);
   scene.environment = sky; scene.background = sky;
