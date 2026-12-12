@@ -37,15 +37,15 @@ const ROLE_STEPS = {
     {
       element: '[data-tour="client-escrow-info"]',
       popover: {
-        title: "Plăți escrow protejate",
-        description: "Banii stau blocați la PropManage până confirmi finalizarea. Lucrare slabă → dispută → rambursare.",
+        title: "Plată directă, pe etape",
+        description: "Plătești direct specialistului, pe etape convenite în deviz, după ce verifici lucrarea.",
       },
     },
     {
       element: '[data-tour="notifications-bell"]',
       popover: {
         title: "Notificările tale",
-        description: "Aici vezi oferte primite, status lucrări, plăți eliberate. Activează push notifications din Setări.",
+        description: "Aici vezi oferte primite, status lucrări, plăți efectuate. Activează push notifications din Setări.",
       },
     },
   ],
@@ -68,7 +68,7 @@ const ROLE_STEPS = {
       element: '[data-tour="specialist-wallet"]',
       popover: {
         title: "Portofelul tău",
-        description: "Aici vezi câștigurile din lucrări. 95% din valoare ajunge la tine după confirmarea clientului (5% comision platformă).",
+        description: "Aici vezi lucrările finalizate și încasările convenite cu clienții. Plata se face direct de către client.",
       },
     },
     {

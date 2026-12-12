@@ -11,7 +11,7 @@ const SITE_URL = "https://propmanage.ro";
 export const GhiduriIndex = () => {
   useSEO({
     title: "Ghiduri PropManage · Sfaturi, costuri și verificări pentru renovări 2026",
-    description: "Ghiduri practice scrise de experți: cât costă renovări, cum verifici un instalator, ce vopsea alegi, cum funcționează escrow. Articole actualizate 2026.",
+    description: "Ghiduri practice scrise de experți: cât costă renovări, cum verifici un instalator, ce vopsea alegi, cum plătești în siguranță o lucrare. Articole actualizate 2026.",
     canonical: `${SITE_URL}/ghiduri`,
     jsonLd: {
       "@context": "https://schema.org",

@@ -25,13 +25,13 @@ const STEPS = {
     },
     {
       icon: "💰",
-      title: "Plăți securizate via Escrow",
-      body: "Banii tăi stau în escrow până confirmi lucrarea. Pentru proiecte mari de design, plătești în 4 tranșe (25% fiecare), cu garanție 30 zile pe final.",
+      title: "Plată directă, pe etape",
+      body: "Plătești direct specialistului, pe etape convenite în deviz. Pentru proiecte mari de design, plata se poate împărți în tranșe, după fiecare etapă verificată.",
     },
     {
       icon: "🔔",
       title: "Notificări & Activitate",
-      body: "Clopoțelul din header îți arată tot ce se întâmplă: oferte primite, status lucrări, plăți eliberate. Activează push notifications din Setări pentru alerte instant.",
+      body: "Clopoțelul din header îți arată tot ce se întâmplă: oferte primite, status lucrări, plăți efectuate. Activează push notifications din Setări pentru alerte instant.",
     },
   ],
   specialist: [

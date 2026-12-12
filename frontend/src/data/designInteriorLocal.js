@@ -10,7 +10,7 @@ export const DI_LOCAL_CONTENT = {
   "cluj-napoca": {
     name: "Cluj-Napoca",
     intro:
-      "Cluj-Napoca are una dintre cele mai dinamice piețe rezidențiale din România, împinsă de sectorul IT și de universități. Aici designul interior nu înseamnă doar estetică: înseamnă să scoți maximum dintr-un apartament nou, adesea compact, sau să reabilitezi un bloc mai vechi din centru. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă direct de execuție: Design → Audit → Digital Twin → Implementare, cu plată protejată prin escrow.",
+      "Cluj-Napoca are una dintre cele mai dinamice piețe rezidențiale din România, împinsă de sectorul IT și de universități. Aici designul interior nu înseamnă doar estetică: înseamnă să scoți maximum dintr-un apartament nou, adesea compact, sau să reabilitezi un bloc mai vechi din centru. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă direct de execuție: Design → Audit → Digital Twin → Implementare, cu deviz clar și plată directă.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Cluj",
@@ -61,7 +61,7 @@ export const DI_LOCAL_CONTENT = {
   "bucuresti": {
     name: "București",
     intro:
-      "Bucureștiul este cea mai mare și mai variată piață rezidențială din România — de la apartamente interbelice din Cotroceni și Dorobanți, la blocuri comuniste din Titan sau Drumul Taberei, până la ansambluri noi din Pipera și Băneasa. Fiecare tip de locuință cere o altă abordare de design. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuția reală prin escrow.",
+      "Bucureștiul este cea mai mare și mai variată piață rezidențială din România — de la apartamente interbelice din Cotroceni și Dorobanți, la blocuri comuniste din Titan sau Drumul Taberei, până la ansambluri noi din Pipera și Băneasa. Fiecare tip de locuință cere o altă abordare de design. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuția reală.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în București",
@@ -112,7 +112,7 @@ export const DI_LOCAL_CONTENT = {
   "timisoara": {
     name: "Timișoara",
     intro:
-      "Timișoara îmbină un centru istoric de patrimoniu — cu arhitectură secession și austro-ungară în Cetate, Fabric și Iosefin — cu ansambluri rezidențiale noi în Dumbrăvița și Giroc. Designul interior aici oscilează între restaurarea apartamentelor cu tavane înalte și amenajarea locuințelor moderne. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Timișoara îmbină un centru istoric de patrimoniu — cu arhitectură secession și austro-ungară în Cetate, Fabric și Iosefin — cu ansambluri rezidențiale noi în Dumbrăvița și Giroc. Designul interior aici oscilează între restaurarea apartamentelor cu tavane înalte și amenajarea locuințelor moderne. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Timișoara",
@@ -162,7 +162,7 @@ export const DI_LOCAL_CONTENT = {
   "brasov": {
     name: "Brașov",
     intro:
-      "Brașovul combină un centru istoric săsesc de patrimoniu cu blocuri din perioada comunistă și zone rezidențiale la poalele munților. Aproprierea de munte și turismul aduc o cerere aparte: amenajări cu accent natural și locuințe gândite și pentru închiriere. Pe PropManage lucrezi cu designeri verificați, cu proiectul legat de execuția reală prin escrow.",
+      "Brașovul combină un centru istoric săsesc de patrimoniu cu blocuri din perioada comunistă și zone rezidențiale la poalele munților. Aproprierea de munte și turismul aduc o cerere aparte: amenajări cu accent natural și locuințe gândite și pentru închiriere. Pe PropManage lucrezi cu designeri verificați, cu proiectul legat de execuția reală.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Brașov",
@@ -212,7 +212,7 @@ export const DI_LOCAL_CONTENT = {
   "iasi": {
     name: "Iași",
     intro:
-      "Iașiul, capitala culturală a Moldovei și unul dintre cele mai mari centre universitare din țară, are o piață rezidențială modelată de studenți, tineri profesioniști și de un fond locativ variat — de la clădiri istorice în Copou, la blocuri dense în Tătărași și ansambluri noi spre Bucium. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție prin escrow.",
+      "Iașiul, capitala culturală a Moldovei și unul dintre cele mai mari centre universitare din țară, are o piață rezidențială modelată de studenți, tineri profesioniști și de un fond locativ variat — de la clădiri istorice în Copou, la blocuri dense în Tătărași și ansambluri noi spre Bucium. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Iași",
@@ -262,7 +262,7 @@ export const DI_LOCAL_CONTENT = {
   "sibiu": {
     name: "Sibiu",
     intro:
-      "Sibiul are unul dintre cele mai bine păstrate centre istorice săsești din România, cu Orașul de Sus și Orașul de Jos, moștenire germană și un turism puternic. Aici designul interior echilibrează respectul pentru patrimoniu cu confortul modern, în apartamente istorice, blocuri comuniste și case noi spre Șelimbăr. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Sibiul are unul dintre cele mai bine păstrate centre istorice săsești din România, cu Orașul de Sus și Orașul de Jos, moștenire germană și un turism puternic. Aici designul interior echilibrează respectul pentru patrimoniu cu confortul modern, în apartamente istorice, blocuri comuniste și case noi spre Șelimbăr. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Sibiu",
@@ -312,7 +312,7 @@ export const DI_LOCAL_CONTENT = {
   "oradea": {
     name: "Oradea",
     intro:
-      "Oradea e recunoscută pentru arhitectura sa Art Nouveau (Secession) recent restaurată și moștenirea austro-ungară a centrului. Piața rezidențială combină apartamente în clădiri de patrimoniu cu blocuri comuniste în Rogerius și dezvoltări noi în Iosia. Turismul balnear și proximitatea de graniță adaugă cerințe aparte. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Oradea e recunoscută pentru arhitectura sa Art Nouveau (Secession) recent restaurată și moștenirea austro-ungară a centrului. Piața rezidențială combină apartamente în clădiri de patrimoniu cu blocuri comuniste în Rogerius și dezvoltări noi în Iosia. Turismul balnear și proximitatea de graniță adaugă cerințe aparte. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Oradea",
@@ -362,7 +362,7 @@ export const DI_LOCAL_CONTENT = {
   "floresti": {
     name: "Florești (Cluj)",
     intro:
-      "Florești este cea mai mare comună din România și principala zonă de expansiune rezidențială a Clujului, cu mii de apartamente noi construite în ultimul deceniu. Este aleasă mai ales de tineri și familii care lucrează în Cluj-Napoca. Aici designul interior înseamnă, în cea mai mare parte, optimizarea apartamentelor noi, adesea compacte. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Florești este cea mai mare comună din România și principala zonă de expansiune rezidențială a Clujului, cu mii de apartamente noi construite în ultimul deceniu. Este aleasă mai ales de tineri și familii care lucrează în Cluj-Napoca. Aici designul interior înseamnă, în cea mai mare parte, optimizarea apartamentelor noi, adesea compacte. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Florești",
@@ -399,7 +399,7 @@ export const DI_LOCAL_CONTENT = {
   "baciu": {
     name: "Baciu (Cluj)",
     intro:
-      "Baciu este o comună aflată la nord-vest de Cluj-Napoca, cu o creștere rezidențială accentuată în ultimii ani. Combină case individuale cu ansambluri noi de apartamente, într-un ritm mai liniștit decât orașul. Designul interior aici acoperă atât apartamente noi, cât și case. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Baciu este o comună aflată la nord-vest de Cluj-Napoca, cu o creștere rezidențială accentuată în ultimii ani. Combină case individuale cu ansambluri noi de apartamente, într-un ritm mai liniștit decât orașul. Designul interior aici acoperă atât apartamente noi, cât și case. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Baciu",
@@ -435,7 +435,7 @@ export const DI_LOCAL_CONTENT = {
   "apahida": {
     name: "Apahida (Cluj)",
     intro:
-      "Apahida este o comună aflată la est de Cluj-Napoca, cu o dezvoltare rezidențială și industrială importantă. Aici găsești case individuale și ansambluri noi, într-o zonă bine conectată la oraș. Designul interior acoperă atât locuințe noi, cât și case de familie. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Apahida este o comună aflată la est de Cluj-Napoca, cu o dezvoltare rezidențială și industrială importantă. Aici găsești case individuale și ansambluri noi, într-o zonă bine conectată la oraș. Designul interior acoperă atât locuințe noi, cât și case de familie. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Apahida",
@@ -471,7 +471,7 @@ export const DI_LOCAL_CONTENT = {
   "marasti-cluj": {
     name: "Mărăști (Cluj-Napoca)",
     intro:
-      "Mărăști este unul dintre cele mai dense și mai bine conectate cartiere din Cluj-Napoca, cu blocuri din perioada comunistă și zone comerciale active. Aici designul interior înseamnă în principal optimizarea apartamentelor din blocuri, cu compartimentări rigide de regândit. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Mărăști este unul dintre cele mai dense și mai bine conectate cartiere din Cluj-Napoca, cu blocuri din perioada comunistă și zone comerciale active. Aici designul interior înseamnă în principal optimizarea apartamentelor din blocuri, cu compartimentări rigide de regândit. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Mărăști",
@@ -507,7 +507,7 @@ export const DI_LOCAL_CONTENT = {
   "gheorgheni-cluj": {
     name: "Gheorgheni (Cluj-Napoca)",
     intro:
-      "Gheorgheni este un cartier rezidențial consacrat din Cluj-Napoca, cu blocuri din anii 70-80, spații verzi și proximitate față de zone comerciale importante. Aici designul interior se concentrează pe modernizarea apartamentelor din blocuri, păstrând confortul cartierului. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Gheorgheni este un cartier rezidențial consacrat din Cluj-Napoca, cu blocuri din anii 70-80, spații verzi și proximitate față de zone comerciale importante. Aici designul interior se concentrează pe modernizarea apartamentelor din blocuri, păstrând confortul cartierului. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Gheorgheni",
@@ -543,7 +543,7 @@ export const DI_LOCAL_CONTENT = {
   "baneasa": {
     name: "Băneasa (București)",
     intro:
-      "Băneasa este o zonă premium din nordul Bucureștiului, cunoscută pentru vile, ansambluri rezidențiale de lux și proximitatea față de pădure și aeroport. Aici designul interior lucrează cu spații generoase și cerințe ridicate de finisaj. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Băneasa este o zonă premium din nordul Bucureștiului, cunoscută pentru vile, ansambluri rezidențiale de lux și proximitatea față de pădure și aeroport. Aici designul interior lucrează cu spații generoase și cerințe ridicate de finisaj. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Băneasa",
@@ -579,7 +579,7 @@ export const DI_LOCAL_CONTENT = {
   "otopeni": {
     name: "Otopeni (Ilfov)",
     intro:
-      "Otopeni, oraș aflat imediat la nord de București și cunoscut pentru aeroportul internațional, are o piață rezidențială premium în creștere, cu case și ansambluri noi. Designul interior aici acoperă locuințe moderne, adesea pentru familii și profesioniști. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Otopeni, oraș aflat imediat la nord de București și cunoscut pentru aeroportul internațional, are o piață rezidențială premium în creștere, cu case și ansambluri noi. Designul interior aici acoperă locuințe moderne, adesea pentru familii și profesioniști. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Otopeni",
@@ -615,7 +615,7 @@ export const DI_LOCAL_CONTENT = {
   "corbeanca": {
     name: "Corbeanca (Ilfov)",
     intro:
-      "Corbeanca este o comună premium din Ilfov, la nord de București, apreciată pentru densitatea mică, vilele spantioase și mediul verde. Designul interior aici lucrează în principal cu case de familie și proprietăți generoase. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Corbeanca este o comună premium din Ilfov, la nord de București, apreciată pentru densitatea mică, vilele spantioase și mediul verde. Designul interior aici lucrează în principal cu case de familie și proprietăți generoase. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Corbeanca",
@@ -651,7 +651,7 @@ export const DI_LOCAL_CONTENT = {
   "buftea": {
     name: "Buftea (Ilfov)",
     intro:
-      "Buftea este un oraș din Ilfov, la nord-vest de București, cu un fond locativ variat, de la case la apartamente, și o zonă cunoscută pentru studiourile de film. Piața este mai accesibilă decât în zonele premium din nord. Designul interior acoperă atât apartamente, cât și case. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Buftea este un oraș din Ilfov, la nord-vest de București, cu un fond locativ variat, de la case la apartamente, și o zonă cunoscută pentru studiourile de film. Piața este mai accesibilă decât în zonele premium din nord. Designul interior acoperă atât apartamente, cât și case. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Buftea",
@@ -687,7 +687,7 @@ export const DI_LOCAL_CONTENT = {
   "balotesti": {
     name: "Balotești (Ilfov)",
     intro:
-      "Balotești este o comună din Ilfov, situată pe DN1 la nord de București, cu o dezvoltare rezidențială în creștere și proximitate față de aeroport. Designul interior aici acoperă case și ansambluri noi, pentru familii care caută liniște lângă oraș. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Balotești este o comună din Ilfov, situată pe DN1 la nord de București, cu o dezvoltare rezidențială în creștere și proximitate față de aeroport. Designul interior aici acoperă case și ansambluri noi, pentru familii care caută liniște lângă oraș. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Balotești",
@@ -723,7 +723,7 @@ export const DI_LOCAL_CONTENT = {
   "militari": {
     name: "Militari (București)",
     intro:
-      "Militari este unul dintre cele mai populate cartiere din vestul Bucureștiului (sectorul 6), cu blocuri dense din perioada comunistă și, la limita cu Ilfov, ansambluri noi precum Militari Residence. Aici designul interior înseamnă în principal optimizarea apartamentelor compacte și modernizarea locuințelor din blocuri. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Militari este unul dintre cele mai populate cartiere din vestul Bucureștiului (sectorul 6), cu blocuri dense din perioada comunistă și, la limita cu Ilfov, ansambluri noi precum Militari Residence. Aici designul interior înseamnă în principal optimizarea apartamentelor compacte și modernizarea locuințelor din blocuri. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Militari",
@@ -760,7 +760,7 @@ export const DI_LOCAL_CONTENT = {
   "titan": {
     name: "Titan (București)",
     intro:
-      "Titan este unul dintre cele mai mari și mai verzi cartiere din estul Bucureștiului (sectorul 3), cu blocuri din anii 60-80 și Parcul Titan (IOR) în centru. Fondul locativ matur și spațiile verzi îl fac popular pentru familii. Aici designul interior se concentrează pe modernizarea apartamentelor din blocuri. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Titan este unul dintre cele mai mari și mai verzi cartiere din estul Bucureștiului (sectorul 3), cu blocuri din anii 60-80 și Parcul Titan (IOR) în centru. Fondul locativ matur și spațiile verzi îl fac popular pentru familii. Aici designul interior se concentrează pe modernizarea apartamentelor din blocuri. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Titan",
@@ -797,7 +797,7 @@ export const DI_LOCAL_CONTENT = {
   "pipera": {
     name: "Pipera (București)",
     intro:
-      "Pipera este principalul hub de business din nordul Bucureștiului și una dintre cele mai active zone rezidențiale noi, cu ansambluri moderne alese mai ales de tineri profesioniști din corporate și IT. Aici designul interior înseamnă personalizarea apartamentelor noi, adesea compacte, cu accent pe funcționalitate. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție prin escrow.",
+      "Pipera este principalul hub de business din nordul Bucureștiului și una dintre cele mai active zone rezidențiale noi, cu ansambluri moderne alese mai ales de tineri profesioniști din corporate și IT. Aici designul interior înseamnă personalizarea apartamentelor noi, adesea compacte, cu accent pe funcționalitate. Pe PropManage lucrezi cu designeri verificați, cu proiect legat de execuție.",
     sections: [
       {
         h2: "Ce amenajăm în Pipera",
@@ -834,7 +834,7 @@ export const DI_LOCAL_CONTENT = {
   "targu-mures": {
     name: "Târgu Mureș",
     intro:
-      "Târgu Mureș îmbină un centru istoric cu arhitectură Secession spectaculoasă (Palatul Culturii, Primăria) cu cartiere de blocuri și zone rezidențiale noi. Orașul are o comunitate multiculturală și o universitate de medicină puternică, ceea ce aduce cereri distincte de amenajare — de la apartamente pentru medici și studenți, la case în zonele rezidențiale. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție prin escrow.",
+      "Târgu Mureș îmbină un centru istoric cu arhitectură Secession spectaculoasă (Palatul Culturii, Primăria) cu cartiere de blocuri și zone rezidențiale noi. Orașul are o comunitate multiculturală și o universitate de medicină puternică, ceea ce aduce cereri distincte de amenajare — de la apartamente pentru medici și studenți, la case în zonele rezidențiale. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Târgu Mureș",
@@ -872,7 +872,7 @@ export const DI_LOCAL_CONTENT = {
   "arad": {
     name: "Arad",
     intro:
-      "Arad este un oraș din vestul țării cu o arhitectură austro-ungară elegantă (bulevarde largi, clădiri eclectice și Secession) și o economie industrială solidă, aproape de granița cu Ungaria. Fondul locativ merge de la apartamente în clădiri de patrimoniu din centru, la blocuri și ansambluri noi în Aradul Nou și Micălaca. Pe PropManage lucrezi cu designeri verificați, cu execuție legată de proiect prin escrow.",
+      "Arad este un oraș din vestul țării cu o arhitectură austro-ungară elegantă (bulevarde largi, clădiri eclectice și Secession) și o economie industrială solidă, aproape de granița cu Ungaria. Fondul locativ merge de la apartamente în clădiri de patrimoniu din centru, la blocuri și ansambluri noi în Aradul Nou și Micălaca. Pe PropManage lucrezi cu designeri verificați, cu execuție legată de proiect.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Arad",
@@ -909,7 +909,7 @@ export const DI_LOCAL_CONTENT = {
   "satu-mare": {
     name: "Satu Mare",
     intro:
-      "Satu Mare este un oraș din nord-vestul extrem, cu o puternică amprentă Art Nouveau (clădiri Secession pe centru) și o comunitate multiculturală, aproape de granițele cu Ungaria și Ucraina. Locuințele merg de la apartamente în clădiri istorice pe malul Someșului, la blocuri în cartierele Micro și case în zonele rezidențiale. Pe PropManage lucrezi cu designeri verificați, cu proiectul legat de execuție prin escrow.",
+      "Satu Mare este un oraș din nord-vestul extrem, cu o puternică amprentă Art Nouveau (clădiri Secession pe centru) și o comunitate multiculturală, aproape de granițele cu Ungaria și Ucraina. Locuințele merg de la apartamente în clădiri istorice pe malul Someșului, la blocuri în cartierele Micro și case în zonele rezidențiale. Pe PropManage lucrezi cu designeri verificați, cu proiectul legat de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Satu Mare",
@@ -946,7 +946,7 @@ export const DI_LOCAL_CONTENT = {
   "bistrita": {
     name: "Bistrița",
     intro:
-      "Bistrița păstrează un centru medieval săsesc bine conservat (Biserica Evanghelică, Șirul Sugălete) și se dezvoltă constant în cartierele rezidențiale. Este un oraș liniștit, cu case și apartamente care combină fondul vechi cu ansambluri noi. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție prin escrow.",
+      "Bistrița păstrează un centru medieval săsesc bine conservat (Biserica Evanghelică, Șirul Sugălete) și se dezvoltă constant în cartierele rezidențiale. Este un oraș liniștit, cu case și apartamente care combină fondul vechi cu ansambluri noi. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Bistrița",
@@ -983,7 +983,7 @@ export const DI_LOCAL_CONTENT = {
   "alba-iulia": {
     name: "Alba Iulia",
     intro:
-      "Alba Iulia este orașul Marii Uniri, dominat de impresionanta Cetate Alba Carolina, cu un profil administrativ și turistic puternic. Locuințele merg de la apartamente în cartierul Cetate și blocuri în Ampoi, la case noi în Micești și Bărăbanț. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuția reală prin escrow.",
+      "Alba Iulia este orașul Marii Uniri, dominat de impresionanta Cetate Alba Carolina, cu un profil administrativ și turistic puternic. Locuințele merg de la apartamente în cartierul Cetate și blocuri în Ampoi, la case noi în Micești și Bărăbanț. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuția reală.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Alba Iulia",
@@ -1020,7 +1020,7 @@ export const DI_LOCAL_CONTENT = {
   "deva": {
     name: "Deva",
     intro:
-      "Deva este reședința județului Hunedoara, dominată de Cetatea Devei pe dealul cu telecabină. Orașul are un fond locativ format din blocuri în Dacia și Gojdu și case în zonele rezidențiale, cu o dezvoltare constantă. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție prin escrow.",
+      "Deva este reședința județului Hunedoara, dominată de Cetatea Devei pe dealul cu telecabină. Orașul are un fond locativ format din blocuri în Dacia și Gojdu și case în zonele rezidențiale, cu o dezvoltare constantă. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Deva",
@@ -1057,7 +1057,7 @@ export const DI_LOCAL_CONTENT = {
   "hunedoara": {
     name: "Hunedoara",
     intro:
-      "Hunedoara este cunoscută pentru Castelul Corvinilor, unul dintre cele mai spectaculoase monumente gotice din România, și pentru trecutul său siderurgic. Fondul locativ e dominat de blocuri ridicate în epoca industrială (OM, Micro) și case în zonele mai vechi. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție prin escrow.",
+      "Hunedoara este cunoscută pentru Castelul Corvinilor, unul dintre cele mai spectaculoase monumente gotice din România, și pentru trecutul său siderurgic. Fondul locativ e dominat de blocuri ridicate în epoca industrială (OM, Micro) și case în zonele mai vechi. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Hunedoara",
@@ -1094,7 +1094,7 @@ export const DI_LOCAL_CONTENT = {
   "turda": {
     name: "Turda",
     intro:
-      "Turda este un oraș aflat la sud de Cluj-Napoca, celebru pentru Salina Turda și Cheile Turzii, cu un fond locativ care combină centrul vechi cu blocuri și case. Apropierea de Cluj o transformă tot mai mult într-o alternativă rezidențială mai accesibilă. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție prin escrow.",
+      "Turda este un oraș aflat la sud de Cluj-Napoca, celebru pentru Salina Turda și Cheile Turzii, cu un fond locativ care combină centrul vechi cu blocuri și case. Apropierea de Cluj o transformă tot mai mult într-o alternativă rezidențială mai accesibilă. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Turda",
@@ -1131,7 +1131,7 @@ export const DI_LOCAL_CONTENT = {
   "zalau": {
     name: "Zalău",
     intro:
-      "Zalău este reședința județului Sălaj, un oraș de dimensiuni medii cu un fond locativ dominat de blocuri (Brădet, Dumbrava) și case în zonele rezidențiale. Orașul are un ritm liniștit și o piață în care renovarea și amenajarea eficientă contează mult. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție prin escrow.",
+      "Zalău este reședința județului Sălaj, un oraș de dimensiuni medii cu un fond locativ dominat de blocuri (Brădet, Dumbrava) și case în zonele rezidențiale. Orașul are un ritm liniștit și o piață în care renovarea și amenajarea eficientă contează mult. Pe PropManage lucrezi cu designeri verificați, iar proiectul se leagă de execuție.",
     sections: [
       {
         h2: "Ce tipuri de locuințe amenajăm în Zalău",

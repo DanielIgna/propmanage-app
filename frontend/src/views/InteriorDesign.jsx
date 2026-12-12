@@ -358,7 +358,7 @@ export const DesignPhasesPanel = ({ request, onUpdate }) => {
       {phases.map(p => {
         const statusInfo = {
           pending: { c: "amber", l: "În așteptare" },
-          paid: { c: "cyan", l: "În escrow" },
+          paid: { c: "cyan", l: "Plătit" },
           completed: { c: "emerald", l: "Finalizat" },
           rejected: { c: "red", l: "Respins" },
         }[p.status] || { c: "stone", l: p.status };

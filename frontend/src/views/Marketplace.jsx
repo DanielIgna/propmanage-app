@@ -23,8 +23,8 @@ export const PublicMarketplace = () => {
       ? `Specialiști ${filters.category} verificați · Marketplace PropManage`
       : "Marketplace specialiști verificați · PropManage",
     description: filters.category
-      ? `Găsește cei mai buni specialiști ${filters.category} verificați pentru proprietatea ta. Recenzii reale, plăți escrow, garanție lucrare.`
-      : "Descoperă peste 100 de specialiști verificați (instalatori, electricieni, designeri, zugravi) pentru proprietatea ta. Plăți escrow, recenzii reale, garanție lucrare.",
+      ? `Găsește cei mai buni specialiști ${filters.category} verificați pentru proprietatea ta. Recenzii reale, deviz clar, plată directă pe etape.`
+      : "Descoperă peste 100 de specialiști verificați (instalatori, electricieni, designeri, zugravi) pentru proprietatea ta. Plată directă, pe etape, recenzii reale, deviz clar.",
     canonical: filters.category
       ? `https://propmanage.ro/marketplace?category=${encodeURIComponent(filters.category)}`
       : "https://propmanage.ro/marketplace",
@@ -88,7 +88,7 @@ export const PublicMarketplace = () => {
           </h1>
           <p className="text-stone-400 text-base sm:text-lg leading-relaxed">
             Descoperă profesioniști de încredere pentru proprietatea ta. Recenzii reale din lucrări finalizate,
-            plăți escrow securizate și garanție pe fiecare intervenție.
+            deviz clar și istoric al lucrării salvat în contul casei.
           </p>
         </div>
 
@@ -212,13 +212,13 @@ export const PublicMarketplace = () => {
               <h2 className="font-serif text-3xl sm:text-4xl mb-4 max-w-2xl mx-auto leading-tight">Construim rețeaua de încredere, oraș cu oraș</h2>
               <p className="text-stone-400 text-base max-w-xl mx-auto mb-10 leading-relaxed">
                 Primii specialiști intră pe platformă prin recomandările proprietarilor — nu prin reclame.
-                Fiecare profil vine cu recenzii verificate din lucrări reale, plăți escrow și garanție.
+                Fiecare profil vine cu recenzii verificate din lucrări reale, deviz clar și plată directă.
               </p>
               <div className="grid sm:grid-cols-3 gap-4 max-w-2xl mx-auto mb-10 text-left">
                 {[
-                  { icon: Shield, t: "Plăți escrow", d: "Banii se eliberează doar la finalizarea lucrării" },
+                  { icon: Shield, t: "Plată directă, pe etape", d: "Plătești specialistului, pe etape convenite în deviz" },
                   { icon: CheckCircle2, t: "Recenzii verificate", d: "Doar din lucrări reale, confirmate de proprietari" },
-                  { icon: Star, t: "Garanție lucrare", d: "Protecție pe fiecare intervenție realizată" },
+                  { icon: Star, t: "Deviz și istoric", d: "Lucrarea rămâne salvată în contul casei" },
                 ].map(({ icon: Ic, t, d }) => (
                   <div key={t} className="bg-white/5 border border-white/10 rounded-2xl p-4">
                     <div className="w-9 h-9 rounded-xl bg-[var(--pm-primary)]/15 flex items-center justify-center mb-3">

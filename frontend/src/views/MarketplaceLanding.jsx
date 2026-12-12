@@ -46,11 +46,11 @@ const NotFoundLanding = ({ slug }) => {
 // ============= SEO intro copy per category (used as page H2 + body) =============
 const CATEGORY_INTROS = {
   "electric": "Electricienii verificați PropManage execută instalații electrice complete, repară prize și întrerupătoare defecte, înlocuiesc tablouri vechi cu cele moderne și asigură conformitate ANRE.",
-  "plumbing": "Instalatorii verificați PropManage rezolvă urgent scurgeri, înfundări, înlocuiri de robineți și boilere, montează țevi PEX/cupru și asigură garanție pe lucrare.",
+  "plumbing": "Instalatorii verificați PropManage rezolvă urgent scurgeri, înfundări, înlocuiri de robineți și boilere, montează țevi PEX/cupru și oferă devize clare.",
   "hvac": "Specialiștii HVAC verificați PropManage instalează și întrețin aparate de aer condiționat, sisteme de încălzire în pardoseală, centrale termice și ventilație industrială.",
   "interior_design": "Designerii interior PropManage creează concepte personalizate pentru apartamente și case, randări 3D realiste, listă completă materiale și asistență la achiziții.",
   "carpentry": "Tâmplarii PropManage realizează mobilă la comandă (bucătărie, dressing, dulapuri), refac uși și ferestre din lemn, montează parchet și execută finisaje complexe.",
-  "painting": "Zugravii PropManage execută zugrăveli interior/exterior, tencuieli decorative, pregătire pereți, izolare fonică și aplicare lavabile premium cu garanție.",
+  "painting": "Zugravii PropManage execută zugrăveli interior/exterior, tencuieli decorative, pregătire pereți, izolare fonică și aplicare lavabile premium cu finisaje de calitate.",
   "cleaning": "Firmele de curățenie PropManage oferă servicii de menaj profesional, curățenie post-construcție, igienizare canapele și covoare, abonamente recurente la preț avantajos.",
   "appliance_repair": "Tehnicienii service electrocasnice PropManage repară mașini de spălat, frigidere, plite, hote și aparate de aer condiționat — diagnostic gratuit la domiciliu.",
   "gardening": "Grădinarii PropManage proiectează și întrețin grădini private, instalează sisteme de irigație automatizate, tund gardul viu și amenajează curți cu gazon rulou.",
@@ -59,7 +59,7 @@ const CATEGORY_INTROS = {
 const TRUST_BULLETS = [
   { icon: Shield,     title: "Specialiști verificați", desc: "Documente, asigurare și certificări validate manual de echipa noastră." },
   { icon: Star,       title: "Recenzii reale",          desc: "Doar clienți care au plătit prin platformă pot lăsa o recenzie." },
-  { icon: Award,      title: "Plată escrow",            desc: "Banii sunt eliberați doar după ce confirmi că lucrarea e finalizată." },
+  { icon: Award,      title: "Plată directă, pe etape", desc: "Plătești specialistului, pe etape convenite în deviz, după ce verifici lucrarea." },
   { icon: Sparkles,   title: "Suport în 30 secunde",    desc: "AI Concierge răspunde 24/7, echipă umană în zilele lucrătoare." },
 ];
 
@@ -102,8 +102,8 @@ export const MarketplaceLanding = () => {
     const cityPart2 = parsed.cityLabel ? ` din ${parsed.cityLabel}` : " din România";
     const title = `${parsed.categoryPlural} verificați${cityPart} · PropManage Marketplace`;
     const description = parsed.cityLabel
-      ? `Caută ${parsed.categoryLabel.toLowerCase()} în ${parsed.cityLabel}? Vezi ${parsed.categoryPlural.toLowerCase()} verificați cu recenzii reale, plăți escrow și garanție pe lucrare. Cere ofertă gratuit în 2 minute.`
-      : `${parsed.categoryPlural} verificați în România. Profile cu recenzii reale, plăți escrow protejate și garanție pe lucrare. Compară prețuri și cere ofertă în 2 minute.`;
+      ? `Caută ${parsed.categoryLabel.toLowerCase()} în ${parsed.cityLabel}? Vezi ${parsed.categoryPlural.toLowerCase()} verificați cu recenzii reale, deviz clar și istoric al lucrării. Cere ofertă gratuit în 2 minute.`
+      : `${parsed.categoryPlural} verificați în România. Profile cu recenzii reale, deviz clar și istoric al lucrării. Compară prețuri și cere ofertă în 2 minute.`;
     const canonical = `${SITE_URL}/marketplace/${parsed.categorySlug}${parsed.citySlug ? "-" + parsed.citySlug : ""}`;
 
     const jsonLd = {
@@ -168,15 +168,15 @@ export const MarketplaceLanding = () => {
 
   // Relevant guides per category (drives users to long-form content)
   const GUIDES_PER_CATEGORY = {
-    "electrician":            [{ slug: "cost-instalatie-electrica-apartament", title: "Cât costă o instalație electrică apartament" }, { slug: "cum-functioneaza-escrow-lucrari", title: "Cum funcționează plata escrow" }],
-    "instalator":             [{ slug: "cum-verifici-instalator", title: "Cum verifici un instalator înainte să-l angajezi" }, { slug: "cum-functioneaza-escrow-lucrari", title: "Cum funcționează plata escrow" }],
+    "electrician":            [{ slug: "cost-instalatie-electrica-apartament", title: "Cât costă o instalație electrică apartament" }, { slug: "cum-functioneaza-escrow-lucrari", title: "Cum plătești în siguranță o lucrare" }],
+    "instalator":             [{ slug: "cum-verifici-instalator", title: "Cum verifici un instalator înainte să-l angajezi" }, { slug: "cum-functioneaza-escrow-lucrari", title: "Cum plătești în siguranță o lucrare" }],
     "hvac":                   [{ slug: "cum-verifici-instalator", title: "Cum verifici un specialist înainte să-l angajezi" }, { slug: "cost-renovare-apartament-2-camere", title: "Cât costă o renovare apartament 2 camere" }],
     "design-interior":        [{ slug: "cum-alegi-designer-interior", title: "Cum alegi un designer interior" }, { slug: "cost-renovare-apartament-2-camere", title: "Cât costă o renovare 2 camere" }],
     "zugrav":                 [{ slug: "cum-alegi-zugrav-bun", title: "Cum alegi un zugrav bun" }, { slug: "cost-renovare-apartament-2-camere", title: "Cât costă o renovare 2 camere" }],
     "tamplar":                [{ slug: "cost-renovare-apartament-2-camere", title: "Cât costă o renovare apartament 2 camere" }, { slug: "cum-alegi-designer-interior", title: "Cum alegi un designer interior" }],
-    "firma-curatenie":        [{ slug: "cum-functioneaza-escrow-lucrari", title: "Cum funcționează plata escrow" }, { slug: "cost-renovare-apartament-2-camere", title: "Buget renovare apartament" }],
-    "service-electrocasnice": [{ slug: "cum-verifici-instalator", title: "Cum verifici un specialist" }, { slug: "cum-functioneaza-escrow-lucrari", title: "Cum funcționează plata escrow" }],
-    "gradinar":               [{ slug: "cum-functioneaza-escrow-lucrari", title: "Cum funcționează plata escrow" }, { slug: "cum-alegi-designer-interior", title: "Cum alegi un designer interior" }],
+    "firma-curatenie":        [{ slug: "cum-functioneaza-escrow-lucrari", title: "Cum plătești în siguranță o lucrare" }, { slug: "cost-renovare-apartament-2-camere", title: "Buget renovare apartament" }],
+    "service-electrocasnice": [{ slug: "cum-verifici-instalator", title: "Cum verifici un specialist" }, { slug: "cum-functioneaza-escrow-lucrari", title: "Cum plătești în siguranță o lucrare" }],
+    "gradinar":               [{ slug: "cum-functioneaza-escrow-lucrari", title: "Cum plătești în siguranță o lucrare" }, { slug: "cum-alegi-designer-interior", title: "Cum alegi un designer interior" }],
   };
   const relatedGuides = GUIDES_PER_CATEGORY[parsed.categorySlug] || [];
 

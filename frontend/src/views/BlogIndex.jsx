@@ -46,7 +46,7 @@ const CLUSTERS = [
   {
     id: "specialisti",
     title: "Specialiști & lucrări",
-    intro: "Cum verifici un instalator sau un zugrav, cum funcționează plata prin escrow și cum eviți surprizele pe șantier.",
+    intro: "Cum verifici un instalator sau un zugrav, cum plătești în siguranță o lucrare și cum eviți surprizele pe șantier.",
     cta: { label: "Caută un specialist", to: "/marketplace" },
     slugs: ["cum-verifici-instalator", "cum-functioneaza-escrow-lucrari", "cum-alegi-zugrav-bun"],
   },

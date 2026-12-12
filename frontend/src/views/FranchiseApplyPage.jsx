@@ -20,8 +20,8 @@ const INVESTMENT_OPTIONS = [
 ];
 
 const BENEFITS = [
-  { icon: Building2, title: "Teritoriu exclusiv", desc: "Un singur francizat pe oraș. Piață protejată contractual pe 5 ani." },
-  { icon: Cpu, title: "Platformă completă", desc: "Digital Twin, marketplace verificat, escrow, AI Concierge — la cheie." },
+  { icon: Building2, title: "Teritoriu exclusiv", desc: "Un singur francizat pe oraș. Teritoriu rezervat contractual pe 5 ani." },
+  { icon: Cpu, title: "Platformă completă", desc: "Digital Twin, marketplace verificat, devize și istoric — la cheie." },
   { icon: TrendingUp, title: "Model probat", desc: "Marketplace + comisioane + abonamente. Break-even estimat la 8-14 luni." },
   { icon: Users, title: "Rețea națională", desc: "Peer-to-peer între francizați, sharing best practices, evenimente lunare." },
   { icon: ShieldCheck, title: "Suport 360°", desc: "Training la lansare, playbook operațional, suport marketing și IT continuu." },
@@ -165,7 +165,7 @@ export default function FranchiseApplyPage() {
               Nu-ți dăm un brand. Îți dăm o <span className="italic">infrastructură</span>.
             </h2>
             <p className="text-lg text-stone-400 leading-relaxed">
-              Marketplace-ul, Digital Twin, escrow-ul, AI-ul și CRM-ul — toate rulează pentru tine. Tu construiești comunitatea locală de specialiști și clienți.
+              Marketplace-ul, Digital Twin, devizele, istoricul lucrărilor și CRM-ul — toate rulează pentru tine. Tu construiești comunitatea locală de specialiști și clienți.
             </p>
           </div>
 

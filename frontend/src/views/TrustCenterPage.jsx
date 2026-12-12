@@ -377,7 +377,7 @@ export const TrustCenterPage = ({ initialData = null }) => {
                 <div className="flex items-start gap-2">
                   <CheckCircle2 className="w-4 h-4 text-emerald-400 mt-0.5 flex-shrink-0" />
                   <div>
-                    <div className="text-stone-100">Plăți escrow</div>
+                    <div className="text-stone-100">Plăți cu cardul</div>
                     <div className="text-[11px] text-stone-500">{compliance.escrow_provider || "Stripe"}</div>
                   </div>
                 </div>

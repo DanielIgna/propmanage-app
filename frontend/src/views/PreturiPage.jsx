@@ -164,7 +164,7 @@ export default function PreturiPage() {
             <div className="mt-12 rounded-3xl border border-[#d4ff3a]/20 bg-[#d4ff3a]/5 p-8 text-center">
               <ShieldCheck className="w-8 h-8 text-[#d4ff3a] mx-auto" />
               <h2 className="mt-3 text-lg font-semibold">Primește oferte reale pentru {page.name.toLowerCase()}</h2>
-              <p className="mt-1 text-sm text-stone-400 max-w-lg mx-auto">Cerere gratuită → oferte de la specialiști verificați → plată protejată prin escrow.</p>
+              <p className="mt-1 text-sm text-stone-400 max-w-lg mx-auto">Cerere gratuită → oferte de la specialiști verificați → deviz clar și plată directă.</p>
               <Link to="/register" data-testid="preturi-cta"
                 className="mt-4 inline-flex items-center gap-2 btn-accent px-6 py-3 rounded-full text-sm font-medium">
                 Cere oferte gratuit <ArrowRight className="w-4 h-4" />

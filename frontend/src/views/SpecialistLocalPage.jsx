@@ -26,13 +26,13 @@ const HOW_IT_WORKS = [
   { icon: FileCheck2, t: "Postezi profilul, primești cereri", d: "Proprietarii descriu lucrarea, iar tu primești cereri relevante pentru meseria ta — fără prospectare la rece." },
   { icon: Users, t: "Trimiți oferte și câștigi proiecte", d: "Compari cererile, trimiți oferta ta, iar dacă e acceptată începi lucrarea cu termeni clari." },
   { icon: ShieldCheck, t: "Profil verificat = mai multă încredere", d: "Verificarea identității și a firmei te diferențiază de contactele anonime și îți crește rata de acceptare." },
-  { icon: Wallet, t: "Plată protejată prin escrow", d: "Banii sunt protejați și eliberați pe etape, pe măsură ce finalizezi lucrarea convenită." },
+  { icon: Wallet, t: "Plată directă, pe etape", d: "Clientul te plătește direct, pe etapele convenite în deviz." },
 ];
 
 const BENEFITS = [
   "Cereri reale de la proprietari din zona ta, fără costuri de start",
   "Profil verificat cu portofoliu și recenzii reale",
-  "Plată protejată prin escrow, pe etape",
+  "Plată directă, pe etape",
   "Documentația lucrării ținută ordonat în platformă",
   "Vizibilitate în rețeaua PropManage din zona Cluj",
 ];

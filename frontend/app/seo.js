@@ -182,7 +182,7 @@ export async function metadataForPath(slug) {
         : `Design interior ${cityName}: designeri verificați | PropManage`,
       description: content
         ? content.intro.slice(0, 155)
-        : `Design interior în ${cityName}: lucrează cu designeri verificați, cu portofolii și recenzii reale. Proiect + implementare la cheie, plată protejată prin escrow.`,
+        : `Design interior în ${cityName}: lucrează cu designeri verificați, cu portofolii și recenzii reale. Proiect + implementare la cheie, cu deviz clar și plată directă.`,
       noindex: gated,
     });
     return meta;
@@ -197,7 +197,7 @@ export async function metadataForPath(slug) {
     return build({
       path,
       title: "Ghiduri PropManage · Sfaturi, costuri și verificări pentru renovări 2026",
-      description: "Ghiduri practice scrise de experți: cât costă renovări, cum verifici un instalator, ce vopsea alegi, cum funcționează escrow. Articole actualizate 2026.",
+      description: "Ghiduri practice scrise de experți: cât costă renovări, cum verifici un instalator, ce vopsea alegi, cum plătești în siguranță o lucrare. Articole actualizate 2026.",
     });
   }
   const ghid = path.match(/^\/ghiduri\/([^/]+)$/);

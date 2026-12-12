@@ -9,7 +9,7 @@ import { API } from "../views/DashShared";
 const SUGGESTIONS_BY_ROLE = {
   client: [
     "Cum activez Digital Twin pentru proprietatea mea?",
-    "Cum funcționează plata în escrow pe milestone-uri?",
+    "Cum plătesc o lucrare pe etape?",
     "Cum aleg cel mai bun specialist?",
   ],
   specialist: [

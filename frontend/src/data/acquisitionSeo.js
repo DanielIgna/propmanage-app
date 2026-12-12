@@ -26,7 +26,7 @@ export const ACQUISITION_PAGES = {
           "Urmărești Scorul Casei — o evaluare a stării reale a locuinței",
           "Creezi un Digital Twin al proprietății",
           "Ții istoricul lucrărilor în Cartea Casei",
-          "Primești oferte de la specialiști verificați, cu plată protejată prin escrow",
+          "Primești oferte de la specialiști verificați, cu deviz clar și plată directă",
         ],
       },
       {
@@ -44,9 +44,9 @@ export const ACQUISITION_PAGES = {
       },
     ],
     faq: [
-      { q: "Costă ceva să îmi creez contul de proprietar?", a: "Nu. Contul și adăugarea locuinței sunt gratuite. Plătești doar serviciile pe care le comanzi (audit, lucrări), cu plată protejată prin escrow." },
+      { q: "Costă ceva să îmi creez contul de proprietar?", a: "Nu. Contul și adăugarea locuinței sunt gratuite. Plătești doar serviciile pe care le comanzi (audit, lucrări), cu deviz clar și plată directă." },
       { q: "Ce este Scorul Casei?", a: "O evaluare a stării reale a locuinței — instalații, structură, izolație, documente. Îți arată ce merită rezolvat întâi și crește pe măsură ce faci lucrări." },
-      { q: "Cum primesc oferte de la specialiști?", a: "Postezi o cerere, iar specialiștii verificați îți trimit oferte. Compari profiluri, portofolii și recenzii înainte de a alege, iar plata e protejată." },
+      { q: "Cum primesc oferte de la specialiști?", a: "Postezi o cerere, iar specialiștii verificați îți trimit oferte. Compari profiluri, portofolii și recenzii înainte de a alege, iar plata o stabilești direct cu specialistul." },
     ],
     related: [
       { to: "/cartea-casei", label: "Cartea Casei: istoricul locuinței" },
@@ -73,7 +73,7 @@ export const ACQUISITION_PAGES = {
         bullets: [
           "Documentele proprietății și actele importante",
           "Istoricul lucrărilor și al reviziilor, cu materiale și executanți",
-          "Garanțiile și termenele lor",
+          "Termenele de garanție ale produselor",
           "Starea sistemelor și rezultatele auditurilor",
         ],
       },
@@ -102,8 +102,8 @@ export const ACQUISITION_PAGES = {
     badge: "Pentru specialiști",
     h1: "Găsește clienți ca specialist pe PropManage",
     title: "Devino specialist PropManage: primești clienți, gratuit | Înregistrare",
-    description: "Înregistrează-te gratuit ca specialist și primești cereri reale de la proprietari. Profil verificat, plată protejată prin escrow, fără costuri de start.",
-    intro: "PropManage îți aduce clienți fără să îi cauți la rece. Proprietarii postează cereri, iar tu primești lead-uri relevante pentru meseria ta. Profilul verificat îți crește încrederea, iar plata e protejată prin escrow.",
+    description: "Înregistrează-te gratuit ca specialist și primești cereri reale de la proprietari. Profil verificat, cereri reale, fără costuri de start.",
+    intro: "PropManage îți aduce clienți fără să îi cauți la rece. Proprietarii postează cereri, iar tu primești lead-uri relevante pentru meseria ta. Profilul verificat îți crește încrederea, iar plătești direct specialistului, pe etape convenite.",
     cta: CTA_SPECIALIST,
     sections: [
       {
@@ -112,7 +112,7 @@ export const ACQUISITION_PAGES = {
         bullets: [
           "Primești cereri reale de la proprietari din zona ta",
           "Îți construiești un profil verificat, cu portofoliu și recenzii",
-          "Plată protejată prin escrow — muncești cu siguranța că ești plătit",
+          "Plată directă de la client, pe etape convenite în deviz",
           "Fără costuri de start pentru înregistrare",
         ],
       },
@@ -128,7 +128,7 @@ export const ACQUISITION_PAGES = {
     faq: [
       { q: "Cât costă să mă înregistrez ca specialist?", a: "Înregistrarea este gratuită. Îți creezi profilul și începi să primești cereri fără costuri de start." },
       { q: "Ce meserii sunt acceptate?", a: "O gamă largă — de la electricieni, instalatori și constructori, la auditori energetici și specialiști HVAC. Vezi paginile dedicate fiecărei meserii." },
-      { q: "Cum sunt plătit?", a: "Prin escrow: banii sunt protejați, iar tu muncești cu siguranța plății la finalizarea etapelor convenite." },
+      { q: "Cum sunt plătit?", a: "Plata se face direct de către client, pe etapele convenite în deviz. PropManage nu păstrează banii clienților." },
     ],
     related: [
       { to: "/pentru-specialisti/electrician", label: "Electrician pe PropManage" },
@@ -148,7 +148,7 @@ export const ACQUISITION_PAGES = {
     badge: "Electrician",
     h1: "Electrician pe PropManage: primești clienți în zona ta",
     title: "Electrician PropManage: găsește clienți, înregistrare gratuită",
-    description: "Ești electrician? Înregistrează-te gratuit pe PropManage și primești cereri pentru tablouri, circuite, prize, avarii și verificări. Plată protejată prin escrow.",
+    description: "Ești electrician? Înregistrează-te gratuit pe PropManage și primești cereri pentru tablouri, circuite, prize, avarii și verificări. Deviz clar și plată directă.",
     intro: "Ca electrician pe PropManage primești cereri concrete de la proprietari: de la instalații complete în renovări, la avarii și verificări de siguranță. Fără să cauți clienți la rece — ei vin la tine.",
     cta: CTA_SPECIALIST,
     sections: [
@@ -187,7 +187,7 @@ export const ACQUISITION_PAGES = {
     badge: "Instalator",
     h1: "Instalator pe PropManage: cereri pentru instalații sanitare și termice",
     title: "Instalator PropManage: găsește clienți, înregistrare gratuită",
-    description: "Ești instalator sanitar sau termic? Înregistrează-te gratuit și primești cereri pentru băi, centrale, scurgeri și avarii. Plată protejată prin escrow.",
+    description: "Ești instalator sanitar sau termic? Înregistrează-te gratuit și primești cereri pentru băi, centrale, scurgeri și avarii. Deviz clar și plată directă.",
     intro: "Ca instalator pe PropManage primești cereri pentru lucrări sanitare și termice — de la amenajarea băilor și montajul centralelor, la avarii și scurgeri. Proprietarii verificați vin la tine cu proiecte concrete.",
     cta: CTA_SPECIALIST,
     sections: [
@@ -226,8 +226,8 @@ export const ACQUISITION_PAGES = {
     badge: "Constructor",
     h1: "Constructor pe PropManage: cereri pentru renovări și amenajări",
     title: "Constructor PropManage: găsește clienți pentru renovări | Gratuit",
-    description: "Firmă de construcții sau constructor? Înregistrează-te gratuit și primești cereri pentru renovări la cheie, finisaje și amenajări. Plată protejată prin escrow.",
-    intro: "Ca constructor pe PropManage primești cereri pentru renovări la cheie, finisaje și amenajări complete. Proprietarii au adesea și un proiect de design gata, iar plata e protejată prin escrow pe etape.",
+    description: "Firmă de construcții sau constructor? Înregistrează-te gratuit și primești cereri pentru renovări la cheie, finisaje și amenajări. Deviz clar și plată directă.",
+    intro: "Ca constructor pe PropManage primești cereri pentru renovări la cheie, finisaje și amenajări complete. Proprietarii au adesea și un proiect de design gata, iar plata se face direct specialistului, pe etape.",
     cta: CTA_SPECIALIST,
     sections: [
       {
@@ -243,12 +243,12 @@ export const ACQUISITION_PAGES = {
       },
       {
         h2: "Avantajul lucrului cu un proiect de design",
-        body: ["Multe cereri vin cu un proiect de design deja făcut, ceea ce înseamnă specificații clare, mai puține surprize și o execuție mai predictibilă. Plata pe etape prin escrow reduce riscul pentru ambele părți."],
+        body: ["Multe cereri vin cu un proiect de design deja făcut, ceea ce înseamnă specificații clare, mai puține surprize și o execuție mai predictibilă. Plata pe etape, convenită în deviz, reduce riscul pentru ambele părți."],
       },
     ],
     faq: [
       { q: "Primesc renovări complete sau doar lucrări mici?", a: "Ambele. De la finisaje punctuale la renovări la cheie. Poți alege proiectele care ți se potrivesc." },
-      { q: "Cum funcționează plata pe etape?", a: "Prin escrow: banii sunt eliberați pe măsură ce etapele convenite sunt finalizate, protejând atât proprietarul, cât și pe tine." },
+      { q: "Cum funcționează plata pe etape?", a: "Plata se face direct specialistului, pe etapele convenite în deviz, după verificarea fiecărei etape." },
       { q: "Costă înregistrarea?", a: "Nu, înregistrarea ca specialist este gratuită." },
     ],
     related: [
@@ -265,7 +265,7 @@ export const ACQUISITION_PAGES = {
     badge: "Auditor energetic",
     h1: "Auditor energetic pe PropManage: cereri pentru certificate și audituri",
     title: "Auditor energetic PropManage: găsește clienți | Înregistrare gratuită",
-    description: "Ești auditor energetic? Înregistrează-te gratuit și primești cereri pentru certificate energetice, audituri și consultanță de eficiență. Escrow inclus.",
+    description: "Ești auditor energetic? Înregistrează-te gratuit și primești cereri pentru certificate energetice, audituri și consultanță de eficiență. Deviz clar, plată directă.",
     intro: "Ca auditor energetic pe PropManage primești cereri pentru certificate de performanță energetică, audituri și consultanță de eficiență. Munca ta se leagă direct de Scorul Casei și de programul Imobile Verificate.",
     cta: CTA_SPECIALIST,
     sections: [
@@ -303,7 +303,7 @@ export const ACQUISITION_PAGES = {
     badge: "HVAC",
     h1: "Specialist HVAC pe PropManage: climatizare, ventilație, pompe de căldură",
     title: "Specialist HVAC PropManage: găsește clienți | Înregistrare gratuită",
-    description: "Ești specialist HVAC? Înregistrează-te gratuit și primești cereri pentru montaj și service de climatizare, ventilație și pompe de căldură. Escrow inclus.",
+    description: "Ești specialist HVAC? Înregistrează-te gratuit și primești cereri pentru montaj și service de climatizare, ventilație și pompe de căldură. Deviz clar, plată directă.",
     intro: "Ca specialist HVAC pe PropManage primești cereri pentru montaj și service de aer condiționat, ventilație și pompe de căldură. Cererea crește odată cu interesul pentru confort și eficiență energetică.",
     cta: CTA_SPECIALIST,
     sections: [
@@ -342,7 +342,7 @@ export const ACQUISITION_PAGES = {
     badge: "Zugrav",
     h1: "Zugrav pe PropManage: cereri pentru zugrăveli și finisaje pereți",
     title: "Zugrav PropManage: găsește clienți, înregistrare gratuită",
-    description: "Ești zugrav? Înregistrează-te gratuit și primești cereri pentru zugrăveli, glet, tapet și reparații de pereți. Plată protejată prin escrow.",
+    description: "Ești zugrav? Înregistrează-te gratuit și primești cereri pentru zugrăveli, glet, tapet și reparații de pereți. Deviz clar și plată directă.",
     intro: "Ca zugrav pe PropManage primești cereri pentru zugrăveli, glet și finisaje decorative — de la apartamente proaspăt renovate, la refreshuri rapide înainte de mutare sau vânzare. Proprietarii vin la tine cu lucrări concrete.",
     cta: CTA_SPECIALIST,
     sections: [
@@ -381,7 +381,7 @@ export const ACQUISITION_PAGES = {
     badge: "Tâmplar",
     h1: "Tâmplar pe PropManage: cereri pentru mobilier pe comandă",
     title: "Tâmplar PropManage: găsește clienți pentru mobilier | Gratuit",
-    description: "Ești tâmplar sau faci mobilier pe comandă? Înregistrează-te gratuit și primești cereri pentru dulapuri, bucătării, uși și tâmplărie din lemn. Escrow inclus.",
+    description: "Ești tâmplar sau faci mobilier pe comandă? Înregistrează-te gratuit și primești cereri pentru dulapuri, bucătării, uși și tâmplărie din lemn. Deviz clar, plată directă.",
     intro: "Ca tâmplar pe PropManage primești cereri pentru mobilier pe comandă — dulapuri, bucătării, dressinguri, uși și tâmplărie din lemn. Multe cereri vin cu un proiect de design gata, deci specificații clare.",
     cta: CTA_SPECIALIST,
     sections: [
@@ -398,7 +398,7 @@ export const ACQUISITION_PAGES = {
       },
       {
         h2: "Avantajul proiectelor cu design",
-        body: ["Multe cereri vin dintr-un proiect de design interior, ceea ce înseamnă dimensiuni exacte, materiale specificate și mai puține surprize. Plata pe etape prin escrow reduce riscul pentru ambele părți."],
+        body: ["Multe cereri vin dintr-un proiect de design interior, ceea ce înseamnă dimensiuni exacte, materiale specificate și mai puține surprize. Plata pe etape, convenită în deviz, reduce riscul pentru ambele părți."],
       },
     ],
     faq: [
@@ -420,7 +420,7 @@ export const ACQUISITION_PAGES = {
     badge: "Montator gresie-faianță",
     h1: "Montator gresie-faianță pe PropManage: cereri pentru băi și bucătării",
     title: "Montator gresie-faianță PropManage: găsește clienți | Gratuit",
-    description: "Montezi gresie și faianță? Înregistrează-te gratuit și primești cereri pentru băi, bucătării și hidroizolații. Plată protejată prin escrow.",
+    description: "Montezi gresie și faianță? Înregistrează-te gratuit și primești cereri pentru băi, bucătării și hidroizolații. Deviz clar și plată directă.",
     intro: "Ca montator de gresie și faianță pe PropManage primești cereri pentru amenajarea băilor și bucătăriilor, placări și hidroizolații. Renovările generează sistematic astfel de lucrări, iar proprietarii caută execuție precisă.",
     cta: CTA_SPECIALIST,
     sections: [
@@ -460,8 +460,8 @@ export const ACQUISITION_PAGES = {
     badge: "Pentru designeri",
     h1: "Devino designer de interior pe PropManage",
     title: "Designer de interior pe PropManage: primești cereri de la proprietari",
-    description: "Ești designer de interior? Înregistrează-te gratuit și primești cereri reale de la proprietari. Profil verificat, portofoliu, proiect legat de execuție și escrow.",
-    intro: "Pe PropManage nu îți cauți clienții la rece — proprietarii care vor design interior vin la tine cu cereri concrete. Îți construiești un profil verificat cu portofoliu, iar proiectul tău se leagă de execuție, cu plată protejată prin escrow.",
+    description: "Ești designer de interior? Înregistrează-te gratuit și primești cereri reale de la proprietari. Profil verificat, portofoliu, proiect legat de execuție și deviz clar.",
+    intro: "Pe PropManage nu îți cauți clienții la rece — proprietarii care vor design interior vin la tine cu cereri concrete. Îți construiești un profil verificat cu portofoliu, iar proiectul tău se leagă de execuție, cu deviz clar și plată directă.",
     cta: CTA_DESIGNER,
     sections: [
       {
@@ -471,7 +471,7 @@ export const ACQUISITION_PAGES = {
           "Primești cereri de la proprietari pentru apartamente, case și renovări",
           "Profil verificat cu portofoliu și recenzii reale",
           "Proiectul tău se leagă de audit, Digital Twin și implementare",
-          "Plată protejată prin escrow",
+          "Plată directă, pe etape",
           "Vizibilitate în paginile comerciale de design interior",
         ],
       },
@@ -487,7 +487,7 @@ export const ACQUISITION_PAGES = {
     faq: [
       { q: "Prin ce se deosebește de a-mi căuta singur clienții?", a: "Proprietarii vin la tine cu cereri deja formulate. Nu faci prospectare la rece — te concentrezi pe proiecte, iar platforma gestionează transparent oferta, contractul și plata." },
       { q: "Cum mă înregistrez ca designer?", a: "Prin fluxul de înregistrare ca specialist, alegând designul interior. Este gratuit, iar profilul verificat îți crește credibilitatea." },
-      { q: "Cum sunt plătit?", a: "Prin escrow: plata e protejată și eliberată pe etapele convenite ale proiectului." },
+      { q: "Cum sunt plătit?", a: "Plata se face direct de către client, pe etapele convenite în deviz. PropManage nu păstrează banii clienților." },
     ],
     related: [
       { to: "/design-interior", label: "Design interior (paginile comerciale)" },

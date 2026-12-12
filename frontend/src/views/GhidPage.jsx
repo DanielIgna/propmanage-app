@@ -244,7 +244,7 @@ export const GhidPage = () => {
           {guide.relatedCategories && guide.relatedCategories.length > 0 && (
             <section className="mt-12 pt-10 border-t border-white/5" data-testid="ghid-internal-links">
               <h2 className="font-serif text-2xl text-white mb-2">Găsește specialiști pentru lucrarea ta</h2>
-              <p className="text-sm text-stone-400 mb-6">Specialiști verificați, recenzii reale, plăți escrow.</p>
+              <p className="text-sm text-stone-400 mb-6">Specialiști verificați, recenzii reale, deviz clar.</p>
               <div className="space-y-5">
                 {guide.relatedCategories.map(catSlug => {
                   const cat = SEO_CATEGORY_MAP[catSlug];

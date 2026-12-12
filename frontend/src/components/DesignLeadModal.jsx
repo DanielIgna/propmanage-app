@@ -91,7 +91,7 @@ export const DesignLeadModal = ({ open, onClose, context = {} }) => {
         ) : (
           <>
             <h2 className="font-serif text-2xl text-white mb-1">Cere ofertă pentru design interior</h2>
-            <p className="text-stone-400 text-sm mb-5">Primești oferte de la designeri verificați, cu portofolii și recenzii reale. Fără obligații, plată protejată prin escrow.</p>
+            <p className="text-stone-400 text-sm mb-5">Primești oferte de la designeri verificați, cu portofolii și recenzii reale. Fără obligații, cu deviz clar și plată directă.</p>
             <form onSubmit={submit} className="grid sm:grid-cols-2 gap-3" data-testid="di-lead-form">
               <div className="sm:col-span-2 flex gap-2 flex-wrap">
                 {[["oferta", "Cere ofertă"], ["proiect", "Solicită proiect"], ["consultanta", "Consultanță"]].map(([v, l]) => (

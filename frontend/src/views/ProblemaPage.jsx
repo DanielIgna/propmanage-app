@@ -168,7 +168,7 @@ export const ProblemaPage = () => {
           {problem.relatedCategories?.length > 0 && (
             <section className="mt-12 pt-10 border-t border-white/5" data-testid="problema-services">
               <h2 className="font-serif text-2xl text-white mb-2">Găsește specialiști verificați</h2>
-              <p className="text-sm text-stone-400 mb-6">Cere oferte de la specialiști verificați, cu recenzii reale și plată protejată prin escrow.</p>
+              <p className="text-sm text-stone-400 mb-6">Cere oferte de la specialiști verificați, cu recenzii reale și deviz clar și plată directă.</p>
               <div className="flex flex-wrap gap-2.5">
                 {problem.relatedCategories.map(catSlug => {
                   const cat = SEO_CATEGORY_MAP[catSlug];
@@ -213,7 +213,7 @@ export const ProblemaPage = () => {
 
           <div className="mt-12 glass-strong rounded-3xl p-8 text-center" data-testid="problema-cta">
             <h2 className="font-serif text-2xl mb-2">Ai această problemă în casă?</h2>
-            <p className="text-stone-400 text-sm mb-5 max-w-md mx-auto">Postează o cerere gratuit și primești oferte de la specialiști verificați, cu plată protejată prin escrow.</p>
+            <p className="text-stone-400 text-sm mb-5 max-w-md mx-auto">Postează o cerere gratuit și primești oferte de la specialiști verificați, cu deviz clar și plată directă.</p>
             <Link to="/register" className="inline-block bg-[#d4ff3a] text-black px-7 py-2.5 rounded-full text-sm font-semibold hover:bg-[#bfe632] transition">Începe gratuit</Link>
           </div>
         </article>

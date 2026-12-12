@@ -117,7 +117,7 @@ export const ProblemeIndex = () => {
         <div className="mt-16 glass-strong rounded-3xl p-8 sm:p-10 text-center">
           <h2 className="font-serif text-3xl mb-3">Ai o problemă în casă?</h2>
           <p className="text-stone-400 mb-6 max-w-xl mx-auto">
-            Postează o cerere gratuit și primești oferte de la specialiști verificați, cu recenzii reale și plată protejată prin escrow, în mai puțin de 24 de ore.
+            Postează o cerere gratuit și primești oferte de la specialiști verificați, cu recenzii reale și plată directă, în mai puțin de 24 de ore.
           </p>
           <Link to="/register" className="inline-block bg-[#d4ff3a] text-black px-8 py-3 rounded-full text-sm font-semibold hover:bg-[#bfe632] transition">
             Începe gratuit

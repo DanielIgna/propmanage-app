@@ -66,7 +66,7 @@ export const PROBLEME = [
             "**Chemi specialistul imediat** dacă apa pică activ, dacă pata crește vizibil sau dacă apar semne de mucegai.",
             "**Ceri o inspecție tehnică** înainte de a cumpăra o casă cu acoperiș vechi — o infiltrație ascunsă poate însemna costuri mari.",
           ] },
-          "Pe PropManage poți cere oferte de la specialiști verificați în acoperișuri, cu plată protejată prin escrow — banii se eliberează doar după ce confirmi lucrarea.",
+          "Pe PropManage poți cere oferte de la specialiști verificați în acoperișuri, cu deviz clar și plată directă — plătești direct specialistului, pe etape convenite în deviz.",
         ],
       },
     ],
@@ -132,7 +132,7 @@ export const PROBLEME = [
         heading: "Cost orientativ și când chemi specialistul",
         body: [
           "Un tratament cosmetic e ieftin, dar temporar. Rezolvarea cauzei (termoizolație, ventilație, hidroizolație) costă mai mult, însă oprește problema definitiv.",
-          "Chemi un specialist când mucegaiul revine după curățare, când suprafața afectată este mare sau când apare igrasia. Pe PropManage găsești zugravi și firme de termoizolații verificate, cu recenzii reale și plată escrow.",
+          "Chemi un specialist când mucegaiul revine după curățare, când suprafața afectată este mare sau când apare igrasia. Pe PropManage găsești zugravi și firme de termoizolații verificate, cu recenzii reale și deviz clar.",
         ],
       },
     ],
@@ -260,7 +260,7 @@ export const PROBLEME = [
         heading: "Cost orientativ și când chemi specialistul",
         body: [
           "Măsurile de ventilație sunt ieftine; termoizolația și hidroizolația sunt investiții mai mari, dar elimină problema definitiv și reduc factura la încălzire.",
-          "Chemi un specialist în termoizolații sau un instalator când umezeala persistă după aerisire, când apare mucegai recurent sau igrasie. Pe PropManage ceri oferte de la specialiști verificați, cu plată escrow.",
+          "Chemi un specialist în termoizolații sau un instalator când umezeala persistă după aerisire, când apare mucegai recurent sau igrasie. Pe PropManage ceri oferte de la specialiști verificați, cu deviz clar și plată directă.",
         ],
       },
     ],
@@ -327,7 +327,7 @@ export const PROBLEME = [
         heading: "Când chemi specialistul",
         body: [
           "Cheamă un specialist în acoperișuri pentru orice lucrare la înălțime, după furtuni cu pagube vizibile sau când apar infiltrații. Lucrul pe acoperiș este periculos și cere echipament și experiență.",
-          "Pe PropManage compari oferte de la specialiști verificați în acoperișuri, cu recenzii reale și plată protejată prin escrow.",
+          "Pe PropManage compari oferte de la specialiști verificați în acoperișuri, cu recenzii reale și deviz clar și plată directă.",
         ],
       },
     ],

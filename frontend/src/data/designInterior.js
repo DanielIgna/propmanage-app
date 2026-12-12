@@ -28,7 +28,7 @@ export const DI_PAGES = {
     sections: [
       { h2: "Ce include un proiect pentru apartament", body: ["Un proiect coerent pornește de la măsurători precise și de la nevoile familiei, apoi transformă totul în documentație clară pentru echipa de execuție."], bullets: ["Releveu și plan de mobilare optimizat pe circulație și depozitare", "Concept vizual + randări 3D pe fiecare cameră", "Planuri tehnice: electrice, sanitare, tavane, finisaje", "Listă de materiale și obiecte cu cantități, pentru bugetare corectă"] },
       { h2: "De la ce suprafață merită", body: ["Designul este util indiferent de metraj: la garsoniere și apartamente mici rezolvă lipsa spațiului, iar la 3-4 camere coordonează multe decizii care altfel se iau haotic pe șantier."] },
-      { h2: "Cum lucrează PropManage", body: ["Procesul nostru leagă designul de execuție reală: Design → Audit → Digital Twin → Proiectare → Implementare. Astfel, ceea ce vezi în randare corespunde cu ceea ce se poate construi, iar plățile către specialiști sunt protejate prin escrow."] },
+      { h2: "Cum lucrează PropManage", body: ["Procesul nostru leagă designul de execuție reală: Design → Audit → Digital Twin → Proiectare → Implementare. Astfel, ceea ce vezi în randare corespunde cu ceea ce se poate construi, iar plățile către specialiști se fac direct specialiștilor, pe etape."] },
     ],
     faq: [
       { q: "Cât durează un proiect de design pentru apartament?", a: "Un proiect complet pentru un apartament de 2-3 camere durează de obicei 3-6 săptămâni pentru partea de proiectare, în funcție de complexitate și de viteza deciziilor." },
@@ -45,7 +45,7 @@ export const DI_PAGES = {
     sections: [
       { h2: "Deciziile care contează la 2 camere", body: ["La această suprafață fiecare decizie are impact vizibil. Un plan bun rezolvă din start întrebările grele:"], bullets: ["Living deschis către bucătărie sau separat", "Locul pentru dressing / depozitare verticală", "Zona de lucru de acasă, integrată discret", "Trafic și uși care nu „mănâncă” pereți utili"] },
       { h2: "Buget realist", body: ["Un apartament de 2 camere are un cost de amenajare predictibil dacă pornești de la o listă de materiale clară. Vezi cum se structurează costurile în pagina noastră de preț, unde explicăm ce influențează bugetul, fără cifre inventate."] },
-      { h2: "De la plan la șantier", body: ["Cu un Digital Twin al apartamentului, modificările se testează digital înainte să coste bani pe șantier. Proiectul rezultat poate fi executat de echipe verificate, cu plăți în escrow."] },
+      { h2: "De la plan la șantier", body: ["Cu un Digital Twin al apartamentului, modificările se testează digital înainte să coste bani pe șantier. Proiectul rezultat poate fi executat de echipe verificate, și plată directă, pe etape."] },
     ],
     faq: [
       { q: "Se poate uni bucătăria cu livingul?", a: "Adesea da, dar depinde dacă peretele este structural. Un audit tehnic sau un Digital Twin clarifică ce se poate demola în siguranță." },
@@ -62,7 +62,7 @@ export const DI_PAGES = {
     sections: [
       { h2: "Zonare zi / noapte", body: ["Un plan bun izolează acustic zona de odihnă de zona socială și tratează holul ca spațiu util, nu pierdut."], bullets: ["Living + dining coerent pentru primit oaspeți", "Dormitor matrimonial cu dressing", "A treia cameră: birou, copil sau flexibilă", "Baie + eventual grup sanitar de serviciu"] },
       { h2: "Coordonarea meseriilor", body: ["La 3 camere cresc numărul de decizii tehnice (electrice, sanitare, climatizare). Proiectul le coordonează astfel încât echipele să nu se blocheze reciproc pe șantier."] },
-      { h2: "Procesul PropManage", body: ["Design → Audit → Digital Twin → Proiectare → Implementare. Rezultatul este un proiect care se poate executa fidel, cu specialiști verificați și plăți protejate."] },
+      { h2: "Procesul PropManage", body: ["Design → Audit → Digital Twin → Proiectare → Implementare. Rezultatul este un proiect care se poate executa fidel, cu specialiști verificați și plată directă, pe etape."] },
     ],
     faq: [
       { q: "Merită un birou separat acasă?", a: "Dacă lucrezi frecvent de acasă, o cameră dedicată sau o nișă bine izolată crește semnificativ confortul și valoarea de utilizare a apartamentului." },
@@ -111,7 +111,7 @@ export const DI_PAGES = {
     sections: [
       { h2: "Ce e specific la casă", body: ["Proiectul trebuie să lege coerent parterul social de zona de noapte de la etaj și să integreze spațiile tehnice."], bullets: ["Fluxul parter (zi) → etaj (noapte)", "Scara ca element central de design", "Spații tehnice: centrală, depozitare, spălătorie", "Legătura interior-exterior (terasă, grădină)"] },
       { h2: "Instalații și confort", body: ["La case, sistemele de încălzire, ventilație și eventual automatizare (smart home) trebuie gândite din faza de proiect, nu adăugate ulterior."] },
-      { h2: "Procesul complet", body: ["Design → Audit → Digital Twin → Proiectare → Implementare, cu specialiști verificați și plăți în escrow, se aplică integral și la case."] },
+      { h2: "Procesul complet", body: ["Design → Audit → Digital Twin → Proiectare → Implementare, cu specialiști verificați și plată directă, pe etape, se aplică integral și la case."] },
     ],
     faq: [
       { q: "Se poate face design doar pentru o parte din casă?", a: "Da, dar recomandăm cel puțin un concept unitar pentru zonele comune, ca stilul să fie coerent între niveluri." },
@@ -143,7 +143,7 @@ export const DI_PAGES = {
     description: "Renovezi un apartament? Ordinea corectă este design + audit + Digital Twin înainte de execuție. Vezi ce se măsoară și se verifică ca să eviți surprizele scumpe.",
     intro: "Renovarea este momentul în care designul aduce cea mai mare valoare — dar și în care greșelile costă cel mai mult. Secretul este ordinea corectă: întâi înțelegi starea reală a locuinței, apoi proiectezi, apoi execuți.",
     sections: [
-      { h2: "Ordinea corectă a pașilor", body: ["La PropManage recomandăm un flux clar, care leagă designul de realitatea tehnică a locuinței:"], bullets: ["Design — concept și plan de mobilare", "Audit — starea instalațiilor, structurii, umezelii", "Digital Twin — releveu digital și testarea modificărilor", "Proiectare — planuri tehnice de execuție", "Implementare — echipe verificate, plăți în escrow"] },
+      { h2: "Ordinea corectă a pașilor", body: ["La PropManage recomandăm un flux clar, care leagă designul de realitatea tehnică a locuinței:"], bullets: ["Design — concept și plan de mobilare", "Audit — starea instalațiilor, structurii, umezelii", "Digital Twin — releveu digital și testarea modificărilor", "Proiectare — planuri tehnice de execuție", "Implementare — echipe verificate, plată directă, pe etape"] },
       { h2: "Ce se măsoară și se verifică înainte", body: ["Înainte de a sparge un perete sau a comanda mobilă, se verifică ce este structural, ce instalații trebuie înlocuite și unde există umezeală. Vezi Scorul casei pentru o evaluare structurată."] },
       { h2: "De ce contează măsurătorile", body: ["Un releveu precis (parte din Digital Twin) evită cea mai frecventă problemă de pe șantier: mobilierul sau finisajele comandate care nu se potrivesc, pentru că pereții nu erau drepți sau cotele erau greșite."] },
     ],
@@ -173,16 +173,16 @@ export const DI_PAGES = {
     cluster: "implementare", tag: "Implementare la cheie",
     h1: "Design interior cu implementare la cheie",
     title: "Design interior cu implementare: de la proiect la execuție | PropManage",
-    description: "Design interior complet, cu implementare la cheie: proiect + management de execuție cu specialiști verificați și plăți protejate prin escrow.",
+    description: "Design interior complet, cu implementare la cheie: proiect + management de execuție cu specialiști verificați și plată directă, pe etape.",
     intro: "Un proiect frumos rămâne pe hârtie dacă execuția nu îl respectă. „La cheie” înseamnă că cineva coordonează meseriile, materialele și calendarul, iar tu primești rezultatul din randare — nu o versiune improvizată pe șantier.",
     sections: [
-      { h2: "Ce înseamnă „la cheie”", body: ["Implementarea completă acoperă drumul de la proiect la locuința gata de mutat:"], bullets: ["Proiect tehnic de execuție ca punct de plecare", "Echipe verificate pentru fiecare meserie", "Management de proiect și calendar", "Plăți în escrow, eliberate la finalizarea etapelor"] },
-      { h2: "De ce escrow", body: ["Plata protejată prin escrow înseamnă că banii se eliberează pe etape acceptate, nu în avans total. Este cel mai important mecanism de siguranță pentru un client care nu vrea să rămână cu lucrarea neterminată."] },
+      { h2: "Ce înseamnă „la cheie”", body: ["Implementarea completă acoperă drumul de la proiect la locuința gata de mutat:"], bullets: ["Proiect tehnic de execuție ca punct de plecare", "Echipe verificate pentru fiecare meserie", "Management de proiect și calendar", "Plată directă specialiștilor, pe etape convenite"] },
+      { h2: "De ce plata pe etape", body: ["Plata pe etape acceptate, nu în avans total, este cel mai important mecanism de siguranță pentru un client care nu vrea să rămână cu lucrarea neterminată. Plătești direct specialistului, pe baza devizului și a procesului-verbal de etapă."] },
       { h2: "Rolul specialiștilor verificați", body: ["Toate echipele din marketplace-ul PropManage sunt verificate și au recenzii reale. Poți vedea profilurile, portofoliile și evaluările înainte să accepți o ofertă."] },
     ],
     faq: [
       { q: "Trebuie să iau și designul de la voi ca să implementez?", a: "Nu neapărat. Poți veni cu un proiect existent, sau poți parcurge tot procesul, de la design la execuție, într-un singur loc." },
-      { q: "Cum sunt protejați banii mei?", a: "Prin escrow: plătești pe etape, iar suma se eliberează specialistului doar după ce accepți lucrarea etapei respective." },
+      { q: "Cum plătesc lucrarea?", a: "Plătești direct specialistului, pe etape convenite în deviz, după ce verifici lucrarea fiecărei etape. PropManage nu păstrează banii clienților." },
     ],
     related: [R.hub, R.pret, R.renovare, R.imob],
   },
@@ -253,7 +253,7 @@ export const DI_PAGES = {
     intro: "Un birou bine gândit influențează direct productivitatea, starea de bine a echipei și imaginea firmei. Designul de birouri echilibrează concentrarea individuală cu colaborarea, într-un layout care susține modul real de lucru.",
     sections: [
       { h2: "Ce rezolvă designul de birouri", body: ["Un proiect de amenajare pentru birouri pornește de la modul în care lucrează echipa, nu de la mobilier."], bullets: ["Layout pe zone: concentrare, colaborare, ședințe, relaxare", "Acustică și reducerea zgomotului în open-space", "Lumină naturală și artificială corect dozată", "Integrarea identității vizuale a firmei", "Trasee logice și densitate optimă a posturilor"] },
-      { h2: "Etape și implementare", body: ["Procesul urmează aceeași logică integrată: releveu, concept, proiect tehnic, randări și, opțional, implementare cu specialiști verificați și plată protejată prin escrow."] },
+      { h2: "Etape și implementare", body: ["Procesul urmează aceeași logică integrată: releveu, concept, proiect tehnic, randări și, opțional, implementare cu specialiști verificați, cu deviz clar și plată directă."] },
     ],
     faq: [
       { q: "Cât costă amenajarea unui birou?", a: "Se calculează pe metru pătrat și depinde de complexitate, acustică, mobilier și instalații. Un proiect tehnic clar previne costuri suplimentare la execuție." },
@@ -269,7 +269,7 @@ export const DI_PAGES = {
     intro: "Într-un spațiu comercial, designul nu e doar estetică — este un instrument de vânzare. Un magazin, un restaurant sau un showroom bine amenajat ghidează clientul, comunică brandul și crește timpul petrecut și conversia.",
     sections: [
       { h2: "Ce rezolvă designul comercial", body: ["Un proiect pentru spații comerciale pornește de la experiența clientului și de la obiectivele de business."], bullets: ["Traseul clientului și dispunerea produselor sau a meselor", "Iluminat care pune în valoare produsele sau atmosfera", "Zonarea funcțională: expunere, casă, depozitare, servire", "Materiale rezistente la trafic intens", "Coerență cu identitatea de brand"] },
-      { h2: "Etape și implementare", body: ["Releveu, concept, proiect tehnic, randări și, opțional, implementare la cheie cu specialiști verificați. Astfel, randarea corespunde cu ce se execută, iar plățile sunt protejate prin escrow."] },
+      { h2: "Etape și implementare", body: ["Releveu, concept, proiect tehnic, randări și, opțional, implementare la cheie cu specialiști verificați. Astfel, randarea corespunde cu ce se execută, iar plățile se fac direct specialiștilor, pe etape."] },
     ],
     faq: [
       { q: "Amenajați magazine și spații HoReCa?", a: "Da — magazine, showroom-uri, cafenele și restaurante. Fiecare tip are cerințe proprii de flux, iluminat și materiale, tratate în proiectul tehnic." },
@@ -318,7 +318,7 @@ export const DI_PAGES = {
     sections: [
       { h2: "Ce coordonează un proiect pentru vilă", body: ["La o vilă, valoarea designului stă în coerența dintre niveluri și în fluxurile logice de circulație."], bullets: ["Zonare pe niveluri: zi la parter, noapte la etaj", "Scări și legături vizuale între niveluri", "Dormitoare cu băi proprii și dressing", "Legătura interior-exterior: terasă, grădină, foișor", "Instalații complexe: încălzire, ventilație, smart-home"] },
       { h2: "De la releveu la implementare", body: ["Proiectul pornește de la un releveu complet și de la nevoile familiei, apoi se dezvoltă în concept, randări 3D pe fiecare zonă și planuri tehnice. Cu un Digital Twin, modificările se testează digital înainte de a costa bani pe șantier."] },
-      { h2: "Cum lucrează PropManage", body: ["Coordonăm Design → Audit → Digital Twin → Proiectare → Implementare cu specialiști verificați și plăți protejate prin escrow, astfel încât un proiect de anvergură să rămână sub control."] },
+      { h2: "Cum lucrează PropManage", body: ["Coordonăm Design → Audit → Digital Twin → Proiectare → Implementare cu specialiști verificați și plată directă, pe etape, astfel încât un proiect de anvergură să rămână sub control."] },
     ],
     faq: [
       { q: "Amenajați și exteriorul vilei?", a: "Proiectul se concentrează pe interior, dar tratează legăturile cu terasa, grădina și fațada, coordonate cu specialiștii de exterior când e cazul." },
@@ -334,7 +334,7 @@ export const DI_PAGES = {
     intro: "În HoReCa, designul este parte din model de business: influențează capacitatea, fluxul clienților, eficiența personalului și experiența care aduce oamenii înapoi. Un proiect bun echilibrează atmosfera cu funcționalitatea reală a unui spațiu care lucrează intens.",
     sections: [
       { h2: "Ce rezolvă designul HoReCa", body: ["Un proiect pentru restaurant, cafenea sau hotel pornește de la fluxuri și de la capacitate, apoi construiește atmosfera."], bullets: ["Fluxuri separate client / personal / aprovizionare", "Zone de servire, bar și producție (bucătărie) corect dimensionate", "Capacitate optimizată fără a sacrifica confortul", "Atmosferă și branding coerent cu conceptul", "Materiale rezistente la trafic intens, curățare și umiditate"] },
-      { h2: "Norme, instalații și implementare", body: ["Spațiile HoReCa au cerințe de instalații, ventilație și norme sanitare tratate în proiectul tehnic. Opțional, continuăm cu implementarea la cheie prin specialiști verificați, cu plăți în escrow."] },
+      { h2: "Norme, instalații și implementare", body: ["Spațiile HoReCa au cerințe de instalații, ventilație și norme sanitare tratate în proiectul tehnic. Opțional, continuăm cu implementarea la cheie prin specialiști verificați, și plată directă, pe etape."] },
     ],
     faq: [
       { q: "Amenajați și hoteluri, nu doar restaurante?", a: "Da — camere, recepție, lobby și zone comune au fiecare cerințe proprii, tratate distinct în proiect." },

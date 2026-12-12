@@ -15,7 +15,7 @@ const OFFERINGS = [
   { icon: Palette, title: "Design interior", text: "Concept, paletă, mobilare și amenajare pentru locuințe și spații comerciale, adaptate stilului și bugetului tău." },
   { icon: Sofa, title: "Selecție mobilier", text: "Curatoriere de mobilier și obiecte, cu atenție la proporții, materiale și integrarea în concept." },
   { icon: Layers, title: "Colaborare cu branduri și furnizori", text: "Lucrul cu branduri și furnizori pentru materiale și mobilier, în funcție de cerințele fiecărui proiect." },
-  { icon: ShieldCheck, title: "Implementare prin PropManage", text: "Când proiectul trece la execuție, se conectează la specialiștii verificați și la plățile protejate prin escrow ale platformei." },
+  { icon: ShieldCheck, title: "Implementare prin PropManage", text: "Când proiectul trece la execuție, se conectează la specialiștii verificați, cu deviz clar și plată directă." },
 ];
 
 const ECO_LINKS = [
@@ -88,7 +88,7 @@ export const IrenesWorldPage = () => {
           <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-stone-900 mb-3" data-testid="iw-h1">Irene's World</h1>
           <p className="text-lg font-bold text-stone-600 mb-5">Interior Design Studio</p>
           <p className="text-stone-600 text-lg leading-relaxed">
-            Irene's World este un studio de design interior care lucrează cu o selecție de mobilier și colaborează cu branduri și furnizori pentru proiecte. În cadrul PropManage, studioul devine un nod de design conectat la proces, specialiști verificați și plăți protejate — un strat de portofoliu, nu un site separat.
+            Irene's World este un studio de design interior care lucrează cu o selecție de mobilier și colaborează cu branduri și furnizori pentru proiecte. În cadrul PropManage, studioul devine un nod de design conectat la proces, specialiști verificați și deviz clar — un strat de portofoliu, nu un site separat.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link to="/design-interior#formular" className="inline-flex items-center gap-1.5 bg-emerald-700 text-white px-6 py-3 rounded-full text-sm font-bold hover:bg-emerald-800 transition-colors" data-testid="iw-cta-start">
@@ -152,7 +152,7 @@ export const IrenesWorldPage = () => {
         {/* Bottom CTA */}
         <div className="rounded-[2rem] bg-emerald-700 text-white p-8 sm:p-10 text-center">
           <h2 className="text-2xl sm:text-3xl font-black mb-3">Ai un proiect în minte?</h2>
-          <p className="text-emerald-50 mb-6 max-w-xl mx-auto">Pornește un proiect de design interior prin PropManage — consultanță gratuită, specialiști verificați și plăți protejate prin escrow.</p>
+          <p className="text-emerald-50 mb-6 max-w-xl mx-auto">Pornește un proiect de design interior prin PropManage — consultanță gratuită, specialiști verificați și plată directă, pe etape.</p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link to="/design-interior#formular" className="inline-block bg-white text-emerald-800 px-7 py-3 rounded-full text-sm font-bold hover:bg-emerald-50 transition-colors" data-testid="iw-bottom-cta-start">Programează consultanța gratuită</Link>
             <Link to="/register" className="inline-block border border-white/40 text-white px-7 py-3 rounded-full text-sm font-bold hover:bg-emerald-600 transition-colors" data-testid="iw-bottom-cta-account">Creează cont gratuit</Link>

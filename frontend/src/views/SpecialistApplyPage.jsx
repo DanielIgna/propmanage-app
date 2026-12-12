@@ -42,7 +42,7 @@ const QUESTIONS = [
 
 const SE_TRUST = [
   [Briefcase, "Lucrări constante"],
-  [Banknote, "Plăți garantate"],
+  [Banknote, "Plată directă, pe etape"],
   [BadgeCheck, "Înscriere gratuită"],
 ];
 
@@ -279,7 +279,7 @@ export default function SpecialistApplyPage() {
 
   useSEO({
     title: "Devino specialist PropManage: înregistrare gratuită",
-    description: "Înregistrează-te gratuit ca specialist pe PropManage și primești cereri reale de la proprietari. Profil verificat, plată protejată prin escrow, fără costuri de start.",
+    description: "Înregistrează-te gratuit ca specialist pe PropManage și primești cereri reale de la proprietari. Profil verificat, cereri reale, fără costuri de start.",
     canonical: "https://propmanage.ro/devino-specialist",
     noindex: false,
   });

@@ -194,7 +194,7 @@ export const getSpecialistLocal = (tradeSlug, locSlug) => {
   const path = `/devino-specialist/${trade.slug}/${loc.slug}`;
   const title = `Devino ${trade.word} în ${loc.city} | Găsește clienți prin PropManage`;
   const h1 = `${trade.h1Subject} în ${loc.city}? Găsește clienți prin PropManage`;
-  const description = `Ești ${trade.word} în ${loc.city}? Înregistrează-te gratuit pe PropManage și primești cereri reale de la proprietari din ${loc.city}. Profil verificat, plată protejată prin escrow.`;
+  const description = `Ești ${trade.word} în ${loc.city}? Înregistrează-te gratuit pe PropManage și primești cereri reale de la proprietari din ${loc.city}. Profil verificat, cereri reale.`;
   const intro = `Ești ${trade.word} și lucrezi în ${loc.city}? Pe PropManage nu îți cauți clienții la rece — proprietarii din zonă postează cereri, iar tu primești lucrări relevante pentru meseria ta. ${trade.demandNote}`;
 
   // Internal links: national category -> pillar -> apply -> local hub -> sibling trades / localities -> marketplace hub (always indexable)
@@ -217,10 +217,10 @@ export const getSpecialistLocal = (tradeSlug, locSlug) => {
   related.push({ to: "/marketplace", label: "Marketplace specialiști verificați" });
 
   const faq = [
-    { q: `Cât costă să mă înregistrez ca ${trade.word} în ${loc.city}?`, a: "Înregistrarea este gratuită. Îți creezi profilul și începi să primești cereri fără costuri de start; plata lucrărilor e protejată prin escrow." },
+    { q: `Cât costă să mă înregistrez ca ${trade.word} în ${loc.city}?`, a: "Înregistrarea este gratuită. Îți creezi profilul și începi să primești cereri fără costuri de start; plata lucrărilor se face direct de către client, pe etape." },
     { q: `Ce fel de cereri primesc în ${loc.city}?`, a: `Cereri reale de la proprietari din ${loc.zone}. ${trade.demandNote}` },
     { q: "Cum îmi construiesc încrederea în fața proprietarilor?", a: "Prin profilul verificat, portofoliu și recenzii reale de la clienți. Un istoric bun te ajută să câștigi mai multe proiecte." },
-    { q: "Cum sunt plătit?", a: "Prin escrow: banii sunt protejați și eliberați pe măsură ce etapele convenite ale lucrării sunt finalizate." },
+    { q: "Cum sunt plătit?", a: "Plata se face direct de către client, pe etapele convenite în deviz. PropManage nu păstrează banii clienților." },
   ];
 
   return { trade, loc, path, title, h1, description, intro, related, faq };

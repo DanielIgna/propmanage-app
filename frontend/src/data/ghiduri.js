@@ -47,7 +47,7 @@ export const GHIDURI = [
         heading: "Când merită să apelezi la un designer",
         body: [
           "Designul aduce cea mai mare valoare la renovări și la spații mici sau atipice, unde greșelile costă mult. Chiar și un simplu concept poate preveni cumpărături greșite de mii de lei.",
-          "La PropManage, procesul leagă designul de execuția reală: Design → Audit → Digital Twin → Proiectare → Implementare, cu specialiști verificați și plăți protejate prin escrow.",
+          "La PropManage, procesul leagă designul de execuția reală: Design → Audit → Digital Twin → Proiectare → Implementare, cu specialiști verificați, deviz clar și plată directă, pe etape.",
         ],
       },
     ],
@@ -273,7 +273,7 @@ export const GHIDURI = [
           "**2. Negociază pachetul, nu fiecare punct.** Un specialist care primește toate lucrările (electric + sanitar + zugrăveală) îți va reduce mai ușor 10-15% decât dacă te tocmești pe fiecare categorie.",
           "**3. Cumpără tu materialele scumpe.** Parchet, faianță, gresie premium — diferența între prețul de la magazin și prețul taxat de specialist poate fi 25-40%. Specialistul oferă doar manoperă + consumabile.",
           "**4. Programează lucrările iarna.** Specialiștii buni au calendare full vara. Iarna (decembrie-februarie) primești prețuri cu 10-15% mai mici și execuție mai rapidă.",
-          "**5. Plătește prin escrow.** Banii rămân blocați pe platformă până confirmi finalizarea. Elimini riscul de a plăti înainte și apoi a fi abandonat la jumătate de lucrare."
+          "**5. Plătește pe tranșe.** Plătești după fiecare etapă verificată, cu contract și proces-verbal. Elimini riscul de a plăti în avans și apoi a fi abandonat la jumătate de lucrare."
         ]
       },
       {
@@ -311,8 +311,8 @@ export const GHIDURI = [
         a: "Un concept de design interior profesionist pentru un apartament 2 camere costă între 6.000 și 15.000 RON, în funcție de complexitate. Include randări 3D, planuri tehnice, listă completă de materiale și asistență la shopping. Pe PropManage prețul standard este 2.200 RON/cameră pentru faza de concept."
       },
       {
-        q: "Specialiștii de pe PropManage dau garanție pe lucrare?",
-        a: "Da, fiecare specialist verificat oferă garanție minimă de 12 luni pentru manoperă. În plus, plata se face prin escrow — banii rămân blocați pe platformă timp de 7 zile după predarea lucrării, perioadă în care poți semnala probleme și obține remediere gratuită."
+        q: "Cum aflu ce garanție oferă un specialist?",
+        a: "Garanția o stabilești direct cu specialistul și o treci în contract. Cere-o în scris, cu durata și ce acoperă, și plătește ultima tranșă abia după recepție, când ai verificat lucrarea. PropManage nu oferă garanție pentru lucrările executate de specialiști."
       }
     ],
     relatedCity: null,
@@ -462,7 +462,7 @@ export const GHIDURI = [
       {
         heading: "Cele 7 capcane clasice și cum le eviți",
         body: [
-          "**1. \"Plătește jumătate acum, restul la final.\"** Plătești cel mult 30% avans, iar restul la finalizare verificată. Niciodată jumătate sau mai mult. Cu plata escrow PropManage banii rămân blocați și sunt eliberați doar după confirmarea ta.",
+          "**1. \"Plătește jumătate acum, restul la final.\"** Plătești cel mult 30% avans, iar restul la finalizare verificată. Niciodată jumătate sau mai mult. Plătește pe tranșe, doar după etape verificate, cu proces-verbal semnat.",
           "**2. \"Materialele le aduc eu, e mai bine pentru tine.\"** De multe ori instalatorul aduce materiale ieftine și îți facturează la preț de premium. Cere chitanțele pe nume tău sau cumpără tu materialele esențiale.",
           "**3. \"Prețul este orientativ, vedem la final.\"** Niciodată. Cere oferta SCRISĂ cu preț FIX pe lucrare, sau pe oră dacă e intervenție mică. Schimbările apar doar dacă tu ceri lucrări suplimentare.",
           "**4. \"Lucrăm fără bon/factură, mai ieftin.\"** Sună tentant, dar fără factură nu ai dovada lucrării și pierzi orice drept de reclamație. În plus, nu poți beneficia de TVA dedus dacă ești firmă.",
@@ -499,7 +499,7 @@ export const GHIDURI = [
       },
       {
         q: "Ce fac dacă instalatorul abandonează lucrarea la jumătate?",
-        a: "Dacă ai plătit prin escrow PropManage, banii sunt blocați și nu se eliberează decât după confirmarea ta. Deschizi o dispută din contul tău, echipa noastră intervine în 48h și fie obligă specialistul să finalizeze, fie îți rambursează banii și îți alocă alt specialist. În afara platformei, ai opțiunea reclamației la ANPC + acțiune în instanță, dar procesul durează 6-12 luni."
+        a: "Notifică-l în scris să finalizeze lucrarea într-un termen rezonabil și oprește plățile următoare. Dacă nu o face, poți angaja alt specialist pe baza devizului existent și poți cere despăgubiri. Păstrează contractul, procesele-verbale, facturile și mesajele. Dacă nu se rezolvă amiabil, ai opțiunea reclamației la ANPC și a acțiunii în instanță, dar procesul poate dura 6-12 luni."
       },
       {
         q: "Pot să schimb singur un robinet sau să remediez o scurgere simplă?",
@@ -599,9 +599,9 @@ export const GHIDURI = [
 
   {
     slug: "cum-functioneaza-escrow-lucrari",
-    title: "Cum funcționează plata escrow pentru lucrări de construcție · 2026",
-    h1: "Cum funcționează plata escrow pentru lucrări",
-    description: "Ghid clar: ce este escrow, cum protejează banii tăi, ce taxe se aplică, când se eliberează plata și cum deschizi o dispută. Toate detaliile despre plata escrow PropManage.",
+    title: "Cum plătești în siguranță o lucrare de construcție sau renovare · 2026",
+    h1: "Cum plătești în siguranță o lucrare de construcție sau renovare",
+    description: "Ghid practic: plata pe tranșe, avansul maxim, contractul și devizul, procesul-verbal de recepție, factura și ce faci dacă apare o problemă. PropManage nu păstrează banii: plătești direct specialistului.",
     tag: "Plăți & Siguranță",
     icon: "Lock",
     publishedAt: "2026-02-12",
@@ -609,56 +609,56 @@ export const GHIDURI = [
     readMins: 6,
     sections: [
       {
-        heading: "Ce este plata escrow și de ce contează",
+        heading: "Cum se plătește o lucrare pe PropManage",
         body: [
-          "**Escrow** este un mecanism prin care banii pentru o lucrare sunt blocați la o terță parte (în cazul nostru, PropManage) până când ambele părți confirmă că lucrarea a fost finalizată conform înțelegerii.",
-          "Cu alte cuvinte: tu virezi banii pe platformă, specialistul vede că banii sunt blocați și începe lucrarea în siguranță, iar la final tu confirmi finalizarea și banii ajung automat în portofelul lui.",
+          "PropManage te ajută să găsești specialiști verificați, să compari oferte și recenzii reale și să păstrezi devizul și istoricul lucrării în contul casei. **PropManage nu păstrează banii clienților**: plata se face direct către specialist, pe etapele pe care le-ați convenit în deviz.",
           {
             type: "callout",
-            title: "Diferență față de plata clasică",
-            body: "În metoda clasică tu plătești specialistul direct (cash sau bancă). Dacă apare o problemă, banii sunt deja la el și depinzi de bunăvoința lui ca să rezolve. Cu escrow, tu controlezi când se eliberează banii."
+            title: "Regula de bază",
+            body: "Plătești pe măsură ce lucrarea avansează și o verifici, nu totul în avans. Cu cât plățile sunt mai bine legate de etape verificate, cu atât riscul e mai mic pentru ambele părți."
           }
         ]
       },
       {
-        heading: "Pașii unei tranzacții escrow PropManage",
+        heading: "Pașii unei plăți făcute în siguranță",
         body: [
-          "**1. Accepți oferta specialistului** (în chat-ul aplicației, după ce ai văzut prețul total scris)",
-          "**2. Virezi suma în escrow** prin card bancar (Visa, Mastercard, Maestro) sau transfer bancar. PropManage blochează imediat banii — specialistul vede notificare \"Escrow alimentat\" dar NU primește banii încă.",
-          "**3. Specialistul începe lucrarea** știind că banii sunt protejați.",
-          "**4. La finalizare, tu inspectezi lucrarea** și confirmi în aplicație că totul e în regulă.",
-          "**5. Banii se eliberează automat** către portofelul specialistului (95% din sumă — diferența de 5% este comisionul platformei). Dacă specialistul a fost validat de tine ca \"VERIFIED\", primește 96%.",
-          "**6. Tu primești factură automată** generată de platformă, conformă cu standardele ANAF."
+          "**1. Cere un deviz scris**, cu prețul total, materialele, manopera și termenele, înainte de a începe lucrarea.",
+          "**2. Semnează un contract** (sau cel puțin o ofertă acceptată în scris) în care apar etapele, termenele și sumele aferente fiecărei etape.",
+          "**3. Dă un avans de cel mult 30%**, suficient cât să acopere materialele inițiale. Niciodată jumătate sau tot.",
+          "**4. Plătește pe tranșe**, după fiecare etapă verificată de tine, pe baza unui proces-verbal de etapă semnat de ambele părți.",
+          "**5. Ține ultima tranșă pentru recepție**: plătește-o după procesul-verbal de recepție finală, când ai verificat totul și defectele minore au fost remediate.",
+          "**6. Cere factură fiscală** pentru fiecare plată; ea e dovada ta pentru garanție și pentru eventualele reclamații.",
+          "**7. Plătește prin bancă sau card**, nu cash, ca să rămână urma plății (extras de cont, ordin de plată, chitanță)."
         ]
       },
       {
-        heading: "Ce se întâmplă dacă apare o problemă",
+        heading: "Ce faci dacă apare o problemă",
         body: [
-          "Dacă specialistul nu finalizează lucrarea sau dacă observi probleme, ai 7 zile de la confirmarea predării pentru a deschide o **dispută** din contul tău. Pașii:",
+          "Dacă specialistul abandonează lucrarea, întârzie mult sau execută prost, nu opri comunicarea și păstrează toate dovezile:",
           {
             type: "list",
             items: [
-              "**Apeși \"Deschide dispută\"** în pagina lucrării și descrii problema cu poze/video.",
-              "**Banii rămân înghețați** în escrow — specialistul NU îi primește.",
-              "**Echipa de mediere PropManage** analizează cazul în 48h și solicită ambele perspective.",
-              "**Decizia finală** poate fi: rambursare integrală, plată parțială către specialist (split equitabil), sau plată completă către specialist (dacă lucrarea a fost finalizată corect și problema e neîntemeiată).",
-              "**Banii se eliberează conform deciziei** automat — nu trebuie să mai faci nicio acțiune."
+              "**Documentează problema** cu poze, video și mesaje scrise (chat, e-mail).",
+              "**Trimite o notificare scrisă** în care descrii defectul, ceri remedierea și fixezi un termen rezonabil (de exemplu 10-15 zile).",
+              "**Oprește plățile următoare** până la remediere, conform contractului.",
+              "**Cere o expertiză tehnică** dacă părțile nu cad de acord asupra calității lucrării.",
+              "**Dacă nu se rezolvă amiabil**, poți depune reclamație la ANPC sau acțiune în instanță; pentru sume mici există procedura cu valoare redusă."
             ]
           },
-          "În 2025, **94%** din disputele de pe PropManage au fost rezolvate în maxim 5 zile, cu 67% finalizate în favoarea clientului (rambursare totală sau parțială)."
+          "Un contract clar și procesele-verbale de etapă sunt cele mai bune argumente într-un conflict: fără ele, discuția rămâne la nivelul declarațiilor."
         ]
       },
       {
-        heading: "Taxe și comisioane",
+        heading: "Ce rol are PropManage",
         body: [
-          "Modelul PropManage este transparent — nu există costuri ascunse pentru client:",
+          "PropManage nu intermediază plata și nu oferă garanție pentru lucrările executate. Rolul platformei este să te ajute să alegi mai bine și să ai totul documentat:",
           {
             type: "list",
             items: [
-              "**Pentru tine (client)**: 0% comision la plată. Plătești exact suma pe care o vede specialistul.",
-              "**Pentru specialist**: 5% comision platformă (4% pentru cei cu badge VERIFIED).",
-              "**Taxa procesator card** (Stripe): 1.4% + 1 RON, reținută automat din comisionul platformei — nu se adaugă peste prețul tău.",
-              "**Plată token discount**: poți reduce până la 50% din valoarea tranzacției folosind tokenii pe care îi câștigi în platformă (1 token = 1 RON discount)."
+              "**Specialiști verificați** și recenzii reale de la proprietari.",
+              "**Oferte comparabile**, cu deviz clar, într-un singur loc.",
+              "**Istoricul lucrării** salvat în contul casei: deviz, poze, facturi, documente.",
+              "**Plata cu cardul prin Stripe** există doar pentru planurile House Health, nu pentru lucrările contractate cu specialiștii."
             ]
           }
         ]
@@ -666,24 +666,24 @@ export const GHIDURI = [
     ],
     faq: [
       {
-        q: "Banii din escrow sunt asigurați? Ce se întâmplă dacă PropManage dispare?",
-        a: "Banii din escrow sunt păstrați într-un cont segregat la o bancă parteneră (BCR Trust Account), separat complet de capitalul operațional al PropManage. În cazul (extrem de improbabil) al insolvenței companiei, banii pot fi recuperați integral printr-o procedură simplificată — fiind segregați, NU pot fi folosiți pentru a stinge datoriile companiei. Suplimentar, transferurile sunt acoperite de protecția consumatorului oferită de procesatorul Stripe pentru plățile cu cardul."
+        q: "PropManage păstrează banii pentru lucrare?",
+        a: "Nu. Plata pentru lucrare se face direct către specialist, pe etapele convenite în deviz sau contract. PropManage nu ține banii clienților și nu îi eliberează după confirmare."
       },
       {
-        q: "Cât durează până banii ajung la specialist după confirmarea mea?",
-        a: "După ce apeși \"Confirmă finalizare\", banii se eliberează din escrow în portofelul specialistului în maxim 60 de minute. De acolo, specialistul îi poate retrage în contul lui bancar în 1-3 zile lucrătoare (timpul standard de transfer bancar interbancar). Dacă specialistul are activată retragerea automată zilnică, banii ajung în contul lui în maxim 24h."
+        q: "Cât avans e normal să dau?",
+        a: "Maximum 30% din valoarea lucrării, cât să acopere materialele inițiale. Restul se plătește pe tranșe, după etape verificate, iar ultima tranșă după recepția finală."
       },
       {
-        q: "Pot rambursa banii dacă mă răzgândesc înainte ca specialistul să înceapă lucrarea?",
-        a: "Da. Atâta timp cât specialistul NU a marcat lucrarea ca \"începută\" în aplicație, poți anula tranzacția cu un click și banii revin automat pe cardul tău în 3-5 zile lucrătoare (depinde de banca emitentă). Dacă lucrarea a fost deja începută, anularea este posibilă doar prin acord cu specialistul sau prin deschiderea unei dispute."
+        q: "Pot plăti cash?",
+        a: "Se poate, dar nu e recomandat. Plata prin bancă sau card lasă o dovadă clară și te ajută dacă apare un litigiu. Dacă plătești cash, cere chitanță sau factură pentru fiecare sumă."
       },
       {
-        q: "Pot folosi escrow și pentru lucrări mici (sub 500 RON)?",
-        a: "Da, escrow funcționează pentru orice sumă, de la 100 RON la 100.000 RON. Pentru lucrări sub 500 RON unii clienți preferă plata directă pentru simplitate, dar escrow rămâne disponibil — comisionul este același procentual. Recomandăm escrow chiar și pentru lucrări mici dacă nu cunoști specialistul personal."
+        q: "Ce este procesul-verbal de recepție?",
+        a: "Este documentul semnat de client și de specialist la finalul lucrării, în care se constată că lucrarea a fost executată conform contractului și se notează eventualele defecte de remediat. Este baza pentru plata finală și pentru garanția legală."
       },
       {
-        q: "Ce se întâmplă dacă lucrarea e finalizată dar apar probleme peste 6 luni?",
-        a: "Garanția standard pe lucrare este de 12 luni pentru toate lucrările PropManage. În această perioadă specialistul este obligat să remedieze gratuit orice defect care decurge din execuția lui. Cererea de remediere se face din pagina lucrării (chiar dacă escrow-ul a fost deja eliberat) — sistemul notifică automat specialistul și obține răspuns în 48h. Dacă nu remediază, escaladăm la echipa de mediere și se aplică sancțiuni (suspendare cont, refundare costuri remediere)."
+        q: "Cum obțin garanție pentru lucrare?",
+        a: "Garanția o stabilești direct cu specialistul și o treci în contract (durată, ce acoperă, cum se solicită remedierea). Cere-o în scris; în lipsa ei se aplică doar prevederile legale generale."
       }
     ],
     relatedCity: null,
@@ -750,7 +750,7 @@ export const GHIDURI = [
         body: [
           "**1. Sărit peste glet \"ca să economisești 600 RON\".** Pereții vor avea micro-cracături în 6-12 luni, iar lavabila se va decoji. Vei plăti dublu să refaci.",
           "**2. Vopsea ieftină în loc de premium.** Diferența de 800 RON între o vopsea proastă și una bună se amortizează în primul an prin durabilitate.",
-          "**3. Plată în avans 100%.** Niciodată. Plătești 30% avans, 70% la finalizare verificată. Cu escrow PropManage e automat — banii sunt blocați și se eliberează la confirmarea ta.",
+          "**3. Plată în avans 100%.** Niciodată. Plătești 30% avans, 70% la finalizare verificată. Plătește ultima tranșă abia după recepția verificată, cu proces-verbal.",
           "**4. \"Verifică-mi lucrarea cu becul stins\".** Imperfecțiunile (urme de rolă, suprafețe ratate) se văd doar în lumină laterală — cu o lanternă paralel cu peretele. Cere demonstrația.",
           "**5. Lipsa unui contract scris.** Toate detaliile (mp pereți, tip vopsea, numărul de mâini, termen, preț) trebuie pe hârtie. Înțelegerile verbale = sursă de conflict."
         ]

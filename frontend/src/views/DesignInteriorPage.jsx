@@ -117,7 +117,7 @@ const LeadCTAButton = ({ onLead, label = "Începe proiectul de design", testid =
 const HeroCTA = ({ onLead }) => (
   <div className="mt-7" data-testid="di-cta-hero">
     <LeadCTAButton onLead={onLead} testid="di-cta-hero-btn" />
-    <p className="text-xs text-stone-500 mt-2.5">Oferte de la designeri verificați · fără obligații · plată protejată prin escrow</p>
+    <p className="text-xs text-stone-500 mt-2.5">Oferte de la designeri verificați · fără obligații · plată directă, pe etape</p>
   </div>
 );
 
@@ -134,7 +134,7 @@ const MidCTA = ({ onLead }) => (
 const FinalCTA = ({ onLead }) => (
   <div className="mt-14 glass-strong rounded-3xl p-8 text-center" data-testid="di-cta">
     <h2 className="font-serif text-2xl mb-2 text-white">Gata să începi proiectul?</h2>
-    <p className="text-stone-400 mb-5 max-w-lg mx-auto text-sm">Postează cererea și primești oferte de la designeri verificați, cu portofolii și recenzii reale. Plată protejată prin escrow.</p>
+    <p className="text-stone-400 mb-5 max-w-lg mx-auto text-sm">Postează cererea și primești oferte de la designeri verificați, cu portofolii și recenzii reale. Deviz clar și plată directă.</p>
     <LeadCTAButton onLead={onLead} testid="di-cta-btn" />
   </div>
 );
@@ -205,7 +205,7 @@ const LocalDesignPage = ({ citySlug, cityName }) => {
     : `Design interior ${cityName}: designeri verificați | PropManage`;
   const seoDesc = content
     ? content.intro.slice(0, 155)
-    : `Design interior în ${cityName}: lucrează cu designeri verificați, cu portofolii și recenzii reale. Proiect + implementare la cheie, plată protejată prin escrow.`;
+    : `Design interior în ${cityName}: lucrează cu designeri verificați, cu portofolii și recenzii reale. Proiect + implementare la cheie, cu deviz clar și plată directă.`;
   useSEO({
     title: seoTitle,
     description: seoDesc,
@@ -238,7 +238,7 @@ const LocalDesignPage = ({ citySlug, cityName }) => {
       <h1 className="font-serif text-4xl sm:text-5xl tracking-tight mb-5" data-testid="di-h1">Design interior în {cityName}</h1>
       <p className="text-stone-300 text-lg leading-relaxed">
         {content ? bold(content.intro) : (
-          <>Cauți un designer de interior în {cityName}? Pe PropManage lucrezi doar cu specialiști verificați, cu portofolii și recenzii reale. Poți lua doar proiectul de design sau poți merge până la implementare la cheie, cu plată protejată prin escrow.</>
+          <>Cauți un designer de interior în {cityName}? Pe PropManage lucrezi doar cu specialiști verificați, cu portofolii și recenzii reale. Poți lua doar proiectul de design sau poți merge până la implementare la cheie, cu deviz clar și plată directă.</>
         )}
       </p>
 
@@ -269,7 +269,7 @@ const LocalDesignPage = ({ citySlug, cityName }) => {
       </div>
 
       <div className="mt-8 space-y-4 text-stone-300 leading-relaxed">
-        <p>Indiferent de oraș, procesul PropManage este același: <strong className="text-stone-100">Design → Audit → Digital Twin → Proiectare → Implementare</strong>. Astfel, ceea ce vezi în randare corespunde cu ceea ce se poate executa, iar plățile sunt protejate.</p>
+        <p>Indiferent de oraș, procesul PropManage este același: <strong className="text-stone-100">Design → Audit → Digital Twin → Proiectare → Implementare</strong>. Astfel, ceea ce vezi în randare corespunde cu ceea ce se poate executa, iar plata o stabilești direct cu specialiștii.</p>
       </div>
 
       <MidCTA onLead={openLead} />
