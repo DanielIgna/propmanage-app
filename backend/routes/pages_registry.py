@@ -93,7 +93,7 @@ DEFAULT_PAGES: List[Dict[str, Any]] = [
     _p("pricing", "/pricing", "Tarife",
        h1="Un plan. Fără complicații.",
        subtitle="Cont gratuit pentru începători. Când vrei să folosești House Health, activezi Basic. Fără angajament pe termen lung.",
-       seo_title="PropManage · Tarife — cont gratuit și House Health de la 9 €",
+       seo_title="PropManage · Tarife — Plan Basic 9 € · 30 de zile",
        seo_description="Cont gratuit. House Health de la 9 €, plată unică pentru 30 de zile de acces, fără abonament și fără reînnoire automată.",
        seo_key="pricing"),
 
