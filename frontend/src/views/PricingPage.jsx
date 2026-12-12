@@ -139,7 +139,8 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
   const [plans, setPlans] = useState(() => (initialPlans ? sortPlans(initialPlans) : null));
   const [busySlug, setBusySlug] = useState(null);
   const [error, setError] = useState(null);
-  const [waitlistSlug, setWaitlistSlug] = useState(null); // plăți indisponibile sau vizitator fără cont
+  const [waitlistSlug, setWaitlistSlug] = useState(null); // doar când plățile sunt indisponibile (503)
+  const autoPlanDone = useRef(false);
   const waitlistRef = useRef(null);
 
   useEffect(() => {
@@ -165,7 +166,8 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
 
   const startCheckout = async (slug) => {
     if (isAnon) {
-      setWaitlistSlug(slug);
+      // Vizitator fără cont: login, apoi checkout-ul pornește automat (?plan=).
+      navigate(`/login?next=/pricing&plan=${encodeURIComponent(slug)}`);
       return;
     }
     setBusySlug(slug);
@@ -182,7 +184,7 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
     } catch (e) {
       const status = e?.response?.status;
       if (status === 401 || status === 403) {
-        navigate("/login?next=/pricing");
+        navigate(`/login?next=/pricing&plan=${encodeURIComponent(slug)}`);
         return;
       }
       if (status === 503) {
@@ -194,6 +196,17 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
       setBusySlug(null);
     }
   };
+
+  // Întors de la login cu ?plan=<slug>: pornește o singură dată checkout-ul pentru planul ales.
+  useEffect(() => {
+    if (autoPlanDone.current || !user) return; // user: null = se încarcă, false = fără cont
+    const slug = new URLSearchParams(window.location.search).get("plan");
+    if (!slug || !/^[a-z0-9_-]{1,40}$/i.test(slug)) return;
+    autoPlanDone.current = true;
+    navigate("/pricing", { replace: true }); // scoate ?plan= ca să nu repornească la refresh / back
+    startCheckout(slug);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white" data-testid="pricing-page">

@@ -1,6 +1,6 @@
 // PropManage - Auth Pages (Login, Register)
 import React, { useState } from "react";
-import { Link, useNavigate, Navigate } from "react-router-dom";
+import { Link, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Building2, ArrowRight, Sparkles, Languages } from "lucide-react";
 import { useAuth, formatApiError } from "../auth";
@@ -49,9 +49,15 @@ export const LoginPage = () => {
   const [loading, setLoading] = useState(false);
 
   // Read ?next=/path to redirect after login (e.g., from email links)
-  const nextPath = new URLSearchParams(window.location.search).get("next");
+  const { search } = useLocation(); // nu window.location: la redirect se mai randează o dată cu URL-ul nou
+  const qs = new URLSearchParams(search);
+  const nextPath = qs.get("next");
   const _isSafeNext = (p) => typeof p === "string" && p.startsWith("/") && !p.startsWith("//");
-  const safeNext = _isSafeNext(nextPath) ? nextPath : null;
+  // ?plan=<slug> (de pe /pricing) merge mai departe către pagina din next, ca să pornească checkout-ul.
+  const planSlug = qs.get("plan");
+  const withPlan = (p) => (planSlug && /^[a-z0-9_-]{1,40}$/i.test(planSlug)
+    ? `${p}${p.includes("?") ? "&" : "?"}plan=${encodeURIComponent(planSlug)}` : p);
+  const safeNext = _isSafeNext(nextPath) ? withPlan(nextPath) : null;
 
   const roleHome = (role) => ({
     city_partner: "/partners/portal",

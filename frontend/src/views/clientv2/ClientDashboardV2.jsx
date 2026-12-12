@@ -172,7 +172,7 @@ export default function ClientDashboardV2() {
       const { data } = await axios.post(`${API}/payments/checkout-session?request_id=${reqId}`);
       window.location.href = data.checkout_url;
     } catch (e) {
-      alert(e?.response?.status === 503 ? "Plățile online nu sunt disponibile încă. Te anunțăm când se activează." : formatApiError(e));
+      alert(e?.response?.status === 503 ? "Plata online a lucrărilor nu este disponibilă momentan. Plătești lucrarea direct specialistului, pe etapele din deviz." : formatApiError(e));
     }
   };
 
