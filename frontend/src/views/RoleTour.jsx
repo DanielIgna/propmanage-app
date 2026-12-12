@@ -26,21 +26,21 @@ const ROLE_STEPS = {
       element: '[data-tour="client-property-card"]',
       popover: {
         title: "Proprietatea ta",
-        description: "Aici e cardul proprietății tale. Click pentru detalii, Digital Twin și istoric lucrări.",
+        description: "Aici e cardul proprietății tale. Apasă pentru detalii, Digital Twin și istoricul lucrărilor.",
       },
     },
     {
       element: '[data-tour="client-new-request"]',
       popover: {
-        title: "Cere o ofertă în 30 secunde",
-        description: "Postezi o cerere de lucrare → 3-5 specialiști verificați îți trimit oferte în câteva ore.",
+        title: "Solicită ofertă",
+        description: "Descrii lucrarea, iar specialiștii verificați din zona ta îți trimit oferte.",
       },
     },
     {
       element: '[data-tour="client-marketplace"]',
       popover: {
-        title: "Marketplace · Caută specialiști",
-        description: "Filtrezi după zonă, categorie, rating, badge VERIFIED. Toți au Health Score calculat de noi.",
+        title: "Caută specialiști",
+        description: "Filtrezi după zonă, categorie și recenzii. Specialiștii verificați au eticheta „Verificat”.",
       },
     },
     {
@@ -54,7 +54,7 @@ const ROLE_STEPS = {
       element: '[data-tour="notifications-bell"]',
       popover: {
         title: "Notificările tale",
-        description: "Aici vezi oferte primite, status lucrări, plăți efectuate. Activează push notifications din Setări.",
+        description: "Aici vezi ofertele primite, stadiul lucrărilor și plățile efectuate. Din Setări alegi ce notificări primești.",
       },
     },
   ],
@@ -62,14 +62,14 @@ const ROLE_STEPS = {
     {
       element: '[data-tour="specialist-leads"]',
       popover: {
-        title: "Lead-uri noi",
-        description: "Cereri de lucrări care îți corespund (zonă + categorii). Acceptă cele care îți convin — taxă 45 RON/lead.",
+        title: "Cereri noi",
+        description: "Cereri de lucrări care îți corespund (zonă + categorii). Le accepți pe cele care îți convin.",
       },
     },
     {
       element: '[data-tour="specialist-trust-score"]',
       popover: {
-        title: "Trust Score · reputația ta",
+        title: "Scorul de încredere · reputația ta",
         description: "Scor 0-100 calculat din punctualitate, recenzii, fotografii lucrări, lipsa reclamațiilor.",
       },
     },
@@ -83,15 +83,15 @@ const ROLE_STEPS = {
     {
       element: '[data-tour="specialist-kyc"]',
       popover: {
-        title: "Documente KYC",
-        description: "Încarcă buletin + asigurare + certificări. După aprobarea operatorului, primești badge VERIFIED și apari sus în marketplace.",
+        title: "Documente de verificare",
+        description: "Încarcă actul de identitate, asigurarea și certificările. După aprobare primești eticheta „Verificat” și apari mai sus în căutări.",
       },
     },
     {
       element: '[data-tour="notifications-bell"]',
       popover: {
         title: "Notificările tale",
-        description: "Toate update-urile importante: lead-uri noi, confirmări, recenzii, dispute. Nu pierde nimic.",
+        description: "Tot ce contează: cereri noi, confirmări, recenzii, dispute. Nu pierzi nimic.",
       },
     },
   ],
@@ -165,8 +165,8 @@ const ROLE_STEPS = {
 };
 
 const PER_ROLE_INTRO = {
-  client: { title: "Tur ghidat · Client", description: "Hai să-ți arăt cele mai importante 5 zone din panou. Durează ~45 sec." },
-  specialist: { title: "Tur ghidat · Specialist", description: "Te ghidez prin lead-uri, KYC și Trust Score. Durează ~45 sec." },
+  client: { title: "Tur ghidat · Client", description: "Hai să-ți arăt cele mai importante zone din panou. Durează ~45 sec." },
+  specialist: { title: "Tur ghidat · Specialist", description: "Te ghidez prin cereri, verificare și scorul de încredere. Durează ~45 sec." },
   operator: { title: "Tur ghidat · Operator", description: "Îți arăt cozile de validare și sistem de dispute. Durează ~30 sec." },
   admin: { title: "Tur ghidat · Admin", description: "Îți arăt AI Health, QA Playbook, Analytics și Content Tools. Durează ~45 sec." },
 };

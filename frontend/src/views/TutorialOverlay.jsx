@@ -11,17 +11,18 @@ const STEPS = {
     {
       icon: "🏡",
       title: "Bun venit pe PropManage!",
-      body: "Acesta este panoul tău de client. De aici poți gestiona proprietatea, accesa Digital Twin-ul, cere oferte și plăti specialiști în siguranță.",
+      body: "Acesta este panoul tău de client. De aici îți gestionezi locuința, soliciți oferte și urmărești lucrările.",
     },
     {
       icon: "🔮",
       title: "Digital Twin — inima platformei",
-      body: "Twin-ul e replica 3D a casei tale. Vezi sistemele (electric, sanitar, HVAC), istoricul intervențiilor și starea generală. Click pe cardul Twin pentru detalii complete.",
+      requiresProperty: true,
+      body: "Twin-ul e replica 3D a casei tale. Vezi instalațiile (electrică, sanitară, încălzire), istoricul intervențiilor și starea generală. Apasă pe cardul Twin pentru detalii.",
     },
     {
       icon: "🛒",
-      title: "Marketplace + Cere ofertă",
-      body: "Apasă „Cere o ofertă\" sau intră pe Marketplace ca să găsești specialiști verificați. Filtrele te ajută să găsești cei mai aproape de tine.",
+      title: "Solicită ofertă",
+      body: "Apasă „Solicită ofertă\" sau caută direct specialiști verificați. Filtrele te ajută să-i găsești pe cei mai apropiați de tine.",
     },
     {
       icon: "💰",
@@ -30,35 +31,35 @@ const STEPS = {
     },
     {
       icon: "🔔",
-      title: "Notificări & Activitate",
-      body: "Clopoțelul din header îți arată tot ce se întâmplă: oferte primite, status lucrări, plăți efectuate. Activează push notifications din Setări pentru alerte instant.",
+      title: "Notificări și activitate",
+      body: "Clopoțelul din bara de sus îți arată tot ce se întâmplă: oferte primite, stadiul lucrărilor, plăți efectuate. Din Setări alegi ce notificări primești.",
     },
   ],
   specialist: [
     {
       icon: "🛠️",
       title: "Bun venit, specialist!",
-      body: "De aici accesezi oportunitățile noi, gestionezi lucrările în desfășurare și îți urmărești Trust Score-ul.",
+      body: "De aici vezi cererile noi, gestionezi lucrările în desfășurare și îți urmărești scorul de încredere.",
     },
     {
       icon: "📍",
       title: "Setează zona ta de acoperire",
-      body: "Mergi în Setări → Aria de acoperire ca să primești doar lead-urile relevante (orașe + cartiere). Cu cât setezi mai precis, cu atât oferiți mai bine.",
+      body: "Mergi în Setări → Aria de acoperire ca să primești doar cererile relevante (orașe și cartiere). Cu cât setezi mai precis, cu atât ofertezi mai bine.",
     },
     {
       icon: "⭐",
-      title: "Trust Score — reputația ta",
-      body: "Scor de la 0 la 100 calculat din punctualitate, recenzii, fotografii cu lucrarea și lipsa reclamațiilor. Vezi-l live în profil.",
+      title: "Scorul de încredere — reputația ta",
+      body: "Scor de la 0 la 100 calculat din punctualitate, recenzii, fotografii cu lucrarea și lipsa reclamațiilor. Îl vezi oricând în profil.",
     },
     {
       icon: "📋",
-      title: "Acceptă lead-uri (40-50 RON/lead)",
-      body: "Click pe „Oportunități noi\". Plătești taxa de lead doar dacă accepți. Clienții îți văd profilul, rating-ul și certificările.",
+      title: "Acceptă cereri noi",
+      body: "Apasă pe „Oportunități noi\". Plătești taxa pentru o cerere doar dacă o accepți. Clienții îți văd profilul, rating-ul și certificările.",
     },
     {
       icon: "💼",
-      title: "Project Workspace (pentru designeri)",
-      body: "Dacă oferi design interior, poți crea proiecte cu Kanban + multi-specialist coordination + plăți pe milestones. Idel pentru proiecte mari.",
+      title: "Spațiul de proiect (pentru designeri)",
+      body: "Dacă oferi design interior, poți crea proiecte cu panou de sarcini, mai mulți specialiști coordonați și plăți pe etape. Ideal pentru proiecte mari.",
     },
   ],
   operator: [
@@ -79,6 +80,8 @@ export const TutorialOverlay = () => {
   // PPOS P3a-M1: the tour NEVER auto-opens. It opens only on explicit request
   // (the "?" HelpButton dispatches "pm-open-tour").
   const [open, setOpen] = useState(false);
+  // Pasul Twin apare doar dacă clientul are cel puțin o proprietate.
+  const [hasProperty, setHasProperty] = useState(false);
 
   useEffect(() => {
     const onOpen = () => { setStep(0); setOpen(true); };
@@ -86,8 +89,18 @@ export const TutorialOverlay = () => {
     return () => window.removeEventListener("pm-open-tour", onOpen);
   }, []);
 
+  useEffect(() => {
+    if (!open || !user) return;
+    let alive = true;
+    axios.get(`${API}/properties`)
+      .then((r) => { if (alive) setHasProperty(Array.isArray(r.data) && r.data.length > 0); })
+      .catch(() => { if (alive) setHasProperty(false); });
+    return () => { alive = false; };
+  }, [open, user]);
+
   const role = user?.active_view || user?.role;
-  const steps = STEPS[role] || STEPS.client;
+  const allSteps = STEPS[role] || STEPS.client;
+  const steps = allSteps.filter((s) => !s.requiresProperty || hasProperty);
 
   if (!user || user === false) return null;
   if (!open) return null;
@@ -104,8 +117,9 @@ export const TutorialOverlay = () => {
     window.dispatchEvent(new Event("pm-start-roletour"));
   };
 
-  const cur = steps[step];
-  const isLast = step === steps.length - 1;
+  const idx = Math.min(step, steps.length - 1);
+  const cur = steps[idx];
+  const isLast = idx === steps.length - 1;
 
   return (
     <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4" data-testid="tutorial-overlay">
@@ -116,7 +130,7 @@ export const TutorialOverlay = () => {
 
         <div className="flex items-center gap-2 mb-2">
           <Sparkles className="w-4 h-4 text-[#d4ff3a]" />
-          <span className="text-[10px] uppercase tracking-wider text-[#d4ff3a]">Tur ghidat · Pasul {step + 1} / {steps.length}</span>
+          <span className="text-[10px] uppercase tracking-wider text-[#d4ff3a]">Tur ghidat · Pasul {idx + 1} / {steps.length}</span>
         </div>
 
         <div className="text-6xl mb-4" aria-hidden="true">{cur.icon}</div>
@@ -128,7 +142,7 @@ export const TutorialOverlay = () => {
           {steps.map((_, i) => (
             <div
               key={i}
-              className={`h-1.5 flex-1 rounded-full transition-colors ${i <= step ? "bg-[#d4ff3a]" : "bg-white/10"}`}
+              className={`h-1.5 flex-1 rounded-full transition-colors ${i <= idx ? "bg-[#d4ff3a]" : "bg-white/10"}`}
               data-testid={`tutorial-dot-${i}`}
             />
           ))}
@@ -136,8 +150,8 @@ export const TutorialOverlay = () => {
 
         <div className="flex justify-between gap-2">
           <button
-            onClick={() => setStep(Math.max(0, step - 1))}
-            disabled={step === 0}
+            onClick={() => setStep(Math.max(0, idx - 1))}
+            disabled={idx === 0}
             className="px-4 py-2.5 rounded-full bg-white/5 hover:bg-white/10 text-sm disabled:opacity-30 flex items-center gap-1"
             data-testid="tutorial-prev"
           >
@@ -145,7 +159,7 @@ export const TutorialOverlay = () => {
           </button>
           {!isLast ? (
             <button
-              onClick={() => setStep(step + 1)}
+              onClick={() => setStep(idx + 1)}
               className="btn-accent px-5 py-2.5 rounded-full text-sm font-medium flex items-center gap-1"
               data-testid="tutorial-next"
             >
