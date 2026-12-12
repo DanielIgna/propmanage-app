@@ -272,7 +272,7 @@ export default function ClientDashboardV2() {
         <div className="flex items-center gap-3 px-5 lg:px-0 pt-4 pb-3" data-testid="v2-header">
           <span className="w-10 h-10 rounded-full flex items-center justify-center text-black text-sm font-black shrink-0" style={{ background: LIME }}>{(user?.name || "C")[0].toUpperCase()}</span>
           <div className="min-w-0 flex-1">
-            <div className="text-sm font-black text-slate-900 leading-none truncate">{greeting()}, {user?.name?.split(" ")[0] || ""}</div>
+            <div className="text-sm font-black text-slate-900 leading-none truncate">{user?.name?.split(" ")[0] ? `Bună, ${user.name.split(" ")[0]}!` : `${greeting()}!`}</div>
             {prop && <button type="button" onClick={() => go("house", "rezumat")} className="mt-1 text-[11px] font-semibold text-slate-500 truncate max-w-full min-h-[20px] block text-left" data-testid="v2-header-prop">{[prop.name?.trim(), prop.address?.trim()].filter(Boolean).join(" · ") || "Locuința ta"}</button>}
           </div>
           <button type="button" onClick={() => setShowNotifs(true)} aria-label="Notificări" className="relative w-11 h-11 rounded-full bg-white border border-slate-100 flex items-center justify-center shrink-0" data-testid="v2-bell">

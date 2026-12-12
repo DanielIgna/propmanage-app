@@ -18,8 +18,8 @@ export const H2 = ({ children, className = "" }) => (
   <h2 className={`xos-display text-lg lg:text-xl font-semibold tracking-tight text-slate-900 leading-tight ${className}`}>{children}</h2>
 );
 
-export const Primary = ({ children, onClick, tid, className = "", full, disabled, type = "button" }) => (
-  <button type={type} onClick={onClick} disabled={disabled} data-testid={tid}
+export const Primary = ({ children, onClick, tid, className = "", full, disabled, type = "button", title }) => (
+  <button type={type} onClick={onClick} disabled={disabled} title={title} data-testid={tid}
     className={`${full ? "w-full" : ""} inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 rounded-full text-sm font-black text-black active:scale-[0.98] transition-transform shadow-[0_10px_30px_-12px_rgba(204,255,0,0.55)] disabled:opacity-50 ${className}`}
     style={{ background: LIME }}>
     {children}

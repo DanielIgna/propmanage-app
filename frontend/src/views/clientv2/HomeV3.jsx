@@ -220,15 +220,15 @@ export const ExploreMore = ({ d, go, act, forceOpen, openKeys }) => {
       <Overline className="px-1">Explorează mai mult</Overline>
       {show("benefits_pulse") && (
         <Fold icon={Gift} title="Beneficii & plan" open={!!open.beneficii} onToggle={() => t("beneficii")} tid="v3-fold-benefits"
-          summary={`${b?.available ?? 0} beneficii active${b?.expiring_soon?.length ? ` · ${b.expiring_soon.length} expiră curând` : ""} · ${subActive ? "House Health activ" : "plan gratuit"}`}>
+          summary={`${b?.available ?? 0} beneficii active${b?.expiring_soon?.length ? ` · ${b.expiring_soon.length} expiră curând` : ""} · ${subActive ? "abonament activ" : "plan gratuit"}`}>
           <div className="flex items-center gap-2 flex-wrap">
-            <Chip tone={subActive ? "emerald" : "slate"} tid="v3-plan-status">{subActive ? "House Health · activ" : "Plan gratuit"}</Chip>
+            <Chip tone={subActive ? "emerald" : "slate"} tid="v3-plan-status" className="leading-4 self-center">{subActive ? "Abonament activ" : "Plan gratuit"}</Chip>
             {b?.available_value ? <span className="text-xs text-slate-500">valoare disponibilă ≈ {b.available_value} RON</span> : null}
             {!subActive && plan?.cheapest_paid && <span className="text-xs text-slate-500">· {plan.cheapest_paid.name} de la {plan.cheapest_paid.price_eur} €/{plan.cheapest_paid.billing_period === "yearly" ? "an" : "lună"}</span>}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <Secondary full onClick={() => go("more", "beneficii")} tid="v3-fold-benefits-go">Beneficiile <ChevronRight className="w-4 h-4" /></Secondary>
-            <Secondary full onClick={() => act("hhUpgrade")} tid="v3-plan-cta">{subActive ? "Abonamentul meu" : "Vezi planurile"}</Secondary>
+            <Secondary full onClick={() => act("hhUpgrade")} tid="v3-plan-cta" className="whitespace-nowrap px-3">{subActive ? "Abonamentul meu" : "Vezi planurile"}</Secondary>
           </div>
         </Fold>
       )}
@@ -268,7 +268,7 @@ export const ExploreMore = ({ d, go, act, forceOpen, openKeys }) => {
         </Fold>
       )}
       {show("discover") && (
-        <Fold icon={Compass} title="Descoperă" open={!!open.descopera} onToggle={() => t("descopera")} tid="v3-fold-discover" summary="Digital Twin · House Health · Ghid întreținere">
+        <Fold icon={Compass} title="Descoperă" open={!!open.descopera} onToggle={() => t("descopera")} tid="v3-fold-discover" summary="Copia digitală · Starea casei · Ghid întreținere">
           <div className="grid grid-cols-3 gap-2">
             {[[Box, "Digital Twin", "casa în 3D", () => act("twin"), "v3-discover-twin"], [HeartPulse, "House Health", "sănătatea casei", () => act("health"), "v3-discover-health"], [BookOpen, "Ghid", "sfaturi sezoniere", () => act("ai"), "v3-discover-guide"]].map(([I, l, s, fn, tid]) => (
               <button type="button" key={l} onClick={fn} data-testid={tid} className="min-h-[84px] rounded-2xl bg-slate-50 p-3 text-left hover:bg-slate-100">

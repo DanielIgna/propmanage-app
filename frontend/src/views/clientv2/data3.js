@@ -97,7 +97,7 @@ export function buildIndicators(d) {
     meaning: "Cât din documentația importantă a casei e adunată într-un loc: acte, planuri, fotografii, garanții, instalații. Este memoria permanentă a locuinței.",
     how: (c.items || []).map(i => ({ label: i.label, points: i.earned, max: i.max })),
     improve: c.next_step ? `${c.next_step.label} (+${c.next_step.expected_gain}%)` : null, go: ["house", "carte"] });
-  if (pvi) list.push({ id: "pvi", label: "Valoarea documentată (PVI)", value: pvi.score, max: 100, pct: pvi.score,
+  if (pvi) list.push({ id: "pvi", label: "Valoarea documentată", value: pvi.score, max: 100, pct: pvi.score,
     meaning: "Cât de bine poți DOVEDI valoarea casei — la vânzare, credit sau asigurare — prin documente, lucrări confirmate și audituri. Nu este prețul de piață.",
     how: (pvi.reasons || []).map(r => ({ label: r.label, points: r.points, max: r.max })),
     improve: (pvi.reasons || []).find(r => !r.done)?.label || null, go: ["house", "rezumat"] });

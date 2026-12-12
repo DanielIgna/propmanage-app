@@ -104,6 +104,7 @@ export const RequestWizard = ({ property, onClose, onCreated }) => {
     {
       q: "Ce serviciu ai nevoie?",
       valid: !!form.category || (suggestOpen && suggestName.trim().length >= 2),
+      missing: "Alege o categorie ca să continui.",
       body: (
         <div>
           <div className="grid grid-cols-2 gap-2.5">
@@ -153,6 +154,7 @@ export const RequestWizard = ({ property, onClose, onCreated }) => {
     {
       q: "Descrie pe scurt lucrarea",
       valid: form.title.trim().length >= 3 && form.description.trim().length >= 3,
+      missing: "Scrie un titlu și o descriere (minimum 3 caractere fiecare).",
       body: (
         <div className="space-y-3">
           <input value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="Titlu (ex: Zugrăvit living)"
@@ -212,6 +214,9 @@ export const RequestWizard = ({ property, onClose, onCreated }) => {
             onClick={() => (step < steps.length - 1 ? setStep(step + 1) : submit())}>
             {loading ? "Se trimite…" : step < steps.length - 1 ? "Continuă" : "Trimite cererea"}
           </CTA>
+          {!s.valid && !loading && s.missing && (
+            <p className="mt-2 text-center text-xs text-slate-500" data-testid="v2-wiz-missing">{s.missing}</p>
+          )}
         </div>
       </div>
     </div>

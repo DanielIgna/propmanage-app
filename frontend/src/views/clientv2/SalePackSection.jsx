@@ -40,10 +40,10 @@ export const SalePackSection = ({ propId }) => {
   };
 
   return (
-    <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50/60" data-testid="sale-pack">
+    <div className="mt-3 rounded-2xl border border-slate-200 bg-white" data-testid="sale-pack">
       <button onClick={toggle} data-testid="sale-pack-toggle" className="w-full flex items-center gap-2 px-3 py-2.5 text-left">
-        <Tag className="w-4 h-4 text-slate-500" />
-        <span className="flex-1 text-xs font-black text-slate-800">Pachet de vânzare · vreau să vând</span>
+        <Tag className="w-4 h-4 text-slate-700" />
+        <span className="flex-1 text-sm font-black text-slate-900">Pachet de vânzare · vreau să vând</span>
         {pack && <span className="text-[10px] font-bold text-slate-400" data-testid="sale-pack-progress">{pack.done}/{pack.checklist.length}</span>}
         <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>

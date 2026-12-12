@@ -83,7 +83,7 @@ const PviDetails = ({ dna }) => {
     <Card tid="dna-card">
       <button type="button" onClick={() => setOpen(o => !o)} className="w-full flex items-center gap-3 text-left" data-testid="v3-pvi-toggle">
         <Ring value={pvi.score} size={56} />
-        <div className="flex-1 min-w-0"><div className="text-sm font-black text-slate-900">Valoarea documentată (PVI)</div><div className="text-xs text-slate-500">Cât de bine poți dovedi valoarea casei · {pvi.reasons?.filter(r => r.done).length}/{pvi.reasons?.length} criterii{pvi.delta_6m > 0 ? ` · +${pvi.delta_6m} în 6 luni` : ""}</div></div>
+        <div className="flex-1 min-w-0"><div className="text-sm font-black text-slate-900">Valoarea documentată</div><div className="text-xs text-slate-500">Cât de bine poți dovedi valoarea casei · {pvi.reasons?.filter(r => r.done).length}/{pvi.reasons?.length} criterii{pvi.delta_6m > 0 ? ` · +${pvi.delta_6m} în 6 luni` : ""}</div></div>
         <ChevronDown className={`w-4 h-4 text-slate-300 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (

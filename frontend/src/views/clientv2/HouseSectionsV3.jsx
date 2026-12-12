@@ -135,7 +135,7 @@ const AttrRow = ({ a, propId, source, onSaved }) => {
           ) : (
             <input type="number" value={val} onChange={e => setVal(e.target.value)} placeholder="—" data-testid={`dna-attr-input-${a.key}`} className="flex-1 min-h-[40px] px-3 rounded-full border border-slate-200 text-sm outline-none" />
           )}
-          <Primary className="!min-h-[40px] !px-4 text-xs" disabled={busy || val === ""} onClick={save} tid={`dna-attr-save-${a.key}`}>{busy ? "…" : "Salvează"}</Primary>
+          <Primary className="!min-h-[40px] !px-4 text-xs" disabled={busy || val === ""} title={val === "" ? "Completează valoarea ca să salvezi" : undefined} onClick={save} tid={`dna-attr-save-${a.key}`}>{busy ? "…" : "Salvează"}</Primary>
           <Secondary className="!min-h-[40px] !px-3 text-xs" onClick={() => setEdit(false)}>Anulează</Secondary>
         </div>
       )}
