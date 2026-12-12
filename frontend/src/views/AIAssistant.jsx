@@ -87,7 +87,7 @@ export const AIAssistant = () => {
                 <div className="font-medium flex items-center gap-2">PropManage Assistant 
                   <span className="text-[9px] bg-[#d4ff3a]/15 text-[#d4ff3a] px-1.5 py-0.5 rounded uppercase tracking-wider">AI</span>
                 </div>
-                <div className="text-[10px] text-stone-500">Powered by Claude Haiku 4.5</div>
+                <div className="text-[10px] text-stone-500">Răspunsuri generate automat, verifică informațiile importante</div>
               </div>
             </div>
 

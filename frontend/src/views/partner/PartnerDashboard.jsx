@@ -150,7 +150,7 @@ const PartnerDashboard = () => {
             <div className="flex items-center gap-2">
               <Bot className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
               <h3 className="font-bold text-slate-900 dark:text-white">AI City Partner Copilot</h3>
-              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-cyan-200 dark:bg-cyan-500/30 text-cyan-800 dark:text-cyan-200">Claude</span>
+              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-cyan-200 dark:bg-cyan-500/30 text-cyan-800 dark:text-cyan-200">Automat</span>
             </div>
             <button onClick={runNudges} disabled={nudgesBusy} className="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-60" data-testid="run-nudges">
               {nudgesBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Zap className="w-3.5 h-3.5" />}

@@ -11,7 +11,7 @@ import { buildTodo, buildIndicators, jobAction } from "./data3";
 import { chapterForNextStep } from "../../lib/houseHealthAxis";
 import { HouseHealthAxisPreview } from "../../components/HouseHealthAxisCard";
 import { API } from "../DashShared";
-import { formatApiError } from "../../auth";
+import { formatApiError, useAuth } from "../../auth";
 import { demoHook } from "../studio/demo/upsell";
 
 const TONE_DOT = { lime: "bg-[#ccff00]", amber: "bg-amber-400", sky: "bg-sky-400", rose: "bg-rose-400" };
@@ -109,6 +109,8 @@ const TodoNow = ({ d, act, go }) => {
 const NextStep = ({ d, act }) => {
   const a = d.copilot?.next_action;
   const [why, setWhy] = useState(false);
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   if (!a) return null;
   const ch = d.completeness ? chapterForNextStep(d.completeness) : null;
   const ex = a.explain || {};
@@ -137,7 +139,7 @@ const NextStep = ({ d, act }) => {
           ))}
         </div>
       )}
-      <Ghost className="mt-1" onClick={() => act("mentor", a)} tid="v3-next-more">Vezi toate recomandările <ChevronRight className="w-3.5 h-3.5" /></Ghost>
+      {isAdmin && <Ghost className="mt-1" onClick={() => act("mentor", a)} tid="v3-next-more">Vezi toate recomandările <ChevronRight className="w-3.5 h-3.5" /></Ghost>}
     </Card>
   );
 };

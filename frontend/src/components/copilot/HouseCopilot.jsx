@@ -4,6 +4,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../auth";
 import {
   Sparkles, ChevronRight, ChevronDown, Check, Clock, Gift, Users, HardDrive,
   HeartPulse, History, BadgeCheck, Trophy, Box, BookOpen, CircleHelp, Flag, Star, Brain,
@@ -156,6 +157,8 @@ const Timeline = ({ tl }) => {
 };
 
 export const HouseCopilot = ({ go, completeness, propName }) => {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [d, setD] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const navigate = useNavigate();
@@ -220,10 +223,10 @@ export const HouseCopilot = ({ go, completeness, propName }) => {
             scoruri, procese, blocaje, Knowledge Graph, istoric, feedback). Restul detaliilor
             casei se dezvăluie progresiv la cerere (Legea lui Hick). */}
         <div className="mt-3 flex items-center gap-2" data-testid="copilot-summary-actions">
-          <button onClick={() => window.dispatchEvent(new CustomEvent("pm-open-mentor", { detail: { focus_path: d.next_action?.cta_path || d.next_action?.cta || "", focus_title: d.next_action?.title || "", focus_id: d.next_action?.id || "" } }))} data-testid="copilot-open-mentor"
+          {isAdmin && <button onClick={() => window.dispatchEvent(new CustomEvent("pm-open-mentor", { detail: { focus_path: d.next_action?.cta_path || d.next_action?.cta || "", focus_title: d.next_action?.title || "", focus_id: d.next_action?.id || "" } }))} data-testid="copilot-open-mentor"
             className="flex-1 flex items-center justify-center gap-1.5 min-h-[38px] rounded-full text-[11px] font-black text-[#166534] bg-[#166534]/5 active:scale-[0.98] transition-transform">
             <Brain className="w-3.5 h-3.5" /> Vezi alte recomandări
-          </button>
+          </button>}
           <button onClick={() => setDetailsOpen(o => !o)} data-testid="copilot-details-toggle"
             className="px-3 min-h-[38px] rounded-full text-[11px] font-bold text-slate-500 border border-slate-200 flex items-center gap-1">
             Detalii casă <ChevronDown className={`w-3.5 h-3.5 transition-transform ${detailsOpen ? "rotate-180" : ""}`} />

@@ -9,7 +9,7 @@ import { API } from "./DashShared";
 const COMP_LABELS = {
   api: "API",
   database: "Bază de date",
-  ai_concierge: "AI Concierge (Claude)",
+  ai_concierge: "Asistent virtual",
   payments: "Plăți (Stripe)",
   email: "Notificări email",
   authentication: "Autentificare",

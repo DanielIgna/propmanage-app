@@ -42,7 +42,7 @@ const ConceptResult = ({ c, onRequestReview, reviewBusy, projectId, onChanged })
             data-testid="design-render-img"
           />
           <div className="px-3 py-1.5 text-[10px] text-stone-500 flex items-center gap-1.5">
-            <ImageIcon className="w-3 h-3" /> Render generat de AI (Gemini) — ilustrativ, nu fotografie reală
+            <ImageIcon className="w-3 h-3" /> Render generat automat — ilustrativ, nu fotografie reală
           </div>
         </div>
       )}
@@ -299,7 +299,7 @@ export const DesignConceptStudio = ({ projectId, projectName, onClose, onModelCh
 
             <label className="flex items-center gap-2 text-xs text-stone-300 cursor-pointer" data-testid="design-render-toggle" data-state={genRender ? "checked" : "unchecked"} aria-checked={genRender}>
               <input type="checkbox" checked={genRender} onChange={(e) => setGenRender(e.target.checked)} className="accent-violet-500" />
-              Generează și un render vizual AI (Gemini)
+              Generează și un render vizual ilustrativ
             </label>
 
             {err && <div className="text-xs text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-2">{err}</div>}

@@ -226,8 +226,8 @@ import { LandingPage } from "./landing/LandingPage";
 
 const ExplainThisMount = () => {
   const { user } = useAuth();
-  if (!user) return null;
-  if (user.role === "city_partner") return null;
+  // AI Mentor (ledger, Knowledge Graph, scoruri de încredere) e unealtă internă: doar admin.
+  if (!user || user.role !== "admin") return null;
   return <ExplainThis role={user.role} />;
 };
 

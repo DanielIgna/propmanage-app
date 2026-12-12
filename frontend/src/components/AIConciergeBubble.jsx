@@ -144,7 +144,7 @@ export const AIConciergeBubble = () => {
               <div className="font-semibold text-sm text-slate-900 dark:text-slate-100">{title}</div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Online · Claude Sonnet 4.5
+                Online · asistent virtual
               </div>
             </div>
             <button

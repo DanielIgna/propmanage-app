@@ -98,7 +98,7 @@ export const AIInsightCard = ({ bullets = [], alerts = [], recommendations = [],
         <button onClick={runLlm} disabled={llmBusy} data-testid={`${testid}-llm-btn`}
           className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-lime-50 dark:bg-lime-500/15 text-lime-700 dark:text-lime-300 hover:bg-lime-100 dark:hover:bg-lime-500/25 disabled:opacity-50 transition-colors">
           <Brain className={`w-3.5 h-3.5 ${llmBusy ? "animate-pulse" : ""}`} />
-          {llmBusy ? "Analizează..." : llm && !llm.error ? "Reanalizează" : "Analiză AI (Claude)"}
+          {llmBusy ? "Analizează..." : llm && !llm.error ? "Reanalizează" : "Analiză automată"}
         </button>
       )}
     </div>
