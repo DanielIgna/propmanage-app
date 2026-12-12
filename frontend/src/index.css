@@ -929,6 +929,8 @@ html:not([data-theme="light"]) .cv2-scope .xos-topbar { background: rgba(5, 5, 5
 .pm-float-left-2 { position: fixed; left: 1rem; bottom: calc(var(--pm-dock-h) + var(--pm-safe-b) + 4rem); z-index: 40; }
 .pm-float-right-1 { position: fixed; right: 1.5rem; bottom: calc(var(--pm-dock-h) + var(--pm-safe-b) + 0.75rem); z-index: 40; }
 .pm-float-panel { z-index: 60; }
+/* Pe mobil, cât timp bannerul de cookie e deschis, pagina are loc dedesubt să nu fie acoperită (dashboardul client are spacer propriu). */
+@media (max-width: 1023px) { body:not(:has(.cv2-scope)) { padding-bottom: var(--pm-cookie-h, 0px); } }
 html:not([data-theme="light"]) .cv2-scope .xos-dock { background: rgba(5, 5, 5, 0.88); border-top-color: rgba(255, 255, 255, 0.08); }
 
 /* Panou accent (Copilot AI) */

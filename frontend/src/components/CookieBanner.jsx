@@ -1,12 +1,38 @@
 // PropManage — GDPR Cookie Consent. PPOS P3a-M2: compact bottom-left card,
 // equal-prominence choices, never covers navigation or the page's primary CTA.
 // Stores prefs in localStorage + (if logged in) syncs to /api/cookies/consent.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Cookie, X } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_BACKEND_URL;
 const STORAGE_KEY = "pm_cookie_consent_v1";
+const COOKIE_NAME = "pm_cc";
+
+// Alegerea se ține în localStorage și, ca rezervă (ex. navigare privată pe iOS), într-un cookie
+// funcțional de 1 an — bannerul nu mai reapare după ce ai ales.
+function readSavedConsent() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch { /* localStorage indisponibil */ }
+  try {
+    const m = document.cookie.match(new RegExp(`(?:^|; )${COOKIE_NAME}=([^;]*)`));
+    if (m) {
+      const [a, k] = decodeURIComponent(m[1]).split(",");
+      return { analytics: a === "1", marketing: k === "1" };
+    }
+  } catch { /* noop */ }
+  return null;
+}
+
+function writeSavedConsent(final) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...final, ts: new Date().toISOString() })); } catch { /* noop */ }
+  try {
+    const v = `${final.analytics ? 1 : 0},${final.marketing ? 1 : 0}`;
+    document.cookie = `${COOKIE_NAME}=${encodeURIComponent(v)}; Max-Age=31536000; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
+  } catch { /* noop */ }
+}
 
 export const CookieBanner = () => {
   const [open, setOpen] = useState(false);
@@ -18,35 +44,34 @@ export const CookieBanner = () => {
   });
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) {
-        setOpen(true);
-      } else {
-        const saved = JSON.parse(raw);
-        setPrefs({ functional: true, analytics: !!saved.analytics, marketing: !!saved.marketing });
-      }
-    } catch {
-      setOpen(true);
-    }
+    const saved = readSavedConsent();
+    if (!saved) setOpen(true);
+    else setPrefs({ functional: true, analytics: !!saved.analytics, marketing: !!saved.marketing });
   }, []);
 
-  // Mobile: rezervă spațiu sub conținut cât timp banner-ul e deschis, ca să nu acopere
+  // Mobile: rezervă sub conținut exact înălțimea banner-ului cât timp e deschis, ca să nu acopere
   // CTA-uri (ex. „Explorează mai mult"). Pe desktop banner-ul stă în colț, fără impact.
+  const panelRef = useRef(null);
   useEffect(() => {
     const mq = window.matchMedia("(min-width: 1024px)");
-    const apply = () => document.documentElement.style.setProperty("--pm-cookie-h", (open && !mq.matches) ? "168px" : "0px");
+    const apply = () => {
+      const h = panelRef.current ? Math.ceil(panelRef.current.getBoundingClientRect().height) + 24 : 168;
+      document.documentElement.style.setProperty("--pm-cookie-h", (open && !mq.matches) ? `${h}px` : "0px");
+    };
     apply();
     mq.addEventListener("change", apply);
+    const ro = (open && panelRef.current && typeof ResizeObserver !== "undefined") ? new ResizeObserver(apply) : null;
+    if (ro) ro.observe(panelRef.current);
     return () => {
       mq.removeEventListener("change", apply);
+      if (ro) ro.disconnect();
       document.documentElement.style.setProperty("--pm-cookie-h", "0px");
     };
-  }, [open]);
+  }, [open, customize]);
 
   const persist = async (choice) => {
     const final = { functional: true, ...choice };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...final, ts: new Date().toISOString() }));
+    writeSavedConsent(final);
     setPrefs(final);
     setOpen(false);
     setCustomize(false);
@@ -100,7 +125,7 @@ export const CookieBanner = () => {
   }
 
   return (
-    <div className="pm-float-left-1 pm-float-panel w-[min(360px,calc(100vw-2rem))]" data-testid="cookie-banner">
+    <div ref={panelRef} className="pm-float-left-1 pm-float-panel w-[min(360px,calc(100vw-2rem))]" data-testid="cookie-banner">
       <div className="rounded-2xl bg-[#0a0a0a]/95 backdrop-blur-xl border border-white/10 shadow-2xl p-4">
         <div className="flex items-start gap-2.5">
           <Cookie className="w-4 h-4 text-[#ccff00] shrink-0 mt-0.5" />
