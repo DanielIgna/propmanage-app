@@ -8,6 +8,7 @@ import { Card, Overline, Primary, Secondary, Chip, Bar, HelpDot, Ring } from "./
 import { HouseMapV3 } from "./HouseMapV3";
 import { buildIndicators, timeAgo } from "./data3";
 import { SectionCarte, SectionDosar, SectionEchipamente, SectionRiscuri, SectionCalendar, SectionBloc, SectionPasaport } from "./HouseSectionsV3";
+import { propertyDisplayName } from "../../lib/propertyValidation";
 
 export const SECTIONS = [
   { id: "rezumat", label: "Rezumat", icon: LayoutGrid, sub: "harta A→G și indicatorii" },
@@ -159,7 +160,7 @@ export const HouseV3 = ({ d, prop, properties, section, setSection, explain, act
       <div className="px-5 lg:px-0 flex items-center gap-3">
         <span className="w-11 h-11 rounded-2xl bg-slate-900 flex items-center justify-center shrink-0"><Building2 className="w-5 h-5 text-[#ccff00]" /></span>
         <div className="flex-1 min-w-0">
-          <h1 className="xos-display text-xl lg:text-3xl font-medium tracking-tight text-slate-900 leading-none truncate">{prop.name}</h1>
+          <h1 className="xos-display text-xl lg:text-3xl font-medium tracking-tight text-slate-900 leading-none truncate">{propertyDisplayName(prop, "Locuința ta")}</h1>
           <div className="text-xs text-slate-500 mt-1 truncate">{prop.address || "adresă necompletată"}</div>
         </div>
         {properties.length > 1 && <select value={prop.id} onChange={e => setSelectedPropId(e.target.value)} className="hidden sm:block text-xs font-bold border border-slate-200 rounded-full px-3 min-h-[40px] bg-white text-slate-700 max-w-[180px]" data-testid="v2-prop-selector">{properties.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>}

@@ -16,6 +16,7 @@ import { PropBenefitsHub } from "../../components/PropBenefitsHub";
 import { PaymentsWaitlist } from "../../components/PaymentsWaitlist";
 import { HouseCopilot } from "../../components/copilot/HouseCopilot";
 import { useFeatures } from "../../lib/useFeatures";
+import { propertyDisplayName } from "../../lib/propertyValidation";
 
 const topupCheckout = (amt, setBusy, setUnavailable) => {
   if (!amt || amt <= 0 || amt > 50000) return alert("Sumă invalidă (1-50.000 RON)");
@@ -125,7 +126,7 @@ export const MoreV3 = ({ d, user, go, act, section, prop }) => {
         <ExploreMore d={d} go={go} act={act} forceOpen openKeys={openKeys} />
         {prop && (
           <Fold icon={Sparkles} title="Copilotul casei · detalii complete" summary="checklist, progres, comunitate, stocare, abonament, istoric" open={copilot} onToggle={() => setCopilot(v => !v)} tid="v3-fold-copilot">
-            <div className="-mx-5 -mt-5 lg:mx-0 lg:mt-0"><HouseCopilot go={go} completeness={d.completeness} propName={prop.name} /></div>
+            <div className="-mx-5 -mt-5 lg:mx-0 lg:mt-0"><HouseCopilot go={go} completeness={d.completeness} propName={propertyDisplayName(prop)} /></div>
           </Fold>
         )}
       </div>

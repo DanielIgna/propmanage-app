@@ -60,20 +60,64 @@ class TotpVerifyIn(BaseModel):
     code: str
 
 
+def _clean_property_text(v, field: str, min_len: int):
+    if v is None:
+        return v
+    v = " ".join(str(v).split())
+    if len(v) < min_len:
+        msg = {
+            "name": "Completează numele proprietății (cel puțin 2 caractere).",
+            "address": "Completează adresa, cel puțin orașul.",
+            "type": "Alege tipul proprietății.",
+        }[field]
+        raise ValueError(msg)
+    return v
+
+
 class PropertyIn(BaseModel):
     name: str
     address: str
     type: str
-    surface: float
-    rooms: int
+    surface: float = Field(gt=0, le=100000)
+    rooms: int = Field(ge=0, le=1000)
+
+    @field_validator("name")
+    @classmethod
+    def _v_name(cls, v):
+        return _clean_property_text(v, "name", 2)
+
+    @field_validator("address")
+    @classmethod
+    def _v_address(cls, v):
+        return _clean_property_text(v, "address", 3)
+
+    @field_validator("type")
+    @classmethod
+    def _v_type(cls, v):
+        return _clean_property_text(v, "type", 1)
 
 
 class PropertyUpdateIn(BaseModel):
     name: Optional[str] = None
     address: Optional[str] = None
     type: Optional[str] = None
-    surface: Optional[float] = None
-    rooms: Optional[int] = None
+    surface: Optional[float] = Field(default=None, gt=0, le=100000)
+    rooms: Optional[int] = Field(default=None, ge=0, le=1000)
+
+    @field_validator("name")
+    @classmethod
+    def _v_name(cls, v):
+        return _clean_property_text(v, "name", 2)
+
+    @field_validator("address")
+    @classmethod
+    def _v_address(cls, v):
+        return _clean_property_text(v, "address", 3)
+
+    @field_validator("type")
+    @classmethod
+    def _v_type(cls, v):
+        return _clean_property_text(v, "type", 1)
 
 
 class RegionIn(BaseModel):

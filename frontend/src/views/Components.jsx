@@ -5,6 +5,7 @@ import axios from "axios";
 import { Star, Upload, X, Plus, Trash2, Edit2, Building2, Box } from "lucide-react";
 import { formatApiError } from "../auth";
 import { featuresNow } from "../lib/useFeatures";
+import { propertyFormHint } from "../lib/propertyValidation";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -180,7 +181,9 @@ export const PropertyManagerModal = ({ properties, onClose, onChange, onOpenTwin
     setForm({ name: p.name, address: p.address, type: p.type, surface: p.surface, rooms: p.rooms });
   };
   
+  const formHint = propertyFormHint(form);
   const save = async () => {
+    if (formHint) return;
     try {
       const isFirst = !editing && (properties || []).length === 0;
       if (editing) {
@@ -224,7 +227,7 @@ export const PropertyManagerModal = ({ properties, onClose, onChange, onOpenTwin
           <div className="bg-white/5 rounded-2xl p-5 mb-4 space-y-3">
             <input placeholder="Nume (ex: Apartament Cluj)" value={form.name} onChange={e => setForm({...form, name: e.target.value})}
               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm" data-testid="prop-name" />
-            <input placeholder="Adresă" value={form.address} onChange={e => setForm({...form, address: e.target.value})}
+            <input placeholder="Adresă (cel puțin orașul)" value={form.address} onChange={e => setForm({...form, address: e.target.value})}
               className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm" data-testid="prop-address" />
             <div className="grid grid-cols-3 gap-2">
               <select value={form.type} onChange={e => setForm({...form, type: e.target.value})} className="bg-white/5 border border-white/10 rounded-xl px-3 py-3 text-sm" data-testid="prop-type">
@@ -239,8 +242,9 @@ export const PropertyManagerModal = ({ properties, onClose, onChange, onOpenTwin
             </div>
             <div className="flex gap-2">
               <button onClick={() => { setShowAdd(false); setEditing(null); }} className="flex-1 py-2.5 bg-white/5 rounded-xl text-sm">Anulează</button>
-              <button onClick={save} className="flex-1 btn-accent py-2.5 rounded-xl text-sm font-medium" data-testid="prop-save">{editing ? "Salvează" : "Adaugă"}</button>
+              <button onClick={save} disabled={!!formHint} title={formHint || undefined} className="flex-1 btn-accent py-2.5 rounded-xl text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed" data-testid="prop-save">{editing ? "Salvează" : "Adaugă"}</button>
             </div>
+            {formHint && <p className="text-xs text-amber-300" data-testid="prop-form-hint">{formHint}</p>}
           </div>
         )}
         

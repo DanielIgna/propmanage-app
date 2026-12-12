@@ -195,7 +195,7 @@ export const RequestWizard = ({ property, onClose, onCreated }) => {
     <div className="fixed inset-0 z-50 bg-[#FAFBFA] flex flex-col" data-testid="v2-wizard">
       <div className="flex items-center gap-3 px-4 py-3.5 bg-white border-b border-slate-100">
         <button onClick={() => (step === 0 ? onClose() : setStep(step - 1))} data-testid="v2-wiz-back"><ArrowLeft className="w-5 h-5 text-slate-700" /></button>
-        <span className="flex-1 text-center text-sm font-bold text-slate-900">Solicitare nouă · {property?.name}</span>
+        <span className="flex-1 text-center text-sm font-bold text-slate-900">{property?.name?.trim() ? `Solicitare nouă · ${property.name.trim()}` : "Solicitare nouă"}</span>
         <span className="w-5" />
       </div>
       <div className="h-1.5 bg-slate-100"><div className="h-full rounded-r-full transition-all" style={{ width: `${((step + 1) / (steps.length + 1)) * 100}%`, background: GREEN }} /></div>

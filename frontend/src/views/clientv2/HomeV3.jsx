@@ -357,7 +357,7 @@ export const HomeV3 = ({ d, go, act, explain }) => {
           <Card tone="dark" tid="v2-hero-doc">
             <Overline className="!text-white/50">Pasul 2 din 3 · 30 secunde</Overline>
             <h1 className="mt-2 xos-display text-2xl lg:text-3xl font-medium tracking-tight">Dă-i o memorie casei: urcă primul document</h1>
-            <p className="mt-2 text-sm text-white/70">Actul, o factură sau o poză a locuinței «{d.prop.name}» — rămân salvate permanent în cartea casei.</p>
+            <p className="mt-2 text-sm text-white/70">Actul, o factură sau o poză a locuinței {d.prop?.name?.trim() ? `«${d.prop.name.trim()}»` : "tale"} — rămân salvate permanent în cartea casei.</p>
             <Primary className="mt-4" full onClick={() => go("house", "carte")} tid="v2-hero-cta">Adaugă primul document</Primary>
           </Card>
         )}

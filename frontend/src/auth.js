@@ -148,9 +148,9 @@ export function formatApiError(err) {
   if (err?.response?.status === 503 && !(typeof detail === "string" && detail.includes("Plățile"))) {
     return "Funcția este indisponibilă momentan. Revino în curând.";
   }
-  if (!detail) return err?.message || "Something went wrong";
+  if (!detail) return err?.message || "A apărut o eroare. Încearcă din nou.";
   if (typeof detail === "string") return detail;
-  if (Array.isArray(detail)) return detail.map(e => e.msg || JSON.stringify(e)).join(" ");
+  if (Array.isArray(detail)) return detail.map(e => String(e.msg || JSON.stringify(e)).replace(/^Value error, /, "")).join(" ");
   if (detail && typeof detail === "object" && detail.message) return detail.message;
   return String(detail);
 }
