@@ -864,7 +864,13 @@ class PgDatabase:
         if not await self._exists(name, conn):
             if not _NAME_RE.match(name):
                 raise ValueError(f"invalid collection name {name!r}")
-            await conn.execute(_CREATE_TABLE_SQL.format(s=self.schema, t=name))
+            # Două cereri simultane pe o colecție nouă: CREATE TABLE IF NOT EXISTS poate
+            # pica pe pg_type la a doua. Savepoint ca tranzacția apelantului să rămână validă.
+            try:
+                async with conn.transaction():
+                    await conn.execute(_CREATE_TABLE_SQL.format(s=self.schema, t=name))
+            except (asyncpg.exceptions.UniqueViolationError, asyncpg.exceptions.DuplicateTableError):
+                pass
             self._known.add(name)
 
     def __getitem__(self, name: str) -> PgCollection:

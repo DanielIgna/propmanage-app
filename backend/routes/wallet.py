@@ -49,7 +49,7 @@ async def topup_checkout_session(data: TopupCheckoutIn, request: Request, user: 
     if not origin:
         raise HTTPException(400, "Missing origin")
 
-    require_payments()
+    require_payments("wallet")
     if DEMO_STRIPE:
         fake_session_id = f"cs_topup_demo_{_uuid.uuid4().hex[:16]}"
         now_iso = datetime.now(timezone.utc).isoformat()

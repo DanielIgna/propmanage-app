@@ -44,7 +44,7 @@ async def create_checkout_session(request_id: str, request: Request, user: dict 
     if not origin:
         raise HTTPException(400, "Missing origin header")
 
-    require_payments()
+    require_payments("escrow")
     # DEMO mode: doar cu ALLOW_DEMO_STRIPE=true si fara cheie reala
     if DEMO_STRIPE:
         fake_session_id = f"cs_demo_{uuid.uuid4().hex[:16]}"
@@ -206,57 +206,114 @@ async def payment_status(session_id: str, request: Request, user: dict = Depends
         "request_id": payment["request_id"],
     }
 
+STRIPE_HANDLED_EVENTS = ("checkout.session.completed", "checkout.session.async_payment_succeeded")
+
+
+async def _claim_stripe_event(evt) -> bool:
+    """Inserare cu verificare în `stripe_events` (_id = id-ul evenimentului Stripe).
+    False = evenimentul a fost deja procesat complet (retrimitere Stripe)."""
+    from pymongo.errors import DuplicateKeyError
+    now_iso = datetime.now(timezone.utc).isoformat()
+    try:
+        await db.stripe_events.insert_one({
+            "_id": evt.event_id, "event_type": evt.event_type, "session_id": evt.session_id,
+            "status": "processing", "received_at": now_iso,
+        })
+        return True
+    except DuplicateKeyError:
+        prev = await db.stripe_events.find_one({"_id": evt.event_id})
+        # O încercare anterioară a eșuat sau rulează în paralel: reprocesăm, activarea e idempotentă.
+        return not (prev and prev.get("status") == "processed")
+
+
+async def _fulfill_escrow_from_webhook(session_id: str) -> None:
+    payment = await db.payment_transactions.find_one({"session_id": session_id})
+    if not payment or not payment.get("request_id"):
+        return
+    now_iso = datetime.now(timezone.utc).isoformat()
+    claim = await db.payment_transactions.update_one(
+        {"session_id": session_id, "payment_status": {"$ne": "paid"}},
+        {"$set": {"status": "completed", "payment_status": "paid", "completed_at": now_iso}},
+    )
+    if not claim.modified_count:
+        return
+    await db.requests.update_one(
+        {"_id": ObjectId(payment["request_id"])},
+        {"$set": {"escrow_amount": payment["amount"], "escrow_status": "held", "paid_at": now_iso}}
+    )
+    await db.transactions.insert_one({
+        "user_id": payment["client_id"], "type": "escrow_deposit", "amount": -payment["amount"],
+        "request_id": payment["request_id"], "session_id": session_id, "via_webhook": True,
+        "created_at": now_iso,
+    })
+
 
 @router.post("/webhook/stripe")
 async def stripe_webhook(request: Request):
-    """Handle Stripe webhook events for payment confirmation"""
-    if not PAYMENTS_AVAILABLE:
-        raise HTTPException(503, "Plățile nu sunt disponibile momentan.")
-    if DEMO_STRIPE:
+    """Webhook Stripe unic (House Health, Verified Estate, escrow).
+
+    - semnătura e obligatorie: 503 fără STRIPE_WEBHOOK_SECRET, 400 la semnătură greșită;
+    - tratează checkout.session.completed / async_payment_succeeded, doar cu payment_status=paid;
+      orice alt eveniment → 200 fără acțiune;
+    - idempotent: id-ul evenimentului în `stripe_events`, activarea House Health e atomică;
+    - eroare la procesare (DB / Stripe) → 500, ca Stripe să reîncerce.
+    """
+    import stripe_mode
+    from stripe_checkout import WebhookNotConfigured
+    if stripe_mode.DEMO_STRIPE:
         return {"received": True, "demo": True}
+    if not stripe_mode.HAS_REAL_KEY:
+        raise HTTPException(503, stripe_mode.UNAVAILABLE_MSG)
     body = await request.body()
     signature = request.headers.get("Stripe-Signature", "")
-    origin = request.headers.get("origin") or ""
-    stripe_checkout = StripeCheckout(api_key=STRIPE_KEY, webhook_url=f"{origin}/api/webhook/stripe")
+    stripe_checkout = StripeCheckout(api_key=stripe_mode.STRIPE_KEY)
     try:
         evt = await stripe_checkout.handle_webhook(body, signature)
-    except Exception as e:
+    except WebhookNotConfigured:
+        logger.error("Stripe webhook refuzat: lipsește STRIPE_WEBHOOK_SECRET")
+        raise HTTPException(503, "Webhook Stripe neconfigurat.")
+    except Exception as e:  # semnătură greșită / payload invalid
         try:
             from orchestrator.engine import emit_signal
             await emit_signal("webhook_fail", {"source": "stripe", "error": str(e)[:300]})
         except Exception:  # noqa: BLE001
             pass
-        raise HTTPException(400, f"Webhook error: {e}")
-    if evt.payment_status == "paid":
-        payment = await db.payment_transactions.find_one({"session_id": evt.session_id})
-        if payment and payment.get("payment_status") != "paid":
-            now_iso = datetime.now(timezone.utc).isoformat()
-            await db.payment_transactions.update_one(
-                {"session_id": evt.session_id},
-                {"$set": {"status": "completed", "payment_status": "paid", "completed_at": now_iso}}
-            )
-            await db.requests.update_one(
-                {"_id": ObjectId(payment["request_id"])},
-                {"$set": {"escrow_amount": payment["amount"], "escrow_status": "held", "paid_at": now_iso}}
-            )
-            await db.transactions.insert_one({
-                "user_id": payment["client_id"], "type": "escrow_deposit", "amount": -payment["amount"],
-                "request_id": payment["request_id"], "session_id": evt.session_id, "via_webhook": True,
-                "created_at": now_iso,
-            })
-        # Verified Estate orders (Phase A — first revenue)
-        try:
-            from routes.verified_estate import mark_order_paid as _ve_mark_paid
-            await _ve_mark_paid(evt.session_id)
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"VE order webhook processing failed: {e}")
-        # House Health subscriptions (webhook canonic unic — Architecture Guardian:
-        # handler-ul duplicat din house_health_billing nu era servit niciodată de FastAPI)
-        try:
+        raise HTTPException(400, "Semnătură webhook invalidă.")
+
+    if evt.event_type not in STRIPE_HANDLED_EVENTS or not evt.session_id:
+        return {"received": True, "ignored": True, "event_type": evt.event_type}
+    if evt.payment_status != "paid":
+        # ex. completed cu plată asincronă în curs: așteptăm async_payment_succeeded
+        return {"received": True, "pending": True, "event_type": evt.event_type, "session_id": evt.session_id}
+
+    try:
+        if not await _claim_stripe_event(evt):
+            return {"received": True, "duplicate": True, "event_type": evt.event_type,
+                    "session_id": evt.session_id}
+
+        await _fulfill_escrow_from_webhook(evt.session_id)
+
+        from routes.verified_estate import mark_order_paid as _ve_mark_paid
+        await _ve_mark_paid(evt.session_id)
+
+        hh_tx = await db.payment_transactions.find_one(
+            {"session_id": evt.session_id, "metadata.source": "house_health_checkout"})
+        if hh_tx:
             from routes.house_health_billing import _activate_subscription_if_paid
-            await _activate_subscription_if_paid(evt.session_id)
-        except Exception as e:  # noqa: BLE001
-            logger.warning(f"House Health webhook processing failed: {e}")
+            await _activate_subscription_if_paid(evt.session_id, strict=True)
+
+        await db.stripe_events.update_one(
+            {"_id": evt.event_id},
+            {"$set": {"status": "processed", "processed_at": datetime.now(timezone.utc).isoformat()}},
+        )
+    except HTTPException:
+        raise
+    except Exception as e:  # noqa: BLE001
+        logger.exception("Stripe webhook %s (%s) eșuat: %s", evt.event_id, evt.session_id, e)
+        try:
+            await db.stripe_events.update_one(
+                {"_id": evt.event_id}, {"$set": {"status": "failed", "error": str(e)[:300]}})
+        except Exception:  # noqa: BLE001
+            pass
+        raise HTTPException(500, "Procesarea webhook-ului a eșuat; Stripe va reîncerca.")
     return {"received": True, "event_type": evt.event_type, "session_id": evt.session_id}
-
-

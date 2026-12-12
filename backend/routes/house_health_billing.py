@@ -40,20 +40,21 @@ router = APIRouter(prefix="/api/house-health", tags=["house-health-billing"])
 
 
 def _stripe():
-    """Lazy import to avoid breaking server startup if the lib isn't installed."""
+    """Fail-closed: doar cu cheie Stripe reală și scope-ul house_health activ (altfel 503).
+    House Health nu are mod demo: fără cheie reală nu se creează nicio sesiune."""
+    import stripe_mode
     from stripe_checkout import StripeCheckout
-    api_key = os.environ.get("STRIPE_API_KEY")
-    if not api_key:
-        raise HTTPException(503, "Stripe nu este configurat (lipsește STRIPE_API_KEY).")
-    return StripeCheckout, api_key
+    stripe_mode.require_payments("house_health")
+    if not stripe_mode.HAS_REAL_KEY:
+        raise HTTPException(503, stripe_mode.UNAVAILABLE_MSG)
+    return StripeCheckout, stripe_mode.STRIPE_KEY
 
 
 def _billing_days(billing_period: str) -> int:
+    """Plată unică: 30 de zile de acces (lunar și one_time), fără reînnoire automată."""
     if billing_period == "yearly":
         return 365
-    if billing_period == "one_time":
-        return 90  # 3 months access for one-time payments
-    return 30  # monthly default
+    return 30
 
 
 class CheckoutSessionIn(BaseModel):
@@ -128,15 +129,16 @@ async def create_checkout_session(
     return {"url": session.url, "session_id": session.session_id}
 
 
-async def _activate_subscription_if_paid(session_id: str) -> dict:
-    """Atomically activate the subscription for a paid session.
+async def _activate_subscription_if_paid(session_id: str, *, strict: bool = False) -> dict:
+    """Activează abonamentul pentru o sesiune plătită — exact o dată.
 
-    Returns the updated payment_transaction document. Idempotent: the same
-    session_id may be hit by both webhook and polling; we only activate once.
+    Webhook-ul și pagina de succes (polling) pot rula simultan pe același session_id.
+    Revendicarea se face atomic (update_one condiționat pe activated != true, rând
+    blocat FOR UPDATE în pgmongo); doar apelul care câștigă extinde expires_at.
 
-    Gracefully degrades if Stripe doesn't recognize the session (which happens
-    in the legacy test sandbox where session IDs may not persist between
-    separate API calls). In that case we return the cached transaction state.
+    strict=True (webhook): erorile Stripe / DB se propagă, ca webhook-ul să răspundă
+    500 și Stripe să reîncerce. strict=False (polling): Stripe indisponibil întoarce
+    starea din cache.
     """
     StripeCheckout, api_key = _stripe()
     stripe_checkout = StripeCheckout(api_key=api_key, webhook_url="")
@@ -147,63 +149,72 @@ async def _activate_subscription_if_paid(session_id: str) -> dict:
 
     try:
         status = await stripe_checkout.get_checkout_status(session_id)
-        new_payment_status = status.payment_status
-        new_status = status.status
-        amount_total_cents = status.amount_total
-        currency = status.currency
     except Exception as e:  # noqa: BLE001
-        # Stripe session unrecoverable — return cached state without activation.
-        logger.info(
-            "[house_health.billing] get_checkout_status fallback for %s: %s",
-            session_id, e,
-        )
+        if strict:
+            raise
+        logger.info("[house_health.billing] get_checkout_status fallback for %s: %s", session_id, e)
         return {
             "session_id": session_id,
             "payment_status": tx.get("payment_status", "pending"),
             "status": tx.get("status", "open"),
-            "amount": tx.get("amount"),
+            "amount": tx.get("amount_paid", tx.get("amount")),
             "currency": tx.get("currency"),
             "activated": bool(tx.get("activated")),
             "already_activated": bool(tx.get("activated")),
             "stripe_unavailable": True,
         }
 
-    # Idempotency guard
-    if tx.get("activated"):
-        # Already activated — just sync latest payment_status if changed
-        if tx.get("payment_status") != new_payment_status:
-            await db.payment_transactions.update_one(
-                {"session_id": session_id},
-                {"$set": {"payment_status": new_payment_status, "status": new_status}},
-            )
-        return {
-            "session_id": session_id,
-            "payment_status": new_payment_status,
-            "status": new_status,
-            "already_activated": True,
-        }
-
-    update = {
-        "payment_status": new_payment_status,
-        "status": new_status,
-        "last_polled_at": datetime.now(timezone.utc).isoformat(),
+    now = datetime.now(timezone.utc)
+    currency = (status.currency or tx.get("currency") or "").lower()
+    # Sume în unități majore (get_checkout_status convertește deja din cenți).
+    sync = {
+        "payment_status": status.payment_status,
+        "status": status.status,
+        "last_polled_at": now.isoformat(),
     }
+    if status.payment_status == "paid":
+        sync.update({
+            "amount_paid": round(float(status.amount_total or 0), 2),
+            "amount_discount": round(float(status.amount_discount or 0), 2),
+            "currency": currency,
+            "promotion_code": status.promotion_code or None,
+            "promotion_code_id": status.promotion_code_id or None,
+        })
+    await db.payment_transactions.update_one({"session_id": session_id}, {"$set": sync})
 
-    activated = False
-    if new_payment_status == "paid":
-        # Activate / extend subscription
+    result = {
+        "session_id": session_id,
+        "payment_status": status.payment_status,
+        "status": status.status,
+        "amount": round(float(status.amount_total), 2) if status.amount_total else tx.get("amount"),
+        "amount_discount": round(float(status.amount_discount or 0), 2),
+        "currency": currency,
+        "activated": False,
+        "already_activated": False,
+    }
+    if status.payment_status != "paid":
+        result["already_activated"] = bool(tx.get("activated"))
+        return result
+
+    # Revendicare atomică: doar un apel trece de aici pentru același session_id.
+    claim = await db.payment_transactions.update_one(
+        {"session_id": session_id, "activated": {"$ne": True}},
+        {"$set": {"activated": True, "activated_at": now.isoformat()}},
+    )
+    if not claim.modified_count:
+        result["already_activated"] = True
+        return result
+
+    try:
         plan_id = tx.get("plan_id")
         plan = await db.hh_plans.find_one({"id": plan_id}) if plan_id else None
-        billing_period = (plan or {}).get("billing_period", "monthly")
-        days = _billing_days(billing_period)
+        days = _billing_days((plan or {}).get("billing_period", "monthly"))
 
         existing = await db.hh_subscriptions.find_one({"user_id": tx["user_id"]})
-        now = datetime.now(timezone.utc)
-        # Extend from the later of "now" and existing expires_at
-        base = now
+        base = now  # extinde de la max(acum, expirarea curentă)
         if existing and existing.get("expires_at"):
             try:
-                cur = datetime.fromisoformat(existing["expires_at"].replace("Z", "+00:00"))
+                cur = datetime.fromisoformat(str(existing["expires_at"]).replace("Z", "+00:00"))
                 if cur > now:
                     base = cur
             except Exception:  # noqa: BLE001
@@ -223,43 +234,42 @@ async def _activate_subscription_if_paid(session_id: str) -> dict:
             }, "$setOnInsert": {"created_at": now.isoformat()}},
             upsert=True,
         )
-        update["activated"] = True
-        update["activated_at"] = now.isoformat()
-        update["expires_at"] = new_expires
-        activated = True
-        # PB-001.4: abonament activat → activează beneficiile de referral în așteptare
-        try:
-            from propbenefits.referral_ext import activate_for_user
-            await activate_for_user(tx["user_id"])
-        except Exception:  # noqa: BLE001
-            pass
+        await db.payment_transactions.update_one(
+            {"session_id": session_id}, {"$set": {"expires_at": new_expires}})
+    except Exception:
+        # Eliberează revendicarea ca reîncercarea (webhook Stripe / polling) să poată activa.
+        await db.payment_transactions.update_one(
+            {"session_id": session_id}, {"$set": {"activated": False, "activated_at": None}})
+        raise
 
+    # PB-001.4: abonament activat → activează beneficiile de referral în așteptare
+    try:
+        from propbenefits.referral_ext import activate_for_user
+        await activate_for_user(tx["user_id"])
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         await db.hh_audit_log.insert_one({
             "user_id": tx["user_id"],
             "action": "subscription_activated",
             "session_id": session_id,
             "plan_slug": tx.get("plan_slug"),
             "amount": tx.get("amount"),
-            "currency": tx.get("currency"),
+            "amount_paid": sync.get("amount_paid"),
+            "amount_discount": sync.get("amount_discount"),
+            "promotion_code": sync.get("promotion_code"),
+            "currency": currency,
             "expires_at": new_expires,
             "timestamp": now.isoformat(),
         })
-        logger.info(
-            "[house_health.billing] subscription activated user=%s plan=%s expires=%s",
-            tx.get("user_email"), tx.get("plan_slug"), new_expires,
-        )
+    except Exception as e:  # noqa: BLE001
+        logger.warning("[house_health.billing] audit log failed for %s: %s", session_id, e)
+    logger.info("[house_health.billing] subscription activated user=%s plan=%s expires=%s",
+                tx.get("user_email"), tx.get("plan_slug"), new_expires)
 
-    await db.payment_transactions.update_one({"session_id": session_id}, {"$set": update})
-
-    return {
-        "session_id": session_id,
-        "payment_status": new_payment_status,
-        "status": new_status,
-        "amount": float(amount_total_cents) / 100.0 if amount_total_cents else tx.get("amount"),
-        "currency": currency,
-        "activated": activated,
-        "already_activated": False,
-    }
+    result["activated"] = True
+    result["expires_at"] = new_expires
+    return result
 
 
 @router.get("/checkout-status/{session_id}")
@@ -377,7 +387,7 @@ DEFAULT_PLANS = [
         "slug": "premium",
         "name": "Premium",
         "description": "Soluție completă pentru investitori imobiliari.",
-        "price_eur": 79.0,
+        "price_eur": 249.0,
         "currency": "EUR",
         "billing_period": "monthly",
         "trial_days": 14,

@@ -794,7 +794,7 @@ async def create_checkout(body: CheckoutRequest, request: Request):
     Stores order intent in `verified_estate_orders` collection."""
     _ensure_enabled()
     import stripe_mode
-    stripe_mode.require_payments()  # 503 „plăți în curând" înainte de orice scriere
+    stripe_mode.require_payments("verified_estate")  # 503 „plăți în curând" înainte de orice scriere
     STRIPE_KEY = stripe_mode.STRIPE_KEY
     demo_mode = stripe_mode.DEMO_STRIPE
 

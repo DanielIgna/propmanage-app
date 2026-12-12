@@ -27,7 +27,7 @@ def test_fara_cheie_fara_demo_plati_indisponibile(monkeypatch):
     m = _mode(monkeypatch)
     assert not m.PAYMENTS_AVAILABLE and not m.DEMO_STRIPE
     with pytest.raises(HTTPException) as e:
-        m.require_payments()
+        m.require_payments("house_health")
     assert e.value.status_code == 503
 
 

@@ -54,6 +54,10 @@ class CheckoutStatusResponse:
     amount_total: float = 0.0
     currency: str = ""
     metadata: Dict[str, Any] = field(default_factory=dict)
+    amount_subtotal: float = 0.0
+    amount_discount: float = 0.0
+    promotion_code_id: str = ""
+    promotion_code: str = ""
 
 
 @dataclass
@@ -69,6 +73,32 @@ class WebhookResponse:
 CheckoutSession = CheckoutSessionResponse
 CheckoutStatus = CheckoutStatusResponse
 WebhookEvent = WebhookResponse
+
+
+def _get(obj: Any, key: str) -> Any:
+    """Citește un câmp din StripeObject (SDK 15, nu e dict) sau din dict (teste / payload webhook)."""
+    if obj is None:
+        return None
+    if isinstance(obj, dict):
+        return obj.get(key)
+    try:
+        return obj[key]
+    except (KeyError, TypeError, AttributeError):
+        return getattr(obj, key, None)
+
+
+def _as_dict(obj: Any) -> Dict[str, Any]:
+    """StripeObject în SDK 15 nu mai e dict: `dict(obj)` și `obj.get` nu merg."""
+    if not obj:
+        return {}
+    if isinstance(obj, dict):
+        return dict(obj)
+    to_dict = getattr(obj, "to_dict", None)
+    return dict(to_dict()) if callable(to_dict) else {}
+
+
+class WebhookNotConfigured(RuntimeError):
+    """Lipsește STRIPE_WEBHOOK_SECRET: webhook-ul se refuză (503), niciodată acceptat nesemnat."""
 
 
 class StripeCheckout:
@@ -90,6 +120,8 @@ class StripeCheckout:
                     "product_data": {"name": meta.get("product_name") or req.product_name},
                 },
             }],
+            "allow_promotion_codes": True,
+            "locale": "ro",
             "success_url": req.success_url,
             "cancel_url": req.cancel_url,
             "metadata": meta,
@@ -99,23 +131,47 @@ class StripeCheckout:
         return CheckoutSessionResponse(session_id=session.id, url=session.url)
 
     async def get_checkout_status(self, session_id: str) -> CheckoutStatusResponse:
-        s = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id, api_key=self.api_key)
+        """Sumele sunt în unități majore (EUR, RON), deja convertite din cenți."""
+        s = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id,
+                                    api_key=self.api_key, expand=["total_details.breakdown"])
+        cur = _get(s, "currency") or ""
+        total_details = _get(s, "total_details") or {}
+        promo_id = ""
+        breakdown = _get(total_details, "breakdown") or {}
+        for d in (_get(breakdown, "discounts") or []):
+            disc = _get(d, "discount") or {}
+            pc = _get(disc, "promotion_code")
+            if pc:
+                promo_id = pc if isinstance(pc, str) else (_get(pc, "id") or "")
+                break
+        promo_code = ""
+        if promo_id:
+            try:  # best-effort: textul codului, doar pentru evidență
+                pc_obj = await asyncio.to_thread(stripe.PromotionCode.retrieve, promo_id, api_key=self.api_key)
+                promo_code = _get(pc_obj, "code") or ""
+            except Exception:  # noqa: BLE001
+                promo_code = ""
         return CheckoutStatusResponse(
-            status=s.status or "", payment_status=s.payment_status or "",
-            amount_total=_from_minor(s.amount_total, s.currency or ""), currency=s.currency or "",
-            metadata=dict(s.metadata or {}),
+            status=_get(s, "status") or "", payment_status=_get(s, "payment_status") or "",
+            amount_total=_from_minor(_get(s, "amount_total"), cur), currency=cur,
+            metadata=_as_dict(_get(s, "metadata")),
+            amount_subtotal=_from_minor(_get(s, "amount_subtotal"), cur),
+            amount_discount=_from_minor(_get(total_details, "amount_discount"), cur),
+            promotion_code_id=promo_id, promotion_code=promo_code,
         )
 
     async def handle_webhook(self, body: bytes, signature: str) -> WebhookResponse:
+        """Verifică semnătura (obligatoriu). WebhookNotConfigured fără secret; orice altă
+        excepție = semnătură / payload invalid."""
         secret = os.environ.get("STRIPE_WEBHOOK_SECRET") or ""
         if not secret:
-            raise RuntimeError("STRIPE_WEBHOOK_SECRET not configured; refusing unsigned webhook")
+            raise WebhookNotConfigured("STRIPE_WEBHOOK_SECRET not configured; refusing unsigned webhook")
         event = stripe.Webhook.construct_event(body, signature, secret)  # raises on bad signature
-        obj = event["data"]["object"]
-        is_session = obj.get("object") == "checkout.session"
+        obj = _get(_get(event, "data"), "object") or {}
+        is_session = _get(obj, "object") == "checkout.session"
         return WebhookResponse(
-            event_type=event["type"], event_id=event["id"],
-            session_id=obj.get("id", "") if is_session else "",
-            payment_status=obj.get("payment_status", "") if is_session else "",
-            metadata=dict(obj.get("metadata") or {}),
+            event_type=_get(event, "type") or "", event_id=_get(event, "id") or "",
+            session_id=(_get(obj, "id") or "") if is_session else "",
+            payment_status=(_get(obj, "payment_status") or "") if is_session else "",
+            metadata=_as_dict(_get(obj, "metadata")),
         )
