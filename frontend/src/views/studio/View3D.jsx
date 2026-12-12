@@ -858,12 +858,36 @@ function Zones({ zones, flags, onZone, health }) {
 }
 
 // ------------------------------------------------------------------ scenă
-function Capture({ apiRef, center, rooms, span }) {
+function Capture({ apiRef, center, rooms, span, model, wallHeight }) {
   const { gl, scene, camera, controls } = useThree();
   useEffect(() => {
     if (!apiRef) return undefined;
     apiRef.current = {
       capture: () => { gl.render(scene, camera); return gl.domElement.toDataURL("image/jpeg", 0.9); },
+      // randare foto (path tracing) din poziția curentă a camerei; lămpile din camerele cu tavan/lumini
+      pathTrace: async (opts = {}) => {
+        const { pathTrace } = await import("./photoRender");
+        const lamps = roomLights(model, wallHeight).map((l) => ({ ...l, x: l.x * M, y: l.y * M, z: l.z * M }));
+        return pathTrace({ ...opts, scene, camera, lamps, center });
+      },
+      // cadru de fotograf: în cameră, la 1,6 m, unghi larg pe formatul ales, spre centrul camerei
+      photoView: (roomId, hfov = 74, aspect = 16 / 9) => {
+        const r = rooms.find((x) => x.id === roomId) || rooms[0];
+        if (!r) return false;
+        const [cx, cy] = centroid(r.points);
+        let far = r.points[0], best = -1;
+        r.points.forEach(([x, y]) => { const d = Math.hypot(x - cx, y - cy); if (d > best) { best = d; far = [x, y]; } });
+        const px = cx + (far[0] - cx) * 0.85, py = cy + (far[1] - cy) * 0.85;
+        camera.position.set(px * M, 1.6, py * M);
+        const target = new THREE.Vector3(cx * M, 1.25, cy * M);
+        if (camera.isPerspectiveCamera) {
+          camera.fov = Math.min(80, (2 * Math.atan(Math.tan((hfov * Math.PI) / 360) / Math.max(aspect, camera.aspect)) * 180) / Math.PI);
+          camera.updateProjectionMatrix();
+        }
+        if (controls) { controls.target.copy(target); controls.update(); } else camera.lookAt(target);
+        return true;
+      },
+      resetFov: () => { if (camera.isPerspectiveCamera && camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } },
       view: (kind, roomId) => {
         const target = new THREE.Vector3(center[0], 0.9, center[1]);
         if (kind === "top") camera.position.set(center[0], span * 1.4 + 3, center[1] + 0.01);
@@ -895,7 +919,7 @@ function Capture({ apiRef, center, rooms, span }) {
       },
     };
     return () => { if (apiRef) apiRef.current = null; };
-  }, [apiRef, gl, scene, camera, controls, center, rooms, span]);
+  }, [apiRef, gl, scene, camera, controls, center, rooms, span, model, wallHeight]);
   return null;
 }
 
@@ -1193,7 +1217,7 @@ export default function View3D({
       )}
       <OrbitControls makeDefault target={[center[0], 0.8, center[1]]} enabled={!dragId && !orbitOff} autoRotate={autoRotate} autoRotateSpeed={0.5} maxPolarAngle={Math.PI / 2 - 0.02} minDistance={0.5} maxDistance={span * 4} />
       <SectionClip plane={cutPlane} />
-      <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} />
+      <Capture apiRef={apiRef} center={center} rooms={rooms} span={span} model={model} wallHeight={wallHeight} />
       <Walker walk={walk} model={model} apiRef={apiRef} moveRef={moveRef} onPose={onPose} controlsOff={setOrbitOff} />
 
       <Zones zones={zones} flags={flags} onZone={pinMode ? null : onZone} health={health} />

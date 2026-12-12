@@ -348,6 +348,59 @@ class RenderIn(BaseModel):
     notes: Optional[str] = Field(None, max_length=500)
     materials: list[str] = Field(default_factory=list, max_length=20)
     items: list[str] = Field(default_factory=list, max_length=40)
+    mode: str = Field("free", pattern="^(free|faithful)$")  # faithful = doar realism, fără obiecte noi
+    source: Optional[str] = Field(None, max_length=80)  # randarea foto de plecare (pentru înainte/după)
+
+
+class LocalRenderIn(BaseModel):
+    image: str = Field(..., min_length=100, max_length=16_000_000)  # randare foto din browser (PNG/JPEG)
+    room: Optional[str] = Field(None, max_length=60)
+    light: Optional[str] = Field(None, max_length=20)
+    quality: Optional[str] = Field(None, max_length=20)
+
+
+def _decode_image(data: str) -> bytes:
+    b64 = data.split(",", 1)[1] if data.startswith("data:") else data
+    try:
+        raw = base64.b64decode(b64, validate=False)
+    except Exception as ex:  # noqa: BLE001
+        raise HTTPException(400, "Imaginea nu este validă") from ex
+    if len(raw) < 1000:
+        raise HTTPException(400, "Imaginea nu este validă")
+    return raw
+
+
+async def _store_render(p: dict, raw: bytes, mime: str, entry: dict) -> dict:
+    """Salvează imaginea în galerie (păstrează ultimele MAX_RENDERS_KEPT)."""
+    pid = str(p["_id"])
+    name = f"render_{uuid.uuid4().hex[:10]}{'.jpg' if 'jpe' in mime else '.png'}"
+    path = f"studio/{pid}/{name}"
+    await asyncio.to_thread(storage_client.put_object, path, raw, mime)
+    entry = {"name": name, "path": path, **entry, "created_at": _now()}
+    renders = (p.get("renders") or []) + [entry]
+    for old in renders[:-MAX_RENDERS_KEPT]:
+        try:
+            await asyncio.to_thread(storage_client.delete_object, old["path"])
+        except Exception:  # noqa: BLE001
+            pass
+    renders = renders[-MAX_RENDERS_KEPT:]
+    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"renders": renders, "updated_at": _now()}})
+    return entry
+
+
+@router.post("/projects/{pid}/renders/local")
+async def save_local_render(pid: str, payload: LocalRenderIn, user: dict = Depends(get_current_user)):
+    """Randarea foto calculată în browser: se salvează în galerie, fără să consume randări AI."""
+    p, _ = await _project(pid, user, write=True)
+    raw = _decode_image(payload.image)
+    if len(raw) > 12 * 1024 * 1024:
+        raise HTTPException(413, "Imaginea e prea mare (max 12 MB).")
+    mime = "image/png" if raw[:8] == b"\x89PNG\r\n\x1a\n" else "image/jpeg" if raw[:3] == b"\xff\xd8\xff" else ""
+    if not mime:
+        raise HTTPException(400, "Acceptăm doar PNG sau JPEG.")
+    entry = await _store_render(p, raw, mime, {"kind": "photo", "style": "foto", "room": payload.room,
+                                               "light": payload.light, "quality": payload.quality, "by": _uid(user)})
+    return {"render": entry}
 
 
 def _month() -> str:
@@ -366,14 +419,15 @@ async def render(pid: str, payload: RenderIn, user: dict = Depends(get_current_u
     used = await _renders_used(uid)
     if user.get("role") != "admin" and used >= _render_limit():
         raise HTTPException(429, f"Ai folosit toate cele {_render_limit()} randări AI din luna aceasta.")
+    _decode_image(payload.image)
     b64 = payload.image.split(",", 1)[1] if payload.image.startswith("data:") else payload.image
-    try:
-        raw = base64.b64decode(b64, validate=False)
-    except Exception as ex:  # noqa: BLE001
-        raise HTTPException(400, "Captura nu este validă") from ex
-    if len(raw) < 1000:
-        raise HTTPException(400, "Captura nu este validă")
-    prompt = hs.render_prompt(payload.style, payload.room or "", payload.materials, payload.items, payload.notes or "")
+    source = None
+    if payload.source:
+        source = next((r for r in (p.get("renders") or []) if r.get("name") == payload.source), None)
+    if payload.mode == "faithful":
+        prompt = hs.faithful_prompt(payload.room or "", payload.materials, payload.items, payload.notes or "")
+    else:
+        prompt = hs.render_prompt(payload.style, payload.room or "", payload.materials, payload.items, payload.notes or "")
     try:
         from llm_chat import ImageContent, LlmChat, UserMessage
         chat = LlmChat(session_id=f"studio-render-{pid}",
@@ -388,18 +442,10 @@ async def render(pid: str, payload: RenderIn, user: dict = Depends(get_current_u
         raise HTTPException(502, "Modelul nu a returnat nicio imagine. Încearcă din nou.")
     img = images[0]
     mime = img.get("mime_type") or "image/png"
-    name = f"render_{uuid.uuid4().hex[:10]}{'.jpg' if 'jpe' in mime else '.png'}"
-    path = f"studio/{pid}/{name}"
-    await asyncio.to_thread(storage_client.put_object, path, base64.b64decode(img["data"]), mime)
-    entry = {"name": name, "path": path, "style": payload.style, "room": payload.room, "created_at": _now(), "by": uid}
-    renders = (p.get("renders") or []) + [entry]
-    for old in renders[:-MAX_RENDERS_KEPT]:
-        try:
-            await asyncio.to_thread(storage_client.delete_object, old["path"])
-        except Exception:  # noqa: BLE001
-            pass
-    renders = renders[-MAX_RENDERS_KEPT:]
-    await db.studio_projects.update_one({"_id": p["_id"]}, {"$set": {"renders": renders, "updated_at": _now()}})
+    meta = {"kind": "ai", "mode": payload.mode, "style": payload.style, "room": payload.room, "by": uid}
+    if source:
+        meta["source"] = source["name"]
+    entry = await _store_render(p, base64.b64decode(img["data"]), mime, meta)
     if await db.studio_usage.find_one({"user_id": uid, "month": _month()}):
         await db.studio_usage.update_one({"user_id": uid, "month": _month()}, {"$set": {"renders": used + 1}})
     else:

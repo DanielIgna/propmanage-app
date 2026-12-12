@@ -656,6 +656,26 @@ STYLES = {
 }
 
 
+def faithful_prompt(room: str, materials: list[str], items: list[str], extra: str = "") -> str:
+    """Mod fidel: imaginea e deja o randare fizică; AI doar o face să arate ca o fotografie."""
+    parts = [
+        "This image is a physically based render of a real interior design. Make it look like a real photograph.",
+        "STRICT RULES: do NOT add, remove, move, resize or replace any object, wall, window, door, lamp or decoration.",
+        "Keep the exact camera, framing, perspective, room geometry, furniture models, colors and materials.",
+        "Only improve realism: material micro-detail and texture, natural light falloff, soft shadows, subtle reflections,",
+        "remove render noise and aliasing, natural white balance. Do not change the time of day or the lighting mood.",
+        f"Room: {room or 'interior'}.",
+    ]
+    if materials:
+        parts.append("Materials (keep exactly): " + "; ".join(materials[:20]) + ".")
+    if items:
+        parts.append("Objects present (keep exactly, no others): " + ", ".join(items[:30]) + ".")
+    if extra:
+        parts.append("Designer notes (only if they do not break the rules above): " + extra[:300])
+    parts.append("Professional interior photography, no text, no watermark, no people.")
+    return " ".join(parts)
+
+
 def render_prompt(style: str, room: str, materials: list[str], items: list[str], extra: str = "") -> str:
     st = STYLES.get(style, style or "modern")
     parts = [

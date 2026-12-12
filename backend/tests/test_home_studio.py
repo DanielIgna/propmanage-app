@@ -283,6 +283,38 @@ def test_render_quota(client, monkeypatch):
     assert rs  # modul folosit
 
 
+def test_local_render_free_and_faithful_ai(client, monkeypatch):
+    import base64
+    monkeypatch.setenv("STUDIO_RENDER_LIMIT", "1")
+    pid = client.post("/api/studio/projects", json={"name": "P", "template": "room"}).json()["id"]
+    shot = "data:image/png;base64," + base64.b64encode(_png(400, 300)).decode()
+    # randarea foto din browser nu consumă randări AI, oricâte
+    for _ in range(3):
+        r = client.post(f"/api/studio/projects/{pid}/renders/local", json={"image": shot, "room": "Living", "light": "zi"})
+        assert r.status_code == 200, r.text
+    photo = r.json()["render"]
+    assert photo["kind"] == "photo" and photo["light"] == "zi"
+    assert client.get(f"/api/studio/projects/{pid}/files/{photo['name']}").status_code == 200
+    bad = "data:image/gif;base64," + base64.b64encode(b"GIF89a" + b"0" * 2000).decode()
+    assert client.post(f"/api/studio/projects/{pid}/renders/local", json={"image": bad}).status_code == 400
+
+    seen = {}
+
+    async def fake_mm(self, msg):
+        seen["text"] = msg.text
+        return "", [{"mime_type": "image/png", "data": base64.b64encode(_png(400, 300)).decode()}]
+    import llm_chat
+    monkeypatch.setattr(llm_chat.LlmChat, "send_message_multimodal_response", fake_mm)
+    r = client.post(f"/api/studio/projects/{pid}/render",
+                    json={"image": shot, "mode": "faithful", "source": photo["name"], "items": ["canapea"]})
+    assert r.status_code == 200, r.text
+    ai = r.json()["render"]
+    assert ai["mode"] == "faithful" and ai["source"] == photo["name"] and ai["kind"] == "ai"
+    assert "do NOT add, remove" in seen["text"]
+    renders = client.get(f"/api/studio/projects/{pid}").json().get("renders") or []
+    assert len(renders) == 4
+
+
 # ------------------------------------------------------------------ modele 3D
 def _glb(meta=None, pad_to=0):
     import json as _json
