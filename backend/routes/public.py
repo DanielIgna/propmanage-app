@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Body, HTTPException, Depends
 
 from db import db
+import feature_flags
 
 logger = logging.getLogger("propmanage.public")
 router = APIRouter(prefix="/api", tags=["public"])
@@ -304,7 +305,14 @@ async def public_status():
             ok_pings += 1
     out["uptime_pct_90d"] = round((ok_pings / total_pings) * 100, 2) if total_pings else None
     out["pings_total"] = total_pings
+    out["features"] = feature_flags.public_features()
     return out
+
+
+@router.get("/public/features")
+async def public_features():
+    """Fluxuri opționale (escrow, Wallet / tokeni). Implicit oprite; UI-ul le ascunde."""
+    return feature_flags.public_features()
 
 
 async def record_health_ping():

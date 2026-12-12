@@ -1,11 +1,25 @@
 // Stripe wallet topup — success/cancel handler page.
 import React, { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { API } from "./DashShared";
+import { loadFeatures } from "../lib/useFeatures";
 
+// Wallet pus deoparte (FEATURE_WALLET oprit): pagina trimite acasă.
 export const PaymentSuccess = () => {
+  const [walletOn, setWalletOn] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    loadFeatures().then((f) => alive && setWalletOn(f.wallet === true));
+    return () => { alive = false; };
+  }, []);
+  if (walletOn === false) return <Navigate to="/" replace />;
+  if (walletOn === null) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+  return <PaymentSuccessInner />;
+};
+
+const PaymentSuccessInner = () => {
   const [params] = useSearchParams();
   const [status, setStatus] = useState("polling");
   const [amount, setAmount] = useState(null);

@@ -46,7 +46,8 @@ export const PrivacyPage = () => {
 
     <h2>2. Cum folosim datele</h2>
     <ul>
-      <li>Furnizarea serviciilor platformei (matching specialiști, plăți escrow, Digital Twin).</li>
+      {/* Text vechi (escrow pus deoparte): <li>Furnizarea serviciilor platformei (matching specialiști, plăți escrow, Digital Twin).</li> */}
+      <li>Furnizarea serviciilor platformei (matching specialiști, abonamentele House Health, Digital Twin).</li>
       <li>Comunicare tranzacțională (notificări proiecte, plăți, dispute).</li>
       <li>Îmbunătățire produs (analiză agregată — niciodată identificabilă).</li>
       <li>Conformitate legală (facturi, audit, anti-fraudă).</li>
@@ -101,7 +102,7 @@ export const PrivacyPage = () => {
 export const TermsPage = () => {
   useSEO({
     title: "Termeni și condiții · PropManage",
-    description: "Termenii și condițiile de utilizare a platformei PropManage: drepturi, obligații, plăți escrow și responsabilități.",
+    description: "Termenii și condițiile de utilizare a platformei PropManage: drepturi, obligații, plăți și responsabilități.",
   });
   return (
   <Layout icon={FileText} title="Termeni și condiții" subtitle="Ultima actualizare: februarie 2026" testid="terms-page">
@@ -119,12 +120,17 @@ export const TermsPage = () => {
 
     <h2>3. Roluri</h2>
     <ul>
+      {/* Text vechi (escrow pus deoparte):
       <li><strong>Client</strong>: postează cereri, contractează specialiști, plătește în escrow.</li>
       <li><strong>Specialist</strong>: oferă servicii contra cost, plătește 45 RON / lead acceptat, primește 95% din valoarea proiectului.</li>
+    */}
+      <li><strong>Client</strong>: postează cereri, alege specialiști și plătește lucrarea direct specialistului.</li>
+      <li><strong>Specialist</strong>: oferă servicii contra cost, plătește 45 RON / lead acceptat și încasează integral, direct de la client, valoarea lucrării.</li>
       <li><strong>Operator</strong>: validează Digital Twin-uri (la invitație Admin).</li>
       <li><strong>Admin</strong>: rol intern — nu se înregistrează prin formular public.</li>
     </ul>
 
+    {/* Text vechi, secțiunea 4 (escrow pus deoparte — vezi docs/pus-deoparte-escrow.md):
     <h2>4. Plăți și escrow</h2>
     <ul>
       <li>Toate plățile sunt procesate prin Stripe (PCI-DSS Level 1).</li>
@@ -132,6 +138,14 @@ export const TermsPage = () => {
       <li>Pentru proiecte multi-milestone, fiecare tranșă (25%) se eliberează după acceptul clientului.</li>
       <li><strong>Garanție 30 zile</strong>: pe tranșa finală există rețineți o garanție automată, eliberată după 30 zile sau confirmare explicită.</li>
       <li>Comision platformă: <strong>5%</strong> din valoarea fiecărei tranșe.</li>
+      <li>Lead-fee specialist: <strong>45 RON</strong> per acceptare.</li>
+    </ul>
+    */}
+    <h2>4. Plăți</h2>
+    <ul>
+      <li><strong>House Health</strong>: abonamentele se plătesc online prin Stripe (PCI-DSS Level 1), ca plată unică pentru 30 de zile de acces. Nu există reînnoire automată și nici perioadă de probă.</li>
+      <li><strong>Lucrări</strong>: plata se face direct specialistului, pe etapele convenite în deviz. PropManage nu încasează, nu păstrează și nu blochează bani pentru lucrări și nu reține comision din valoarea lor.</li>
+      <li>PropManage nu oferă garanție pentru lucrări. Garanția lucrării este cea acordată de specialist, conform devizului, contractului și legii.</li>
       <li>Lead-fee specialist: <strong>45 RON</strong> per acceptare.</li>
     </ul>
 
@@ -149,11 +163,12 @@ export const TermsPage = () => {
       <li>Folosirea platformei pentru activități ilegale, scam, money laundering.</li>
       <li>Încercări de prompt injection, scraping automat, evitarea sistemelor de securitate.</li>
       <li>Postarea de conținut ofensator, discriminatoriu, sau care încalcă proprietatea intelectuală.</li>
-      <li>Comunicarea în afara platformei pentru a evita comisionul (anti-circumvent).</li>
+      {/* Text vechi: <li>Comunicarea în afara platformei pentru a evita comisionul (anti-circumvent).</li> */}
+      <li>Folosirea datelor de contact ale altor utilizatori în alte scopuri decât lucrarea pentru care au fost transmise.</li>
     </ul>
 
     <h2>9. Răspundere</h2>
-    <p>Platforma este &quot;AS IS&quot;. Nu garantăm continuitatea serviciului 24/7 (vezi <Link to="/status" className="text-[#d4ff3a]">/status</Link>). Răspunderea noastră maximă este limitată la valoarea comisioanelor încasate în ultimele 12 luni de la utilizator.</p>
+    <p>Platforma este &quot;AS IS&quot;. Nu garantăm continuitatea serviciului 24/7 (vezi <Link to="/status" className="text-[#d4ff3a]">/status</Link>). Răspunderea noastră maximă este limitată la sumele plătite de utilizator către PropManage în ultimele 12 luni.</p>
 
     <h2>10. Reziliere</h2>
     <p>Poți închide contul oricând din setări. Datele tranzacționale rămân arhivate conform <Link to="/privacy" className="text-[#d4ff3a]">Politicii de Confidențialitate</Link>.</p>
@@ -236,7 +251,7 @@ export const CookiePolicyPage = () => (
     <h2>3. Cookies de la terți</h2>
     <p>Folosim un set <strong>limitat și auditat</strong> de servicii terțe:</p>
     <ul>
-      <li><strong>Stripe</strong> (<code>__stripe_mid</code>, <code>__stripe_sid</code>) — anti-fraudă pentru plățile escrow. Strict necesar. Stripe nu primește datele tale personale dincolo de ce e necesar pentru a procesa o plată.</li>
+      <li><strong>Stripe</strong> (<code>__stripe_mid</code>, <code>__stripe_sid</code>) — anti-fraudă pentru plățile abonamentelor House Health. Strict necesar. Stripe nu primește datele tale personale dincolo de ce e necesar pentru a procesa o plată.</li>
       <li><strong>Cloudflare</strong> (<code>__cf_bm</code>, <code>cf_clearance</code>) — protecție anti-bot și CDN. Strict necesar. Nu folosit pentru profilare.</li>
       <li><strong>PostHog</strong> — statistici de utilizare a produsului (first-party analytics). <strong>Opțional</strong>, se activează doar după consimțământul „Statistice".</li>
       <li><strong>Google Ads</strong> (<code>AW-18423416296</code>, via <code>googletagmanager.com</code>) — măsurarea conversiilor și remarketing. <strong>Opțional</strong>, se activează doar după consimțământul „Marketing", prin Google Consent Mode v2.</li>

@@ -9,10 +9,12 @@ from fastapi import HTTPException
 from pymongo import ReturnDocument
 
 from db import db
+import feature_flags
 
 LEAD_CREDIT_COST = 45
 LEAD_FEE_RON = 45.0
 INSUFFICIENT_MSG = "Sold insuficient. Ai nevoie de 45 Lead Credits sau 45 RON în portofel."
+INSUFFICIENT_CREDITS_MSG = "Sold insuficient. Ai nevoie de 45 Lead Credits."
 
 
 async def debit_participation(uid: ObjectId) -> dict:
@@ -29,6 +31,8 @@ async def debit_participation(uid: ObjectId) -> dict:
             "wallet_after": float(after_credit.get("wallet_balance") or 0),
             "monetary_fee": 0.0,
         }
+    if not feature_flags.wallet():  # portofel pus deoparte: doar Lead Credits
+        raise HTTPException(400, INSUFFICIENT_CREDITS_MSG)
     after_wallet = await db.users.find_one_and_update(
         {"_id": uid, "wallet_balance": {"$gte": LEAD_FEE_RON}},
         {"$inc": {"wallet_balance": -LEAD_FEE_RON}},

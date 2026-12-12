@@ -163,7 +163,7 @@ export const HOUSE_HEALTH_AXIS = [
     title: "Riscuri, recomandări & lucrări",
     homepageVerb: "Rezolvă riscurile și lucrările",
     question: "Ce trebuie reparat și de către cine?",
-    why: "Recomandările devin lucrări reale, executate de specialiști verificați, cu plata protejată prin escrow.",
+    why: "Recomandările devin lucrări reale, executate de specialiști verificați, plătiți direct, pe etapele din deviz.",
     evidence: "Lucrări confirmate prin platformă, recomandări House Health.",
     nextHint: "Rezolvă o recomandare cerând ofertă de la un specialist verificat.",
     legal: "Directiva (UE) 2024/1275 — recomandări de renovare. Pașaportul de renovare (art. 12) nu este încă o obligație pentru proprietari în România; recomandările PropManage nu îl înlocuiesc.",

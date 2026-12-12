@@ -7,6 +7,7 @@ import {
   Layers, Check, AlertTriangle, Wallet, Clock, CheckCircle2,
 } from "lucide-react";
 import { formatApiError } from "../auth";
+import { useFeatures } from "../lib/useFeatures";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -36,6 +37,7 @@ const STYLES = [
 // ============= CARD (entry point on client dashboard) =============
 export const InteriorDesignCard = ({ user, onOpen }) => {
   const [elig, setElig] = useState(null);
+  const features = useFeatures();
 
   useEffect(() => {
     axios.get(`${API}/design/eligibility`).then(r => setElig(r.data)).catch(() => setElig({ eligible: false }));
@@ -58,17 +60,18 @@ export const InteriorDesignCard = ({ user, onOpen }) => {
           </div>
           <div>
             <h3 className="font-serif text-xl">Design Interior</h3>
-            <p className="text-xs text-stone-400 mt-0.5">Concept profesional · 2200 RON/cameră · folosește tokeni pentru reducere</p>
+            <p className="text-xs text-stone-400 mt-0.5">Concept profesional · 2200 RON/cameră{features.wallet ? " · folosește tokeni pentru reducere" : ""}</p>
           </div>
         </div>
 
         {elig.eligible ? (
           <>
-            <div className="grid grid-cols-3 gap-2 mb-4 text-center">
+            <div className={`grid ${features.wallet ? "grid-cols-3" : "grid-cols-1"} gap-2 mb-4 text-center`}>
               <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl py-2">
                 <div className="text-[10px] uppercase tracking-wider text-emerald-300/80">Twin</div>
                 <div className="text-sm font-medium text-emerald-300">{elig.properties.length} {elig.properties.length === 1 ? "prop." : "prop."}</div>
               </div>
+              {features.wallet && (<>
               <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl py-2">
                 <div className="text-[10px] uppercase tracking-wider text-amber-300/80">Tokeni</div>
                 <div className="text-sm font-medium text-amber-300">{elig.available_tokens}</div>
@@ -77,6 +80,7 @@ export const InteriorDesignCard = ({ user, onOpen }) => {
                 <div className="text-[10px] uppercase tracking-wider text-purple-300/80">Discount max</div>
                 <div className="text-sm font-medium text-purple-300">{elig.max_token_discount_pct}%</div>
               </div>
+              </>)}
             </div>
             <button onClick={onOpen} className="w-full btn-accent py-3 rounded-xl text-sm font-medium flex items-center justify-center gap-2" data-testid="design-open">
               <Sparkles className="w-4 h-4" />Solicită concept de design
@@ -107,6 +111,7 @@ export const InteriorDesignModal = ({ onClose, onCreated }) => {
   const [propIdx, setPropIdx] = useState(0);
   const [selectedRooms, setSelectedRooms] = useState([]);
   const [tokensToUse, setTokensToUse] = useState(0);
+  const features = useFeatures();
   const [style, setStyle] = useState("modern");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -123,7 +128,7 @@ export const InteriorDesignModal = ({ onClose, onCreated }) => {
   const prop = elig?.properties?.[propIdx];
   const pricePerRoom = elig?.concept_price_per_room || 2200;
   const fullPrice = pricePerRoom * selectedRooms.length;
-  const maxTokens = Math.min(elig?.available_tokens || 0, Math.floor(fullPrice * (elig?.max_token_discount_pct || 50) / 100));
+  const maxTokens = !features.wallet ? 0 : Math.min(elig?.available_tokens || 0, Math.floor(fullPrice * (elig?.max_token_discount_pct || 50) / 100));
   const effectiveTokens = Math.min(tokensToUse, maxTokens);
   const finalPrice = Math.max(0, fullPrice - effectiveTokens);
 
@@ -268,8 +273,8 @@ export const InteriorDesignModal = ({ onClose, onCreated }) => {
               </div>
             </div>
 
-            {/* Token slider */}
-            <div className="bg-black/30 rounded-xl p-4">
+            {/* Token slider (Wallet / tokeni puși deoparte: FEATURE_WALLET) */}
+            {features.wallet && <div className="bg-black/30 rounded-xl p-4">
               <div className="flex items-center justify-between mb-2">
                 <label className="text-xs flex items-center gap-1.5 text-amber-300"><Coins className="w-3.5 h-3.5" />Folosește tokeni (1 token = 1 RON)</label>
                 <span className="text-xs text-stone-400">{effectiveTokens} / max {maxTokens}</span>
@@ -286,7 +291,7 @@ export const InteriorDesignModal = ({ onClose, onCreated }) => {
               <div className="text-[10px] text-stone-500 mt-2">
                 Ai {elig.available_tokens} tokeni · Max discount: {elig.max_token_discount_pct}% din preț · Tokenii rămași: {elig.available_tokens - effectiveTokens}
               </div>
-            </div>
+            </div>}
           </div>
 
           {/* Info box */}
@@ -325,6 +330,7 @@ const PriceRow = ({ label, value, highlight }) => (
 export const DesignPhasesPanel = ({ request, onUpdate }) => {
   const [accepting, setAccepting] = useState(null);
   const phases = request?.phases || [];
+  const features = useFeatures();
 
   const acceptPhase = async (quoteId) => {
     if (!window.confirm("Confirmi plata fazei din portofelul tău?")) return;
@@ -375,14 +381,14 @@ export const DesignPhasesPanel = ({ request, onUpdate }) => {
             <div className="flex items-center justify-between">
               <div className="font-serif text-lg">{p.price.toFixed(0)} RON</div>
               <div className="flex gap-2">
-                {p.status === "pending" && (
+                {p.status === "pending" && features.escrow && (
                   <button onClick={() => acceptPhase(p.id)} disabled={accepting === p.id}
                     className="btn-accent px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1"
                     data-testid={`accept-phase-${p.id}`}>
                     <Wallet className="w-3 h-3" />{accepting === p.id ? "..." : "Acceptă & Plătește"}
                   </button>
                 )}
-                {p.status === "paid" && (
+                {p.status === "paid" && features.escrow && (
                   <button onClick={() => completePhase(p.id)}
                     className="bg-emerald-500 text-black px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1"
                     data-testid={`complete-phase-${p.id}`}>

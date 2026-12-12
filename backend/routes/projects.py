@@ -16,6 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from db import db
+import feature_flags
 from core_utils import serialize_doc
 from deps import get_current_user
 from services import notify, log_event
@@ -430,6 +431,7 @@ def _find_milestone(proj: dict, mid: str) -> tuple:
 @router.post("/projects/{project_id}/milestones/{mid}/fund")
 async def fund_milestone(project_id: str, mid: str, data: MilestoneFundIn, user: dict = Depends(get_current_user)):
     """Client funds a tranche into escrow. The amount is deducted from client wallet (demo mode)."""
+    feature_flags.require_feature("escrow")
     proj = await _load_project_or_403(project_id, user)
     if user["id"] != proj.get("client_id"):
         raise HTTPException(403, "Doar clientul proiectului poate finanța tranșele.")
@@ -466,6 +468,7 @@ async def release_milestone(project_id: str, mid: str, data: MilestoneReleaseIn,
     """Designer releases a funded milestone. Money credits specialists (split equally among non-client members).
     For the final milestone: enters warranty_hold (30 days) before actually crediting specialists.
     """
+    feature_flags.require_feature("escrow")
     proj = await _load_project_or_403(project_id, user, must_be_designer=True)
     idx, m = _find_milestone(proj, mid)
     if m.get("status") != "funded":
@@ -505,6 +508,7 @@ async def release_milestone(project_id: str, mid: str, data: MilestoneReleaseIn,
 @router.post("/projects/{project_id}/milestones/{mid}/warranty-claim")
 async def warranty_claim(project_id: str, mid: str, data: WarrantyClaimIn, user: dict = Depends(get_current_user)):
     """Client raises a warranty issue within the 30-day period. Pauses auto-release."""
+    feature_flags.require_feature("escrow")
     proj = await _load_project_or_403(project_id, user)
     if user["id"] != proj.get("client_id"):
         raise HTTPException(403, "Doar clientul poate raporta probleme de garanție.")
@@ -528,6 +532,7 @@ async def warranty_claim(project_id: str, mid: str, data: WarrantyClaimIn, user:
 @router.post("/projects/{project_id}/milestones/{mid}/warranty-resolve")
 async def warranty_resolve(project_id: str, mid: str, user: dict = Depends(get_current_user)):
     """Designer or client marks warranty claim as resolved. Releases the final tranche to specialists."""
+    feature_flags.require_feature("escrow")
     proj = await _load_project_or_403(project_id, user)
     idx, m = _find_milestone(proj, mid)
     if m.get("status") != "warranty_hold":
@@ -560,6 +565,8 @@ async def warranty_resolve(project_id: str, mid: str, user: dict = Depends(get_c
 
 async def auto_release_warranty_holds():
     """Cron-like job: auto-release any warranty_hold milestone past its warranty_release_at AND without open dispute."""
+    if not feature_flags.escrow():
+        return {"released": 0, "skipped": "FEATURE_ESCROW off"}
     now_dt = datetime.now(timezone.utc)
     cursor = db.projects.find({"milestones.status": "warranty_hold"})
     released = 0

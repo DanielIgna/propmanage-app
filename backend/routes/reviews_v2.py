@@ -35,6 +35,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from db import db
+import feature_flags
 from deps import get_current_user, require_role
 
 logger = logging.getLogger("propmanage.reviews_v2")
@@ -149,8 +150,9 @@ async def submit_review_c2s(req_id: str, data: ReviewC2SIn, user: dict = Depends
     vals = [d.get("dimension_avg") async for d in cur if isinstance(d.get("dimension_avg"), (int, float))]
     new_rating = round(sum(vals) / len(vals), 2) if vals else dim_avg
     await db.users.update_one({"_id": ObjectId(req["specialist_id"])}, {"$set": {"rating": new_rating, "reviews_count": len(vals)}})
-    # Award tokens to client
-    await db.users.update_one({"_id": ObjectId(user["id"])}, {"$inc": {"tokens": 20}})
+    # Award tokens to client — doar cu FEATURE_WALLET
+    if feature_flags.wallet():
+        await db.users.update_one({"_id": ObjectId(user["id"])}, {"$inc": {"tokens": 20}})
     # Attempt mutual reveal
     revealed = await _try_mutual_reveal(req_id)
     return {"ok": True, "dimension_avg": dim_avg, "double_blind_until": hidden_until, "mutual_reveal": revealed}

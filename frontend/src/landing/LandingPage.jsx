@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Home, Wrench, Shield, Wallet, Box, Users, AlertTriangle, CheckCircle2, ArrowRight, ArrowUpRight, Zap, Droplet, Wind, Building2, Coins, TrendingUp, Eye, Lock, Star, Sparkles, FileCheck, Gavel, ChevronRight, Play, Pause, Activity, Layers, Cpu, Award, MessageSquare, Camera, Bell, Minus } from "lucide-react";
+import { Home, Wrench, Shield, Box, Users, AlertTriangle, CheckCircle2, ArrowRight, ArrowUpRight, Zap, Droplet, Wind, Building2, Coins, TrendingUp, Eye, Lock, Star, Sparkles, FileCheck, Gavel, ChevronRight, Play, Pause, Activity, Layers, Cpu, Award, MessageSquare, Camera, Bell, Minus } from "lucide-react";
 import { useI18n } from "../i18n";
 import { useABTest } from "../ab";
 import { BookDemoModal } from "../views/BookDemoModal";
@@ -279,7 +279,7 @@ const UserJourney = () => {
     { id: "F", title: "Alege specialist", desc: "Compară oferte, vezi recenzii, verifică certificările. Confirmă selecția.", visual: "select" },
     { id: "G", title: "Execuție lucrare", desc: "Chat în timp real, apel video de verificare, tracking GPS specialist.", visual: "work" },
     { id: "H", title: "Plată", desc: "Plătești lucrarea direct specialistului, după ce ai văzut ce s-a făcut.", visual: "escrow" },
-    { id: "I", title: "Confirmă finalizarea", desc: "Verifici lucrarea, eliberezi plata, primești +100 tokens recompensă.", visual: "confirm" },
+    { id: "I", title: "Confirmă finalizarea", desc: "Verifici lucrarea și o confirmi; rămâne în jurnalul digital al casei.", visual: "confirm" },
     { id: "J", title: "Update Digital Twin", desc: "Istoricul proprietății se actualizează automat. Scorul de sănătate crește.", visual: "update" },
   ];
 
@@ -536,11 +536,11 @@ const PhoneMockup = ({ step }) => {
             <div className="bg-[#d4ff3a]/10 border border-[#d4ff3a]/30 rounded-2xl p-4 flex items-center gap-3">
               <Sparkles className="w-5 h-5 text-[#d4ff3a]" />
               <div className="text-left flex-1">
-                <div className="text-[10px] text-stone-400 uppercase">Bonus Recompensă</div>
-                <div className="text-sm font-medium">Ai primit +100 Tokeni</div>
+                <div className="text-[10px] text-stone-400 uppercase">Istoricul casei</div>
+                <div className="text-sm font-medium">Lucrare adăugată în Cartea casei</div>
               </div>
             </div>
-            <button className="w-full bg-white text-black py-3 rounded-xl text-sm font-medium">Eliberează Plata</button>
+            <button className="w-full bg-white text-black py-3 rounded-xl text-sm font-medium">Confirmă finalizarea</button>
           </div>
         );
       case "update":

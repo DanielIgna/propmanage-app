@@ -8,7 +8,7 @@ import { useAuth } from "../auth";
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
 const SUGGESTIONS_BY_ROLE = {
-  client: ["AC nu mai răcește în living", "Cum funcționează escrow?", "Ce sunt tokens?"],
+  client: ["AC nu mai răcește în living", "Cum plătesc o lucrare?", "Ce include House Health?"],
   specialist: ["Cum devin VERIFIED?", "Cum funcționează lead-urile?", "Sfaturi de rating"],
   admin: ["Cum verific specialiști?", "Cum funcționează disputele?"],
   operator: ["Cum validez log-uri?", "Cum actualizez 3D models?"],

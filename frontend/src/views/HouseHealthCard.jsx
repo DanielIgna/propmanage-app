@@ -102,7 +102,7 @@ const HouseHealthCard = () => {
               }`}
               data-testid="house-health-sub-status"
             >
-              {(data.subscription?.status || "trial").toUpperCase()}
+              {(data.subscription?.status || "gratuit").toUpperCase()}
             </span>
           </div>
           <div className="text-base font-bold text-stone-100 mt-0.5">

@@ -8,6 +8,7 @@ import { useI18n } from "../i18n";
 import { supabase } from "../lib/supabase";
 import { sendPassportConversion } from "../lib/passportTracker";
 import { useSEO } from "../hooks/useSEO";
+import { featuresNow } from "../lib/useFeatures";
 
 const Backdrop = () => (
   <div className="fixed inset-0 -z-10">
@@ -341,7 +342,7 @@ export const RegisterPage = () => {
               <Sparkles className="w-5 h-5 text-[#d4ff3a] shrink-0 mt-0.5" />
               <div className="text-xs">
                 <div className="font-medium text-[#d4ff3a]">Te-ai înregistrat prin invitație 🎉</div>
-                <div className="text-stone-400 mt-0.5">Prietenul tău va primi +500 tokeni și Digital Twin activat când finalizezi prima cerere.</div>
+                <div className="text-stone-400 mt-0.5">{featuresNow().wallet ? "Prietenul tău va primi +500 tokeni și Digital Twin activat când finalizezi prima cerere." : "Prietenul tău va primi Digital Twin activat când finalizezi prima cerere."}</div>
               </div>
             </div>
           )}

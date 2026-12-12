@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { Card, Overline, H2, Primary, Secondary, Chip, Ring, Stat, Fold, Ghost } from "./ui3";
 import { HouseMapV3, PLAIN } from "./HouseMapV3";
-import { buildTodo, buildIndicators } from "./data3";
+import { buildTodo, buildIndicators, jobAction } from "./data3";
 import { chapterForNextStep } from "../../lib/houseHealthAxis";
 import { HouseHealthAxisPreview } from "../../components/HouseHealthAxisCard";
 import { API } from "../DashShared";
@@ -205,7 +205,7 @@ export const ExploreMore = ({ d, go, act, forceOpen, openKeys }) => {
   const t = (k) => setOpen(o => ({ ...o, [k]: !o[k] }));
   const show = (id) => !(d.hidden || []).includes(`widget:${id}`);
   const b = d.copilot?.benefits; const plan = d.plan; const j = d.journey;
-  const txActive = (d.requests || []).some(r => (r.status === "assigned" && !r.escrow_amount) || r.status === "completed");
+  const txActive = (d.requests || []).some(r => jobAction(r)?.kind === "pay" || r.status === "completed");
   const opps = show("opportunities") && !txActive ? d.opps.slice(0, 2) : [];
   const subActive = plan?.subscription_active || d.copilot?.subscription?.active;
   return (

@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useAuth } from "../auth";
+import { useFeatures } from "../lib/useFeatures";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -35,6 +36,7 @@ export const ProjectWorkspace = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [tab, setTab] = useState("tasks");
+  const features = useFeatures();
   const [newTaskOpen, setNewTaskOpen] = useState(false);
   const [addMemberOpen, setAddMemberOpen] = useState(false);
   const [taskDetail, setTaskDetail] = useState(null);
@@ -118,7 +120,7 @@ export const ProjectWorkspace = () => {
 
         {/* Tabs */}
         <div className="flex gap-2 text-sm flex-wrap items-center">
-          {["tasks", "payments", "timeline", "members", "activity"].map(k => (
+          {["tasks", "payments", "timeline", "members", "activity"].filter(k => k !== "payments" || features.escrow).map(k => (
             <button key={k} onClick={() => setTab(k)}
               className={`px-4 py-2 rounded-full transition ${tab === k ? "bg-[#d4ff3a] text-black font-medium" : "bg-white/5 text-stone-400 hover:bg-white/10"}`}
               data-testid={`proj-tab-${k}`}>
@@ -144,7 +146,7 @@ export const ProjectWorkspace = () => {
             onUpdate={load} />
         )}
 
-        {tab === "payments" && (
+        {tab === "payments" && features.escrow && (
           <PaymentsTab project={project} isDesigner={isDesigner} isClient={isClient} onUpdate={load} />
         )}
 

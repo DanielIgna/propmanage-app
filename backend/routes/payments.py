@@ -7,6 +7,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from db import db
+import feature_flags
 from deps import get_current_user, require_role
 from services import log_event
 from email_service import (
@@ -28,6 +29,7 @@ from stripe_mode import DEMO_STRIPE, PAYMENTS_AVAILABLE, STRIPE_KEY, require_pay
 @router.post("/payments/checkout-session")
 async def create_checkout_session(request_id: str, request: Request, user: dict = Depends(require_role("client"))):
     """Create Stripe Checkout session for escrow funding (real or demo)"""
+    feature_flags.require_feature("escrow")
     req = await db.requests.find_one({"_id": ObjectId(request_id), "client_id": user["id"]})
     if not req:
         raise HTTPException(404, "Request not found")
@@ -124,6 +126,7 @@ async def create_checkout_session(request_id: str, request: Request, user: dict 
 @router.get("/payments/status/{session_id}")
 async def payment_status(session_id: str, request: Request, user: dict = Depends(get_current_user)):
     """Poll Stripe Checkout status. Idempotent: only fulfills escrow once."""
+    feature_flags.require_feature("escrow")
     payment = await db.payment_transactions.find_one({"session_id": session_id})
     if not payment:
         raise HTTPException(404, "Payment session not found")

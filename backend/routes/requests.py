@@ -6,6 +6,7 @@ from bson import ObjectId
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from db import db
+import feature_flags
 from core_utils import serialize_doc
 from deps import get_current_user, require_role
 from fulfillment_birth import initial_fulfillment_fields
@@ -308,13 +309,14 @@ async def complete_work(req_id: str, user: dict = Depends(require_role("speciali
     req = await db.requests.find_one({"_id": ObjectId(req_id), "specialist_id": user["id"]})
     if not req: raise HTTPException(404, "Request not found")
     await db.requests.update_one({"_id": ObjectId(req_id)}, {"$set": {"status": "completed", "completed_at": datetime.now(timezone.utc).isoformat()}})
-    await notify(req["client_id"], "Lucrare finalizată", f"{user['name']} a marcat lucrarea '{req.get('title','')}' ca finalizată. Verifică și confirmă pentru a elibera plata.", type_="completion", link="/client")
+    await notify(req["client_id"], "Lucrare finalizată", f"{user['name']} a marcat lucrarea '{req.get('title','')}' ca finalizată. Verifică lucrarea și confirmă finalizarea.", type_="completion", link="/client")
     await log_event(req_id, "work.completed", actor=user)
     return {"ok": True}
 
 @router.post("/requests/{req_id}/escrow")
 async def place_escrow(req_id: str, amount: float, user: dict = Depends(require_role("client"))):
     """Client places funds in escrow"""
+    feature_flags.require_feature("escrow")
     req = await db.requests.find_one({"_id": ObjectId(req_id), "client_id": user["id"]})
     if not req: raise HTTPException(404, "Request not found")
     await db.requests.update_one(
@@ -325,16 +327,19 @@ async def place_escrow(req_id: str, amount: float, user: dict = Depends(require_
 
 @router.post("/requests/{req_id}/confirm")
 async def confirm_complete(req_id: str, user: dict = Depends(require_role("client"))):
-    """Client confirms - releases escrow + awards tokens"""
+    """Client confirms completion. Escrow release + tokens only when FEATURE_ESCROW / FEATURE_WALLET are on."""
     req = await db.requests.find_one({"_id": ObjectId(req_id), "client_id": user["id"]})
     if not req: raise HTTPException(404, "Request not found")
     if req.get("status") != "completed":
         raise HTTPException(400, "Work not completed yet")
     
-    amount = req.get("escrow_amount") or 0
-    # Release to specialist (95% - 5% platform fee)
+    escrow_on = feature_flags.escrow()
+    wallet_on = feature_flags.wallet()
+    amount = (req.get("escrow_amount") or 0) if escrow_on else 0
+    # Release to specialist (95% - 5% platform fee) — doar cu escrow pornit
     specialist_amount = amount * 0.95
-    if req.get("specialist_id"):
+    tokens_awarded = 100 if wallet_on else 0
+    if escrow_on and req.get("specialist_id"):
         await db.users.update_one(
             {"_id": ObjectId(req["specialist_id"])},
             {"$inc": {"wallet_balance": specialist_amount}}
@@ -347,14 +352,15 @@ async def confirm_complete(req_id: str, user: dict = Depends(require_role("clien
             "created_at": datetime.now(timezone.utc).isoformat()
         })
     
-    # Award tokens to client (+100)
-    await db.users.update_one(
-        {"_id": ObjectId(user["id"])},
-        {"$inc": {"tokens": 100}}
-    )
+    # Award tokens to client (+100) — doar cu FEATURE_WALLET
+    if wallet_on:
+        await db.users.update_one(
+            {"_id": ObjectId(user["id"])},
+            {"$inc": {"tokens": 100}}
+        )
 
-    # Referral bonus — first confirmed request triggers reward for sponsor
-    client_doc = await db.users.find_one({"_id": ObjectId(user["id"])})
+    # Referral bonus (tokeni) — doar cu FEATURE_WALLET
+    client_doc = await db.users.find_one({"_id": ObjectId(user["id"])}) if wallet_on else None
     if client_doc and client_doc.get("referrer_id") and not client_doc.get("referral_bonus_paid"):
         try:
             sponsor_oid = ObjectId(client_doc["referrer_id"])
@@ -398,7 +404,8 @@ async def confirm_complete(req_id: str, user: dict = Depends(require_role("clien
 
     await db.requests.update_one(
         {"_id": ObjectId(req_id)},
-        {"$set": {"status": "confirmed", "escrow_status": "released", "confirmed_at": datetime.now(timezone.utc).isoformat()}}
+        {"$set": {"status": "confirmed", "confirmed_at": datetime.now(timezone.utc).isoformat(),
+                  **({"escrow_status": "released"} if escrow_on else {})}}
     )
     # Value Loop (Board Decision 002 / Legea 8): închiderea lucrării îmbogățește Digital Twin —
     # garanție automată + sănătate actualizată (bounded) + documentare + PVI re-scoring
@@ -408,16 +415,25 @@ async def confirm_complete(req_id: str, user: dict = Depends(require_role("clien
         value_loop_result = await enrich_on_closure(req, user)
     except Exception as e:
         logging.warning(f"Value Loop enrichment failed: {e}")
-    await log_event(req_id, "work.confirmed", actor=user, payload={"tokens_awarded": 100, "amount_released": specialist_amount})
+    await log_event(req_id, "work.confirmed", actor=user, payload={"tokens_awarded": tokens_awarded, "amount_released": specialist_amount})
     # Notify specialist about payment
     if req.get("specialist_id"):
-        await notify(
-            req["specialist_id"],
-            "Plată eliberată",
-            f"Plata de {specialist_amount:.2f} RON a fost eliberată în contul tău pentru lucrarea '{req.get('title','')}'.",
-            type_="payment",
-            link="/specialist"
-        )
+        if escrow_on:
+            await notify(
+                req["specialist_id"],
+                "Plată eliberată",
+                f"Plata de {specialist_amount:.2f} RON a fost eliberată în contul tău pentru lucrarea '{req.get('title','')}'.",
+                type_="payment",
+                link="/specialist"
+            )
+        else:
+            await notify(
+                req["specialist_id"],
+                "Lucrare confirmată",
+                f"Clientul a confirmat finalizarea lucrării '{req.get('title','')}'.",
+                type_="completion",
+                link="/specialist"
+            )
         # Increment jobs_completed for both parties (used by tier progression)
         try:
             await db.users.update_one({"_id": ObjectId(req["specialist_id"])}, {"$inc": {"jobs_completed": 1}})
@@ -431,7 +447,7 @@ async def confirm_complete(req_id: str, user: dict = Depends(require_role("clien
             await check_tier_milestones(req["client_id"])
         except Exception:
             pass
-    return {"ok": True, "tokens_earned": 100,
+    return {"ok": True, "tokens_earned": tokens_awarded,
             "value_loop": {"pvi": (value_loop_result.get("pvi") or {}).get("score"),
                            "warranty_months": value_loop_result.get("warranty_months")}}
 
@@ -469,8 +485,9 @@ async def review_specialist(req_id: str, data: ReviewIn, user: dict = Depends(re
     
     await db.users.update_one({"_id": ObjectId(req["specialist_id"])}, {"$set": update})
 
-    # Award client +20 tokens for review
-    await db.users.update_one({"_id": ObjectId(user["id"])}, {"$inc": {"tokens": 20}})
+    # Award client +20 tokens for review — doar cu FEATURE_WALLET
+    if feature_flags.wallet():
+        await db.users.update_one({"_id": ObjectId(user["id"])}, {"$inc": {"tokens": 20}})
     # Tier milestone check after rating change
     try:
         from routes.tier_milestones import check_tier_milestones

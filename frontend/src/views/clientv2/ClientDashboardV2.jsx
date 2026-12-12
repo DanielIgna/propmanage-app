@@ -10,7 +10,8 @@ import { API } from "../DashShared";
 import { LIME } from "./ui";
 import { Sheet, ExplainSheet } from "./ui3";
 import { ThemeSwitcher } from "../../components/ThemeSwitcher";
-import { useHouseData } from "./data3";
+import { useHouseData, jobAction } from "./data3";
+import { useFeatures } from "../../lib/useFeatures";
 import { HomeV3, HomeSkeleton, HomeIntroTour } from "./HomeV3";
 import { JobsV3 } from "./JobsV3";
 import { HouseV3 } from "./HouseV3";
@@ -63,6 +64,7 @@ export default function ClientDashboardV2() {
   const [showWizard, setShowWizard] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
   const [showWallet, setShowWallet] = useState(false);
+  const features = useFeatures();
   const [showHealth, setShowHealth] = useState(false);
   const [showPropManager, setShowPropManager] = useState(false);
   const [show2FA, setShow2FA] = useState(false);
@@ -143,12 +145,12 @@ export default function ClientDashboardV2() {
           const { data } = await axios.get(`${API}/payments/status/${sessionId}`);
           if (data.payment_status === "paid") {
             await loadRequests(); await refreshUser();
-            alert(data.demo_mode ? "Plată confirmată (demo). Fondurile sunt în escrow." : "Plată confirmată! Fondurile sunt în escrow.");
+            alert(data.demo_mode ? "Plată confirmată (demo)." : "Plată confirmată!");
             window.history.replaceState(null, "", "/client"); return;
           }
           if (data.status === "expired") { alert("Sesiunea de plată a expirat."); window.history.replaceState(null, "", "/client"); return; }
           setTimeout(poll, 2000);
-        } catch { setTimeout(poll, 2500); }
+        } catch (e) { if (e?.response?.status === 404) { window.history.replaceState(null, "", "/client"); return; } setTimeout(poll, 2500); }
       };
       poll();
     } else if (params.get("payment") === "cancelled") {
@@ -165,11 +167,12 @@ export default function ClientDashboardV2() {
   }, [firstOpen?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const payEscrow = async (reqId) => {
+    if (!features.escrow) return;
     try {
       const { data } = await axios.post(`${API}/payments/checkout-session?request_id=${reqId}`);
       window.location.href = data.checkout_url;
     } catch (e) {
-      alert(e?.response?.status === 503 ? "Plățile online nu sunt disponibile încă. Te anunțăm când se activează (poți lăsa emailul în Mai mult → Plăți & portofel)." : formatApiError(e));
+      alert(e?.response?.status === 503 ? "Plățile online nu sunt disponibile încă. Te anunțăm când se activează." : formatApiError(e));
     }
   };
 
@@ -212,7 +215,7 @@ export default function ClientDashboardV2() {
       request: actions.openWizard,
       addProperty: actions.openPropManager,
       manage: actions.openPropManager,
-      pay: () => payEscrow(p.id),
+      pay: () => features.escrow && payEscrow(p.id),
       confirm: () => confirmRequest(p.id, p),
       offers: () => navigate(`/client/requests/${p.id}/offers`),
       open: () => setTimelineRequestId(p.id),
@@ -224,7 +227,7 @@ export default function ClientDashboardV2() {
       goJobs: () => go("jobs"),
       reloadRequests: loadRequests,
       notifs: actions.openNotifs,
-      wallet: actions.openWallet,
+      wallet: () => features.wallet && actions.openWallet(),
       health: actions.openHealth,
       hhUpgrade: () => navigate("/house-health/upgrade"),
       twin: actions.openTwin,
@@ -248,7 +251,7 @@ export default function ClientDashboardV2() {
 
   const data = { ...d, prop, properties, requests, notifs, offersCount };
   const unread = notifs.filter(n => !n.read).length;
-  const pendingCount = requests.filter(r => (r.status === "assigned" && !r.escrow_amount) || r.status === "completed").length;
+  const pendingCount = requests.filter(r => jobAction(r)?.kind === "pay" || r.status === "completed").length;
   const ready = loaded && d.loaded;
 
   return (
@@ -336,7 +339,7 @@ export default function ClientDashboardV2() {
             </div>
           </Sheet>
         )}
-        {showWallet && <WalletSheet user={user} onClose={() => setShowWallet(false)} />}
+        {features.wallet && showWallet && <WalletSheet user={user} onClose={() => setShowWallet(false)} />}
         {showHealth && (
           <Sheet title="House Health" onClose={() => setShowHealth(false)} tid="v2-health-sheet">
             <HouseHealthCard />

@@ -5,6 +5,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
 
 from db import db
+import feature_flags
 from core_utils import serialize_doc
 from deps import get_current_user, require_role
 from services import notify, log_event
@@ -55,7 +56,7 @@ async def open_dispute(req_id: str, data: DisputeOpenIn, user: dict = Depends(ge
     # Mark request as disputed
     await db.requests.update_one(
         {"_id": ObjectId(req_id)},
-        {"$set": {"disputed": True, "escrow_status": "frozen"}}
+        {"$set": {"disputed": True, **({"escrow_status": "frozen"} if feature_flags.escrow() else {})}}
     )
     # Notify the other party + admin (best-effort: pick first admin)
     other_user_id = req.get("specialist_id") if role == "client" else req.get("client_id")
@@ -106,7 +107,8 @@ async def resolve_dispute(dispute_id: str, data: DisputeResolveIn, user: dict = 
     req = await db.requests.find_one({"_id": ObjectId(dispute["request_id"])})
     if not req:
         raise HTTPException(404, "Request not found")
-    amount = req.get("escrow_amount") or 0
+    escrow_on = feature_flags.escrow()
+    amount = (req.get("escrow_amount") or 0) if escrow_on else 0
     client_id = req.get("client_id")
     specialist_id = req.get("specialist_id")
     
@@ -154,17 +156,18 @@ async def resolve_dispute(dispute_id: str, data: DisputeResolveIn, user: dict = 
     )
     await db.requests.update_one(
         {"_id": ObjectId(dispute["request_id"])},
-        {"$set": {"status": "confirmed", "escrow_status": "released", "disputed": False, "confirmed_at": now_iso}}
+        {"$set": {"status": "confirmed", "disputed": False, "confirmed_at": now_iso,
+                  **({"escrow_status": "released"} if escrow_on else {})}}
     )
     # Notify both parties
     if client_id:
         client_u = await db.users.find_one({"_id": ObjectId(client_id)})
-        await notify(client_id, "Dispută rezolvată", f"Dispută rezolvată. Rambursare: {client_amount:.2f} RON.", type_="dispute", link="/client")
+        await notify(client_id, "Dispută rezolvată", (f"Dispută rezolvată. Rambursare: {client_amount:.2f} RON." if escrow_on else "Disputa a fost închisă. Vezi decizia în lucrare."), type_="dispute", link="/client")
         if client_u and client_u.get("email") and client_amount > 0:
             await send_template(tpl_dispute_resolved, client_u.get("name", ""), req.get("title", ""), client_amount, "client", to=client_u["email"])
     if specialist_id:
         spec_u = await db.users.find_one({"_id": ObjectId(specialist_id)})
-        await notify(specialist_id, "Dispută rezolvată", f"Dispută rezolvată. Plată: {specialist_amount:.2f} RON.", type_="dispute", link="/specialist")
+        await notify(specialist_id, "Dispută rezolvată", (f"Dispută rezolvată. Plată: {specialist_amount:.2f} RON." if escrow_on else "Disputa a fost închisă. Vezi decizia în lucrare."), type_="dispute", link="/specialist")
         if spec_u and spec_u.get("email") and specialist_amount > 0:
             await send_template(tpl_dispute_resolved, spec_u.get("name", ""), req.get("title", ""), specialist_amount, "specialist", to=spec_u["email"])
     await log_event(dispute["request_id"], "dispute.resolved", actor=user,

@@ -12,7 +12,7 @@ const NOTICES = [
     title: "Notificare Confidențialitate — Client",
     icon: Building2,
     color: "from-blue-500 to-cyan-500",
-    summary: "Pentru proprietarii care folosesc PropManage pentru a-și gestiona imobile, lansa cereri și efectua plăți escrow.",
+    summary: "Pentru proprietarii care folosesc PropManage pentru a-și gestiona imobile, lansa cereri și plăti abonamentul House Health.",
     highlights: [
       "Cont, proprietăți, tranzacții, mesaje cu specialiști",
       "10 ani retenție facturi (obligație fiscală)",

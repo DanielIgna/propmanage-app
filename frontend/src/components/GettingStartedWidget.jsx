@@ -5,6 +5,7 @@
 // Builds on existing TierGate / experience_tier infrastructure (Phase 52).
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../auth";
+import { useFeatures } from "../lib/useFeatures";
 import {
   Sparkles, Lock, Unlock, CheckCircle2, ChevronDown, ChevronUp, X,
   Target, Award, MessageSquare, FileCheck, Crown, Zap,
@@ -74,6 +75,7 @@ const UNLOCK_HINTS = {
 export const GettingStartedWidget = ({ role }) => {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
+  const flags = useFeatures();
   const [dismissed, setDismissed] = useState(sessionStorage.getItem(DISMISS_KEY) === "1");
 
   if (!user || user === false) return null;
@@ -86,7 +88,8 @@ export const GettingStartedWidget = ({ role }) => {
   const unlockedTiers = TIER_ORDER.slice(0, myIdx + 1);
   const nextTier = TIER_ORDER[myIdx + 1];
 
-  const unlockedFeatures = unlockedTiers.flatMap(t => features[t] || []);
+  const hideKey = (f) => f.key === "wallet_topup" && !flags.wallet;
+  const unlockedFeatures = unlockedTiers.flatMap(t => features[t] || []).filter(f => !hideKey(f));
   const lockedFeatures = TIER_ORDER.slice(myIdx + 1).flatMap(t => (features[t] || []).map(f => ({ ...f, locked_at_tier: t })));
 
   const close = () => {

@@ -58,7 +58,7 @@ const translations = {
     // Sections
     "sec.problem": "Problemă", "sec.solution": "Soluție",
     "sec.experience": "Experiență Utilizator", "sec.specialist": "Experiență Specialist",
-    "sec.wallet": "Wallet & Ecosistem", "sec.twin": "Digital Twin · Core Differentiator",
+    "sec.wallet": "Beneficii & Ecosistem", "sec.twin": "Digital Twin · Core Differentiator",
     "sec.admin": "Admin & Trust", "sec.business": "Business Model",
     "sec.value": "Value Proposition", "sec.golden": "Golden Path",
     // Problem
@@ -74,7 +74,7 @@ const translations = {
     "sol.tagline": "Nu este un cost. Este o investiție.",
     "sol.p1.t": "Digital Twin", "sol.p1.d": "Replică digitală 3D a proprietății cu toate sistemele și echipamentele mapate.",
     "sol.p2.t": "Marketplace Verificat", "sol.p2.d": "Specialiști triple-verified cu rating real și garanție de servicii.",
-    "sol.p3.t": "Escrow Securizat", "sol.p3.d": "Plățile sunt protejate până când lucrarea este confirmată ca finalizată.",
+    "sol.p3.t": "Plată directă, pe etape", "sol.p3.d": "Plătești lucrarea direct specialistului, pe etapele din deviz; totul rămâne în istoricul casei.",
     "sol.p4.t": "Istoric Digital", "sol.p4.d": "Fiecare intervenție, fiecare reparație, fiecare cost — salvat permanent.",
     // CTA
     "cta.badge": "GATA DE LANSARE",
@@ -137,7 +137,7 @@ const translations = {
     // Sections
     "sec.problem": "Problem", "sec.solution": "Solution",
     "sec.experience": "User Experience", "sec.specialist": "Specialist Experience",
-    "sec.wallet": "Wallet & Ecosystem", "sec.twin": "Digital Twin · Core Differentiator",
+    "sec.wallet": "Benefits & Ecosystem", "sec.twin": "Digital Twin · Core Differentiator",
     "sec.admin": "Admin & Trust", "sec.business": "Business Model",
     "sec.value": "Value Proposition", "sec.golden": "Golden Path",
     // Problem
@@ -153,7 +153,7 @@ const translations = {
     "sol.tagline": "Not a cost. An investment.",
     "sol.p1.t": "Digital Twin", "sol.p1.d": "3D digital replica of the property with all systems and equipment mapped.",
     "sol.p2.t": "Verified Marketplace", "sol.p2.d": "Triple-verified specialists with real ratings and service guarantee.",
-    "sol.p3.t": "Secure Escrow", "sol.p3.d": "Payments are protected until the work is confirmed as completed.",
+    "sol.p3.t": "Direct, staged payment", "sol.p3.d": "You pay the specialist directly, by the stages in the estimate; everything stays in the home's history.",
     "sol.p4.t": "Digital History", "sol.p4.d": "Every intervention, every repair, every cost — saved permanently.",
     // CTA
     "cta.badge": "READY TO BUILD",

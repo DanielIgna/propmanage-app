@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useAuth, formatApiError } from "../auth";
 import { API } from "./DashShared";
+import { featuresNow } from "../lib/useFeatures";
 import { PropertyTwinModal } from "./ClientTwinViewer";
 import { pushSupported, getPushStatus, subscribeToPush, unsubscribeFromPush, ensureServiceWorker } from "../push";
 
@@ -268,7 +269,7 @@ export const SettingsPanel = () => {
         <Row
           icon={Share2}
           title="Recomandă prietenilor tăi"
-          subtitle="Trimite invitația și câștigă tokeni + Digital Twin pentru fiecare prieten care finalizează prima cerere."
+          subtitle="Trimite invitația și câștigă Digital Twin activat pentru fiecare prieten care finalizează prima cerere."
           onClick={() => setModal("referral")}
           tid="row-referral"
         />
@@ -396,8 +397,7 @@ export const SettingsPanel = () => {
       </SimpleInfoModal>}
       {modal === "support" && <SimpleInfoModal title="Centrul de suport" onClose={() => setModal(null)}>
         <div className="space-y-3 text-sm">
-          <FAQItem q="Cum funcționează escrow-ul?" a="Banii intră într-un cont securizat când plasezi plata. Sunt eliberați specialistului doar după ce confirmi finalizarea lucrării." />
-          <FAQItem q="Ce sunt tokenii?" a="Tokenii sunt recompense pe care le câștigi pentru activitate pe platformă (joburi finalizate, recenzii, referrals). 1 token = 1 RON discount pe serviciile premium." />
+          <FAQItem q="Cum plătesc o lucrare?" a="Plătești direct specialistului, pe etapele convenite în deviz, după ce verifici lucrarea. Cere factură sau chitanță pentru fiecare plată. PropManage nu încasează și nu păstrează banii pentru lucrări." />
           <FAQItem q="Ce e Digital Twin?" a="O reprezentare digitală a proprietății tale (camere, instalații, scor de sănătate). Specialiștii o folosesc pentru intervenții mai eficiente." />
           <FAQItem q="Cum deschid o dispută?" a="Pe orice lucrare în curs sau finalizată, apasă butonul 'Deschide dispută'. Un admin va media în maximum 48h." />
         </div>
@@ -1089,7 +1089,7 @@ const ReferralModal = ({ onClose }) => {
     <ModalShell title="Recomandă PropManage" onClose={onClose} tid="referral-modal">
       <p className="text-sm text-stone-300 leading-relaxed mb-4">
         Pentru fiecare prieten invitat care își <span className="text-[#d4ff3a] font-medium">finalizează prima cerere</span>,
-        primești <span className="text-[#d4ff3a] font-medium">+500 tokeni</span> și
+        primești {featuresNow().wallet && <><span className="text-[#d4ff3a] font-medium">+500 tokeni</span> și </>}
         Digital Twin <span className="text-[#d4ff3a] font-medium">activat gratuit</span> pe prima ta proprietate.
       </p>
 

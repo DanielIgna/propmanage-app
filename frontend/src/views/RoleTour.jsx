@@ -7,6 +7,15 @@ import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import { useAuth } from "../auth";
 import { API } from "./DashShared";
+import { featuresNow } from "../lib/useFeatures";
+
+// Pași legați de fluxuri puse deoparte (FEATURE_ESCROW / FEATURE_WALLET).
+const GATED_STEPS = { "client-escrow-info": "escrow", "specialist-wallet": "wallet" };
+const stepAllowed = (s) => {
+  const m = /data-tour="([^"]+)"/.exec(s.element || "");
+  const flag = m && GATED_STEPS[m[1]];
+  return !flag || featuresNow()[flag] === true;
+};
 
 // Selectors use [data-tour="..."] attributes injected into key dashboard
 // elements. If a selector is missing in the DOM (e.g. role doesn't have it),
@@ -157,7 +166,7 @@ const ROLE_STEPS = {
 
 const PER_ROLE_INTRO = {
   client: { title: "Tur ghidat · Client", description: "Hai să-ți arăt cele mai importante 5 zone din panou. Durează ~45 sec." },
-  specialist: { title: "Tur ghidat · Specialist", description: "Te ghidez prin lead-uri, wallet, KYC și Trust Score. Durează ~45 sec." },
+  specialist: { title: "Tur ghidat · Specialist", description: "Te ghidez prin lead-uri, KYC și Trust Score. Durează ~45 sec." },
   operator: { title: "Tur ghidat · Operator", description: "Îți arăt cozile de validare și sistem de dispute. Durează ~30 sec." },
   admin: { title: "Tur ghidat · Admin", description: "Îți arăt AI Health, QA Playbook, Analytics și Content Tools. Durează ~45 sec." },
 };
@@ -212,7 +221,7 @@ export const RoleTour = ({ forceStart = false }) => {
     if (!user || user === false) return;
 
     const role = user.active_view || user.role;
-    const steps = ROLE_STEPS[role] || [];
+    const steps = (ROLE_STEPS[role] || []).filter(stepAllowed);
     if (steps.length === 0) return;
 
     const intro = PER_ROLE_INTRO[role] || PER_ROLE_INTRO.client;

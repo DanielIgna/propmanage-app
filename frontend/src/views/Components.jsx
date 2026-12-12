@@ -4,6 +4,7 @@ import { motion } from "framer-motion";
 import axios from "axios";
 import { Star, Upload, X, Plus, Trash2, Edit2, Building2, Box } from "lucide-react";
 import { formatApiError } from "../auth";
+import { featuresNow } from "../lib/useFeatures";
 
 const API = `${process.env.NEXT_PUBLIC_BACKEND_URL}/api`;
 
@@ -133,7 +134,7 @@ export const ReviewModal = ({ requestId, specialistName, onClose, onSubmitted })
         <div className="flex gap-2">
           <button onClick={onClose} className="flex-1 py-3 bg-white/5 rounded-xl text-sm" data-testid="review-skip">Mai târziu</button>
           <button onClick={submit} disabled={loading} className="flex-1 btn-accent py-3 rounded-xl text-sm font-medium" data-testid="review-submit">
-            {loading ? "..." : "Trimite (+20 tokeni)"}
+            {loading ? "..." : featuresNow().wallet ? "Trimite (+20 tokeni)" : "Trimite"}
           </button>
         </div>
       </motion.div>

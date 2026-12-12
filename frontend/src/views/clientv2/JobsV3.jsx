@@ -98,12 +98,12 @@ export const JobsV3 = ({ requests, act, initialFilter, offersCount = 0, firstOpe
   const active = reqs.filter(r => r.status !== "confirmed");
   const history = reqs.filter(r => r.status === "confirmed");
   const match = (r) => !q || r.title.toLowerCase().includes(q.toLowerCase()) || (r.specialist_name || "").toLowerCase().includes(q.toLowerCase());
-  const filtered = active.filter(r => match(r) && (filter === "all" || stageOf(r)?.id === filter || (filter === "pay" && r.status === "assigned" && !r.escrow_amount) || (filter === "confirm" && r.status === "completed") || (filter === "offers" && r.status === "open")));
+  const filtered = active.filter(r => match(r) && (filter === "all" || stageOf(r)?.id === filter || (filter === "pay" && jobAction(r)?.kind === "pay") || (filter === "confirm" && r.status === "completed") || (filter === "offers" && r.status === "open")));
   const actionable = filtered.filter(r => jobAction(r, oc(r))?.urgent).sort((a, b) => (a.status === "completed" ? -1 : 1) - (b.status === "completed" ? -1 : 1));
   const others = filtered.filter(r => !jobAction(r, oc(r))?.urgent);
 
   if (reqs.length === 0) {
-    return <div className="px-5 lg:px-0 lg:max-w-2xl"><Empty icon={ClipboardList} title="Nicio lucrare încă" body="Solicită primul serviciu — durează 1 minut. Specialiști verificați, plată protejată." cta="Solicită un serviciu" onCta={() => act("request")} tid="v2-jobs-empty" /></div>;
+    return <div className="px-5 lg:px-0 lg:max-w-2xl"><Empty icon={ClipboardList} title="Nicio lucrare încă" body="Solicită primul serviciu — durează 1 minut. Specialiști verificați, plata direct către specialist." cta="Solicită un serviciu" onCta={() => act("request")} tid="v2-jobs-empty" /></div>;
   }
 
   return (

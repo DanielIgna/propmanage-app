@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import axios from "axios";
 import {
   Building2, ArrowRight, CheckCircle2, MapPin, Users, TrendingUp,
-  ShieldCheck, Sparkles, Zap, Wallet, Award, Cpu, Send, Loader2, AlertCircle,
+  ShieldCheck, Sparkles, Zap, Award, Cpu, Send, Loader2, AlertCircle,
 } from "lucide-react";
 import { useDynamicSEO } from "../lib/useDynamicSEO";
 

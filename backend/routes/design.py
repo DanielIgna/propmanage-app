@@ -6,6 +6,7 @@ from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException
 
 from db import db
+import feature_flags
 from fulfillment_birth import initial_fulfillment_fields
 from fulfillment_commit import MULTI_OFFER
 from deps import require_role
@@ -70,7 +71,7 @@ async def create_design_concept_request(data: DesignConceptIn, user: dict = Depe
     rooms_count = len(data.room_ids)
     full_price = DESIGN_CONCEPT_PRICE_PER_ROOM * rooms_count
     max_token_discount = full_price * (DESIGN_MAX_TOKEN_DISCOUNT_PCT / 100)
-    tokens_to_use = max(0, min(data.tokens_to_use, int(max_token_discount), user.get("tokens", 0)))
+    tokens_to_use = max(0, min(data.tokens_to_use, int(max_token_discount), user.get("tokens", 0))) if feature_flags.wallet() else 0
     final_price = full_price - tokens_to_use
 
     # Snapshot room details for the request
@@ -194,6 +195,7 @@ async def create_phase_quote(data: DesignPhaseQuoteIn, user: dict = Depends(requ
 @router.post("/design/phase-accept")
 async def accept_phase_quote(data: DesignPhaseAcceptIn, request_id: str, user: dict = Depends(require_role("client"))):
     """Client accepts a phase quote — funds escrow from wallet (or via Stripe in future)."""
+    feature_flags.require_feature("escrow")
     req = await db.requests.find_one({"_id": ObjectId(request_id), "client_id": user["id"]})
     if not req:
         raise HTTPException(404, "Cerere inexistentă")
@@ -225,6 +227,7 @@ async def accept_phase_quote(data: DesignPhaseAcceptIn, request_id: str, user: d
 @router.post("/design/phase-complete")
 async def complete_phase(data: DesignPhaseAcceptIn, request_id: str, user: dict = Depends(require_role("client"))):
     """Client confirms phase completion — releases escrow to specialist wallet (95/5 split)."""
+    feature_flags.require_feature("escrow")
     req = await db.requests.find_one({"_id": ObjectId(request_id), "client_id": user["id"]})
     if not req:
         raise HTTPException(404, "Cerere inexistentă")

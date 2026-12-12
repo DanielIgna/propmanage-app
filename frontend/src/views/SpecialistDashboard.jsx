@@ -32,6 +32,7 @@ import { SpecialistBenefitsCard } from "../components/pb/PbEverywhere";
 import { SpecialistCampaigns } from "../components/SpecialistCampaigns";
 import { BetaFeedbackEntry } from "../components/BetaFeedbackWidget";
 import { SpecialistEntryHome } from "./dashboard/SpecialistEntryHome";
+import { featuresNow } from "../lib/useFeatures";
 
 export const SpecialistDashboard = () => {
   const { user, refreshUser } = useAuth();
@@ -383,7 +384,7 @@ export const SpecialistDashboard = () => {
                   <div className="font-semibold text-sm md:text-base flex-1 min-w-0">{r.title}</div>
                   <StatusBadge status={r.status} />
                 </div>
-                <div className="text-[11px] text-stone-500 mb-3">{r.client_name} · {r.escrow_amount ? `${r.escrow_amount} RON escrow` : "—"}</div>
+                <div className="text-[11px] text-stone-500 mb-3">{r.client_name}{r.escrow_amount > 0 && featuresNow().escrow ? ` · ${r.escrow_amount} RON escrow` : ""}</div>
                 {r.property_address && (
                   <div className="mb-3"><NavigateButtons address={r.property_address} compact /></div>
                 )}

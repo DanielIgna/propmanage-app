@@ -254,6 +254,13 @@ def tpl_trust_badge_invite(name: str) -> dict:
 
 
 
+def _dispute_funds_line() -> str:
+    import feature_flags
+    if feature_flags.escrow():
+        return "<p>Fondurile din escrow sunt înghețate până la rezolvarea cazului de către echipa noastră.</p>"
+    return "<p>Echipa noastră analizează cazul și vă contactează pe amândoi. PropManage nu păstrează bani pentru lucrări: plata se face direct între client și specialist.</p>"
+
+
 def tpl_dispute_opened(recipient_name: str, request_title: str, opened_by_role: str, reason: str, role_path: str) -> dict:
     body = f"""
       <p>Bună {recipient_name},</p>
@@ -262,7 +269,7 @@ def tpl_dispute_opened(recipient_name: str, request_title: str, opened_by_role: 
         <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#fbbf24; margin-bottom:6px;">Motiv invocat</div>
         <div style="color:#e5e5e5; font-style:italic;">"{reason}"</div>
       </div>
-      <p>Fondurile din escrow sunt înghețate până la rezolvarea cazului de către echipa noastră.</p>
+      {_dispute_funds_line()}
       <p>Te poți pregăti adunând dovezi (poze, mesaje, facturi) și prezentând perspectiva ta pe chat-ul lucrării.</p>
     """
     return {"subject": f"Dispută deschisă: {request_title}", "html": _layout("Dispută în analiză", "Echipa va media cazul.", body, f"{APP_URL}/{role_path}", "Deschide lucrarea")}
@@ -280,6 +287,13 @@ def tpl_dispute_resolved(recipient_name: str, request_title: str, amount: float,
       <p>Suma a fost virată în portofelul tău PropManage și este disponibilă imediat.</p>
     """
     return {"subject": f"Dispută rezolvată: {request_title}", "html": _layout("Dispută rezolvată", "Decizia de mediere a fost finalizată.", body, f"{APP_URL}/{role}", "Vezi portofelul")}
+
+
+def _phase_payment_line() -> str:
+    import feature_flags
+    if feature_flags.escrow():
+        return "<p>Acceptând oferta, suma va fi păstrată în escrow și eliberată specialistului doar după ce confirmi finalizarea fazei.</p>"
+    return "<p>Plata pentru fază se face direct specialistului, conform devizului acceptat. PropManage nu păstrează bani pentru lucrări.</p>"
 
 
 def tpl_design_phase_quote(client_name: str, specialist_name: str, request_title: str, phase_name: str, price: float, days: int, description: str) -> dict:
@@ -303,7 +317,7 @@ def tpl_design_phase_quote(client_name: str, specialist_name: str, request_title
         </tr>
       </table>
       <p style="color:#a8a8b0; font-size:13px;">{description}</p>
-      <p>Acceptând oferta, suma va fi păstrată în escrow și eliberată specialistului doar după ce confirmi finalizarea fazei.</p>
+      {_phase_payment_line()}
     """
     return {"subject": f"Ofertă fază nouă: {phase_name}", "html": _layout("Nouă ofertă de fază", f"{specialist_name} a trimis o ofertă.", body, f"{APP_URL}/client", "Vezi oferta")}
 

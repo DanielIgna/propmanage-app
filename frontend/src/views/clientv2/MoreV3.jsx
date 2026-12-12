@@ -1,4 +1,4 @@
-// MAI MULT — tot ce nu e zilnic: Beneficii · Plăți & portofel · Cont & setări · Copilot detalii · Explorează.
+// MAI MULT — tot ce nu e zilnic: Beneficii · (Plăți & portofel doar cu FEATURE_WALLET) · Cont & setări · Copilot detalii · Explorează.
 // Pe mobil: pagină cu rânduri mari (o mână). Pe desktop: aceleași blocuri în două coloane.
 import React, { useState } from "react";
 import axios from "axios";
@@ -15,6 +15,7 @@ import { SettingsPanel } from "../SettingsPanel";
 import { PropBenefitsHub } from "../../components/PropBenefitsHub";
 import { PaymentsWaitlist } from "../../components/PaymentsWaitlist";
 import { HouseCopilot } from "../../components/copilot/HouseCopilot";
+import { useFeatures } from "../../lib/useFeatures";
 
 const topupCheckout = (amt, setBusy, setUnavailable) => {
   if (!amt || amt <= 0 || amt > 50000) return alert("Sumă invalidă (1-50.000 RON)");
@@ -88,6 +89,7 @@ const WalletCard = ({ user, act }) => {
 };
 
 export const MoreV3 = ({ d, user, go, act, section, prop }) => {
+  const features = useFeatures();
   const { isDark, toggleTheme } = useTheme();
   const [adv, setAdv] = useState(false);
   const [copilot, setCopilot] = useState(false);
@@ -104,7 +106,7 @@ export const MoreV3 = ({ d, user, go, act, section, prop }) => {
     <div className="px-5 lg:px-0 space-y-4 lg:grid lg:grid-cols-2 lg:gap-5 lg:space-y-0 lg:items-start" data-testid="v2-settings-view">
       <div className="space-y-4">
         <Benefits d={d} go={go} act={act} />
-        <WalletCard user={user} act={act} />
+        {features.wallet && <WalletCard user={user} act={act} />}
         <Card tid="v3-more-settings">
           <Overline>Cont & setări</Overline>
           <div className="mt-2 space-y-1.5">

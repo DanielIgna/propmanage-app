@@ -121,7 +121,7 @@ async def trust_stats() -> dict:
     # --- Compliance / trust signals (static facts) ---
     out["compliance"] = {
         "gdpr_dsar_sla_days": 30,
-        "escrow_provider": "Stripe (PCI-DSS Level 1)",
+        "payments_provider": "Stripe (PCI-DSS Level 1)",
         "data_residency": "EU (Frankfurt)",
         "encryption_at_rest": True,
         "encryption_in_transit": True,

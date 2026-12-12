@@ -124,7 +124,7 @@ export const OfferApplyForm = ({ requestId, onClose, onSubmit }) => {
         {error && <div className="text-xs text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" data-testid="offer-error">{error}</div>}
         <button onClick={submit} disabled={submitting || total < 5} className="btn-accent w-full py-3 rounded-xl text-sm font-medium disabled:opacity-50 flex items-center justify-center gap-2" data-testid="offer-submit">
           {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <DollarSign className="w-4 h-4" />}
-          Trimite oferta ({total} RON din wallet)
+          Trimite oferta
         </button>
       </div>
     </div>

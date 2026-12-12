@@ -20,7 +20,7 @@ const COMP_DESCRIPTIONS = {
   api: "Endpoint-urile principale ale platformei",
   database: "Stocarea datelor utilizatorilor și tranzacțiilor",
   ai_concierge: "Asistentul AI pentru recomandări și suport",
-  payments: "Procesare plăți escrow și taxe de lead",
+  payments: "Procesare plăți",
   email: "Notificări tranzacționale și rezumate zilnice",
   authentication: "Login email/parolă și Google OAuth",
   push_notifications: "Alerte browser/mobile pentru lead-uri și update-uri",

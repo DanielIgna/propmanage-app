@@ -96,7 +96,7 @@ export const PostJobGrowthLoop = ({ job, onClose }) => {
         <Row icon={Heart} done={recSent} testid="pjl-recommend"
           title={recSent ? "Recomandarea ta e în comunitate 🤝" : `Recomandă lucrarea lui ${firstName} comunității`}
           subtitle={recSent
-            ? "Când recomandarea produce o lucrare confirmată, primești un Beneficiu Comunitate în portofel."
+            ? "Când recomandarea produce o lucrare confirmată, primești un Beneficiu Comunitate în contul tău."
             : "Spune de ce îl recomanzi — AI clasifică recomandarea, iar când produce o lucrare confirmată primești un Beneficiu Comunitate."}
           action={!recSent && (
             <div className="w-full space-y-2">

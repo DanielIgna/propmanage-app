@@ -272,7 +272,7 @@ export const DisputeResolveModal = ({ dispute, onClose, onResolved }) => {
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div><span className="text-stone-500">Client:</span> {dispute.client_name || "—"}</div>
             <div><span className="text-stone-500">Specialist:</span> {dispute.specialist_name || "—"}</div>
-            <div><span className="text-stone-500">Escrow:</span> {amount.toFixed(2)} RON</div>
+            {amount > 0 && <div><span className="text-stone-500">Escrow:</span> {amount.toFixed(2)} RON</div>}
             <div><span className="text-stone-500">Deschis de:</span> {dispute.opened_by_role}</div>
           </div>
           <div className="mt-3 text-xs">
@@ -428,7 +428,7 @@ export const OpenDisputeModal = ({ requestId, requestTitle, onClose, onOpened })
 
         <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 mb-4">
           <div className="text-[11px] text-amber-300">
-            ⚠ Deschiderea unei dispute îngheață fondurile din escrow. Un administrator va analiza cazul și va decide distribuirea fondurilor.
+            ⚠ Un administrator PropManage va analiza cazul și vă va propune o soluție. PropManage nu deține bani pentru lucrări.
           </div>
         </div>
 

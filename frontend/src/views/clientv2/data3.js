@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import axios from "axios";
 import { API } from "../DashShared";
+import { featuresNow, loadFeatures } from "../../lib/useFeatures";
 
 const get = (url) => axios.get(url).then(r => r.data).catch(() => null);
 
@@ -10,7 +11,8 @@ export function useHouseData(prop) {
   const propId = prop?.id || null;
 
   const load = useCallback(async () => {
-    const [copilot, journey, engagement, opps, hh, maint, wallet, pulse, rules] = await Promise.all([
+    const [, copilot, journey, engagement, opps, hh, maint, wallet, pulse, rules] = await Promise.all([
+      loadFeatures(),
       get(`${API}/copilot/dashboard`), get(`${API}/journey/house`), get(`${API}/engagement/summary`), get(`${API}/client/opportunities`),
       get(`${API}/house-health/dashboard`), get(`${API}/maintenance/tasks`), get(`${API}/benefits/wallet`), get(`${API}/benefits/pulse`), get(`${API}/ui-rules/my`),
     ]);
@@ -51,10 +53,12 @@ export const stageOf = (r) => STAGES.find(s => s.statuses.includes(r.status)) ||
 
 // Ce trebuie să facă utilizatorul pentru o lucrare (o singură acțiune clară)
 export const jobAction = (r, offersCount = 0) => {
-  if (r.status === "assigned" && !r.escrow_amount) return { kind: "pay", urgent: true, label: "Plătește avansul", why: `${r.specialist_name || "Specialistul"} e pregătit · banii rămân protejați până confirmi` };
-  if (r.status === "completed") return { kind: "confirm", urgent: true, label: "Confirmă lucrarea", why: "Specialistul a marcat lucrarea finalizată — confirmă ca să eliberezi plata" };
+  // Escrow pus deoparte (FEATURE_ESCROW): fără „Plătește avansul"; plata se face direct specialistului.
+  const escrowOn = featuresNow().escrow;
+  if (escrowOn && r.status === "assigned" && !r.escrow_amount) return { kind: "pay", urgent: true, label: "Plătește avansul", why: `${r.specialist_name || "Specialistul"} e pregătit · banii rămân protejați până confirmi` };
+  if (r.status === "completed") return { kind: "confirm", urgent: true, label: "Confirmă finalizarea", why: escrowOn ? "Specialistul a marcat lucrarea finalizată — confirmă ca să eliberezi plata" : "Specialistul a marcat lucrarea finalizată — verifică și confirmă" };
   if (r.status === "open") return { kind: "offers", urgent: offersCount > 0, label: offersCount > 0 ? `Compară ${offersCount} oferte` : "Vezi ofertele", why: offersCount > 0 ? "Specialiștii așteaptă răspunsul tău" : "Așteptăm ofertele specialiștilor" };
-  if (r.status === "assigned") return { kind: "open", urgent: false, label: "Istoric", why: `${r.specialist_name || "Specialist"} · avans plătit, urmează execuția` };
+  if (r.status === "assigned") return { kind: "open", urgent: false, label: "Istoric", why: escrowOn ? `${r.specialist_name || "Specialist"} · avans plătit, urmează execuția` : "Specialistul e pregătit · stabiliți începerea lucrării" };
   if (r.status === "in_progress") return { kind: "open", urgent: false, label: "Istoric", why: `${r.specialist_name || "Specialistul"} lucrează acum` };
   return null;
 };
@@ -64,11 +68,12 @@ export function buildTodo(d) {
   const reqs = d.requests || [];
   const items = [];
   const done = reqs.filter(r => r.status === "completed");
-  const pay = reqs.filter(r => r.status === "assigned" && !r.escrow_amount);
+  const escrowOn = featuresNow().escrow;
+  const pay = escrowOn ? reqs.filter(r => r.status === "assigned" && !r.escrow_amount) : [];
   const open = reqs.filter(r => r.status === "open");
   const overdue = (d.maint || []).filter(t => t.status === "overdue");
   const oc = d.offersCount || 0;
-  if (done[0]) items.push({ id: "confirm", tone: "lime", title: `«${done[0].title}» e gata de confirmat`, sub: "Confirmi și plata se eliberează către specialist.", cta: "Confirmă", kind: "confirm", req: done[0], more: done.length - 1, moreLabel: "de confirmat" });
+  if (done[0]) items.push({ id: "confirm", tone: "lime", title: `«${done[0].title}» e gata de confirmat`, sub: escrowOn ? "Confirmi și plata se eliberează către specialist." : "Specialistul a marcat lucrarea gata — verifică și confirmă finalizarea.", cta: "Confirmă finalizarea", kind: "confirm", req: done[0], more: done.length - 1, moreLabel: "de confirmat" });
   if (pay[0]) items.push({ id: "pay", tone: "amber", title: `Avans de plătit la «${pay[0].title}»`, sub: `${pay[0].specialist_name || "Specialistul"} e pregătit · plata rămâne protejată (escrow) până confirmi.`, cta: "Plătește", kind: "pay", req: pay[0], more: pay.length - 1, moreLabel: "așteaptă avansul" });
   if (open[0]) items.push({ id: "offers", tone: "sky", title: oc > 0 ? `${oc} oferte la «${open[0].title}»` : `«${open[0].title}» așteaptă oferte`, sub: oc > 0 ? "Specialiștii așteaptă răspunsul tău — compară și alege." : "Te anunțăm când primești oferte de la specialiști verificați.", cta: oc > 0 ? "Compară" : "Vezi cererea", kind: "offers", req: open[0], more: open.length - 1, moreLabel: "cereri deschise" });
   if (overdue[0]) items.push({ id: "maint", tone: "rose", title: `Revizie depășită: ${overdue[0].title}`, sub: "Solicită oferta în 1 click — taskul se reprogramează după finalizare.", cta: "Solicită", kind: "maint", task: overdue[0], more: overdue.length - 1, moreLabel: "revizii depășite" });

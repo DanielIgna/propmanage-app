@@ -143,7 +143,7 @@ const HouseHealthUpgradePage = () => {
 };
 
 const PlanCard = ({ plan, featured, busy, onSubscribe }) => {
-  const periodLabel = plan.billing_period === "yearly" ? "365 de zile de acces" : "30 de zile de acces";
+  const periodLabel = plan.billing_period === "yearly" ? "Plată unică · 365 de zile de acces" : "Plată unică · 30 de zile de acces";
   return (
     <div
       data-testid={`hh-plan-card-${plan.slug}`}

@@ -3,10 +3,12 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import { Target, Send, CheckCircle2, Wallet, TrendingUp, TrendingDown, Sparkles, ArrowRight, Scale } from "lucide-react";
 import { API } from "./DashShared";
+import { useFeatures } from "../lib/useFeatures";
 import { CARD, DSBadge } from "../design-system";
 
 export const SpecialistCockpit = ({ onGo }) => {
   const [data, setData] = useState(null);
+  const features = useFeatures();
 
   useEffect(() => {
     axios.get(`${API}/specialist/cockpit`).then(r => setData(r.data)).catch(() => {});
@@ -30,7 +32,7 @@ export const SpecialistCockpit = ({ onGo }) => {
             </span>
           )}
         </div>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className={`grid grid-cols-2 ${features.wallet ? "lg:grid-cols-4" : "lg:grid-cols-3"} gap-3`}>
           {[
             [Target, "Lead-uri pe categoria ta", p.leads_matched, "opportunities", "spec-pipe-leads"],
             [Send, "Lucrări în derulare", p.offers_active, "jobs", "spec-pipe-active"],
@@ -43,6 +45,7 @@ export const SpecialistCockpit = ({ onGo }) => {
               <div className="mt-1 text-[10px] font-bold uppercase text-slate-400 leading-tight">{label}</div>
             </button>
           ))}
+          {features.wallet && (
           <div className="rounded-xl p-3 bg-[#ccff00]/10 border border-[#ccff00]/25" data-testid="spec-pipe-money">
             <Wallet className="w-4 h-4" style={{ color: "var(--pm-accent-ink, #3f6212)" }} />
             <div className="mt-1.5 xos-num text-3xl text-slate-900 dark:text-white leading-none">{m.this_month.toLocaleString("ro")} <span className="text-xs font-bold">RON</span></div>
@@ -55,6 +58,7 @@ export const SpecialistCockpit = ({ onGo }) => {
               )}
             </div>
           </div>
+          )}
         </div>
       </div>
 

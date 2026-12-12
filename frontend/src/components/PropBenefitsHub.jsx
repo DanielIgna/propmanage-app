@@ -78,7 +78,7 @@ export const PropBenefitsHub = () => {
     setClaiming(cid); setMsg(null);
     try {
       await axios.post(`${API}/benefits/claim/${cid}`);
-      setMsg({ ok: true, text: "Beneficiul e acum în portofelul tău. 🎉" });
+      setMsg({ ok: true, text: "Beneficiul e acum în lista ta de beneficii. 🎉" });
       load();
     } catch (e) {
       setMsg({ ok: false, text: e?.response?.data?.detail?.error || e?.response?.data?.detail || "Nu s-a putut activa beneficiul." });
@@ -184,7 +184,7 @@ export const PropBenefitsHub = () => {
       {wallet && (
         <div data-testid="pb-wallet">
           <div className="flex items-center gap-2 mb-2">
-            <div className="text-xs font-black uppercase tracking-wider text-slate-400 flex-1">Portofelul de beneficii</div>
+            <div className="text-xs font-black uppercase tracking-wider text-slate-400 flex-1">Beneficiile tale</div>
             {["available", "used", "expired"].map(t => (
               <button key={t} onClick={() => setWalletTab(t)}
                 className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${walletTab === t ? "bg-slate-900 text-white" : "bg-slate-50 text-slate-400"}`}

@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from db import db
+import feature_flags
 from core_utils import serialize_doc
 from deps import get_current_user
 
@@ -44,6 +45,7 @@ class TopupCheckoutIn(BaseModel):
 @router.post("/wallet/topup-checkout-session")
 async def topup_checkout_session(data: TopupCheckoutIn, request: Request, user: dict = Depends(get_current_user)):
     """Create Stripe Checkout session for wallet topup. Returns demo URL in DEMO mode."""
+    feature_flags.require_feature("wallet")
     # Prefer client-supplied origin (set from window.location.origin) — bypasses k8s ingress rewrites.
     origin = (data.origin or "").rstrip("/") or request.headers.get("origin", "").rstrip("/") or request.headers.get("referer", "").rstrip("/")
     if not origin:
@@ -107,6 +109,7 @@ async def topup_checkout_session(data: TopupCheckoutIn, request: Request, user: 
 @router.get("/wallet/topup-status/{session_id}")
 async def topup_status(session_id: str, request: Request, user: dict = Depends(get_current_user)):
     """Poll status of a wallet topup session; idempotently credit the wallet on first paid."""
+    feature_flags.require_feature("wallet")
     payment = await db.payment_transactions.find_one({"session_id": session_id, "client_id": user["id"], "type": "wallet_topup"})
     if not payment:
         raise HTTPException(404, "Topup session not found")

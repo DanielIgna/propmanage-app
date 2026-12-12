@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, Query
 from pydantic import BaseModel, Field
 
 from db import db
+import feature_flags
 from core_utils import (
     clear_cookie,
     hash_password, verify_password, create_access_token, create_refresh_token,
@@ -907,7 +908,7 @@ async def referral_info(user: dict = Depends(get_current_user)):
         "user_id": uid,
         "referred_total": referred,
         "converted_total": converted,
-        "tokens_per_conversion": 500,
+        "tokens_per_conversion": 500 if feature_flags.wallet() else 0,
         "referral_url": f"/register?ref={uid}",
     }
 

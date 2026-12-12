@@ -39,3 +39,34 @@ def snapshot() -> dict:
         "ENABLE_RESOURCE_MONITOR": resource_monitor(),
         "ENABLE_WEBSOCKET_CHAT": websocket_chat(),
     }
+
+
+# ── Fluxuri de plată puse deoparte (escrow, Wallet / tokeni) ─────────────────
+# Implicit OFF. Citite la fiecare apel (ca STRIPE_ENABLED_SCOPES), fără reîncărcare.
+# Chiar și pornite, plata Stripe pe acel flux rămâne închisă dacă scope-ul nu e
+# în STRIPE_ENABLED_SCOPES (vezi stripe_mode.require_payments).
+# Detalii și pașii de reactivare: docs/pus-deoparte-escrow.md
+FEATURE_UNAVAILABLE_MSG = "Funcție indisponibilă momentan."
+
+
+def escrow() -> bool:
+    """Escrow pe cereri, pe tranșe (milestones), pe fazele de design + garanția de 30 de zile."""
+    return enabled("FEATURE_ESCROW")
+
+
+def wallet() -> bool:
+    """Portofel (alimentare, sold, plată din sold) și tokeni ca plată / recompensă."""
+    return enabled("FEATURE_WALLET")
+
+
+def require_feature(name: str) -> None:
+    """404 cu mesaj neutru când fluxul e oprit; se apelează înainte de orice scriere."""
+    from fastapi import HTTPException
+    checks = {"escrow": escrow, "wallet": wallet}
+    if not checks[name]():
+        raise HTTPException(404, FEATURE_UNAVAILABLE_MSG)
+
+
+def public_features() -> dict:
+    """Ce poate afișa frontend-ul (fără detalii de configurare)."""
+    return {"escrow": escrow(), "wallet": wallet()}

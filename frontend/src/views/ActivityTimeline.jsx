@@ -13,7 +13,7 @@ import { API } from "./DashShared";
 const EVENT_CONFIG = {
   "request.created":           { icon: FileText,    color: "text-cyan-300",    bg: "bg-cyan-500/15 border-cyan-500/30",       label: "Cerere creată" },
   "request.accepted":          { icon: Wrench,      color: "text-amber-300",   bg: "bg-amber-500/15 border-amber-500/30",     label: "Specialist acceptat" },
-  "escrow.paid":               { icon: CreditCard,  color: "text-emerald-300", bg: "bg-emerald-500/15 border-emerald-500/30", label: "Plată în escrow" },
+  "escrow.paid":               { icon: CreditCard,  color: "text-emerald-300", bg: "bg-emerald-500/15 border-emerald-500/30", label: "Plată înregistrată" },
   "work.started":              { icon: Wrench,      color: "text-blue-300",    bg: "bg-blue-500/15 border-blue-500/30",       label: "Lucrare pornită" },
   "work.completed":            { icon: CheckCircle2,color: "text-purple-300",  bg: "bg-purple-500/15 border-purple-500/30",   label: "Lucrare finalizată" },
   "work.confirmed":            { icon: Award,       color: "text-[#d4ff3a]",   bg: "bg-[#d4ff3a]/15 border-[#d4ff3a]/30",     label: "Confirmat + plată eliberată" },
@@ -326,7 +326,7 @@ const Field = ({ label, children }) => (
 const ACTION_LABELS = {
   "request.created":                 "a creat solicitarea",
   "request.accepted":                "a acceptat",
-  "escrow.paid":                     "a plătit escrow",
+  "escrow.paid":                     "a înregistrat o plată",
   "work.started":                    "a pornit lucrarea",
   "work.completed":                  "a marcat finalizată",
   "work.confirmed":                  "a confirmat & eliberat plata",

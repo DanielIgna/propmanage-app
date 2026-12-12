@@ -3,7 +3,7 @@
  *
  * Toast global (Sonner) care apare când o cerere backend răspunde 402.
  * User-ul NU vede "HTTP 402" sau "entitlement_required" — vede un mesaj scurt
- * cu CTA "Activează Basic — 9 €/lună" (sau echivalent pentru Pro).
+ * cu CTA "Activează Basic — 9 € · 30 de zile" (sau echivalent pentru Pro).
  *
  * Se montează o singură dată în App. Ascultă `pm:entitlement_denied` (emis de
  * interceptor-ul axios din auth.js).
