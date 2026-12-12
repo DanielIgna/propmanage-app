@@ -120,3 +120,9 @@ export function getNextTierProgress(user) {
     allDone: requirements.every((r) => r.done),
   };
 }
+
+// Etichete în română pentru nivelurile specialiștilor (codurile rămân în baza de date).
+const TIER_LABELS_RO = {
+  ENTRY: "Început", JUNIOR: "Junior", VERIFIED: "Verificat", ADVANCED: "Avansat", PREMIUM: "Premium", ELITE: "Elită",
+};
+export const tierLabel = (tier) => TIER_LABELS_RO[String(tier || "ENTRY").toUpperCase()] || tier;

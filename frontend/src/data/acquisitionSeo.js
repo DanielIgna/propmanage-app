@@ -103,7 +103,7 @@ export const ACQUISITION_PAGES = {
     h1: "Găsește clienți ca specialist pe PropManage",
     title: "Devino specialist PropManage: primești clienți, gratuit | Înregistrare",
     description: "Înregistrează-te gratuit ca specialist și primești cereri reale de la proprietari. Profil verificat, cereri reale, fără costuri de start.",
-    intro: "PropManage îți aduce clienți fără să îi cauți la rece. Proprietarii postează cereri, iar tu primești lead-uri relevante pentru meseria ta. Profilul verificat îți crește încrederea, iar plătești direct specialistului, pe etape convenite.",
+    intro: "PropManage îți aduce clienți fără să îi cauți la rece. Proprietarii postează cereri, iar tu primești cereri relevante pentru meseria ta. Profilul verificat îți crește încrederea, iar plătești direct specialistului, pe etape convenite.",
     cta: CTA_SPECIALIST,
     sections: [
       {

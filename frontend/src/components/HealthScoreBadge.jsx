@@ -22,7 +22,7 @@ export const HealthScoreBadge = ({ health, size = "md", showLabel = true, withDe
         type="button"
         className={`inline-flex items-center gap-1.5 ${isSm ? "px-1.5 py-0.5 text-[9px]" : "px-2 py-0.5 text-[10px]"} rounded-full ${s.bg} ${s.text} ring-1 ${s.ring} uppercase tracking-wider font-bold ${withDetails ? "hover:brightness-125" : ""}`}
         data-testid={`health-badge-${health.tier}`}
-        title={`Health Score: ${health.score}/100`}
+        title={`Scor de încredere: ${health.score}/100`}
       >
         <span className={`w-1.5 h-1.5 rounded-full ${s.dot}`} />
         {showLabel && <span>{health.label}</span>}
@@ -35,7 +35,7 @@ export const HealthScoreBadge = ({ health, size = "md", showLabel = true, withDe
           <div onClick={(e) => e.stopPropagation()} className="bg-stone-900 border border-white/10 rounded-2xl p-5 w-full max-w-sm" data-testid="health-detail-modal">
             <div className="flex items-start justify-between mb-3">
               <div>
-                <div className="text-[10px] uppercase tracking-[0.16em] text-stone-500 font-semibold">Health Score</div>
+                <div className="text-[10px] uppercase tracking-[0.16em] text-stone-500 font-semibold">Scor de încredere</div>
                 <div className={`text-3xl font-serif ${s.text}`}>{health.score}<span className="text-base text-stone-500">/100</span></div>
                 <div className={`text-xs ${s.text} mt-0.5 font-medium`}>{health.label}</div>
               </div>

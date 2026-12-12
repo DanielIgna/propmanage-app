@@ -75,7 +75,7 @@ const HouseHealthUpgradePage = () => {
         <p className="text-stone-400 max-w-2xl mb-8">
           Modulul Premium <span className="text-emerald-300 font-semibold">House Health</span> îți oferă acces la
           evaluări tehnice de la specialiști verificați, scor de sănătate al proprietății, recomandări personalizate
-          și automatizare lead-uri în marketplace cu comision redus.
+          și cereri prioritare în marketplace cu comision redus.
         </p>
         <div className="mb-8 p-5 rounded-3xl bg-white/[0.03] border border-white/10" data-testid="hh-ecosystem-flow">
           <EcosystemFlow dark compact activeKey="house_health" />

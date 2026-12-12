@@ -23,7 +23,7 @@ const COMP_DESCRIPTIONS = {
   payments: "Procesare plăți",
   email: "Notificări tranzacționale și rezumate zilnice",
   authentication: "Login email/parolă și Google OAuth",
-  push_notifications: "Alerte browser/mobile pentru lead-uri și update-uri",
+  push_notifications: "Alerte în browser și pe telefon pentru cereri și noutăți",
 };
 
 const COMP_META = {
@@ -278,7 +278,7 @@ const STATUS_META = {
 
 const COMP_LABELS_COMPACT = {
   api: "API", database: "DB", ai_concierge: "AI", payments: "Plăți",
-  email: "Email", authentication: "Auth", push_notifications: "Push",
+  email: "Email", authentication: "Auth", push_notifications: "Notificări",
 };
 
 const IncidentsSection = ({ incidents }) => {

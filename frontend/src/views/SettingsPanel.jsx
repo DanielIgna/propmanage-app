@@ -112,11 +112,11 @@ export const SettingsPanel = () => {
       if (pushStatus === "subscribed") {
         const s = await unsubscribeFromPush();
         setPushStatus(s);
-        alert("Notificările push au fost dezactivate.");
+        alert("Notificările în browser au fost dezactivate.");
       } else {
         const s = await subscribeToPush();
         setPushStatus(s);
-        alert("Notificările push au fost activate. Vei primi alerte pentru oportunități noi.");
+        alert("Notificările în browser au fost activate. Vei primi alerte pentru noutăți.");
       }
     } catch (e) {
       alert(e.message || formatApiError(e));
@@ -217,8 +217,8 @@ export const SettingsPanel = () => {
         {(user.google_auth || !user.has_password) && (
           <Row
             icon={KeyRound}
-            title="Trimite parolă de backup pe email"
-            subtitle="Pentru conturile Google — primești o parolă pe email cu care te poți loga când Google nu este disponibil."
+            title="Parolă pentru intrare fără Google"
+            subtitle="Opțional. Primești pe email o parolă cu care poți intra în cont și fără Google."
             onClick={() => setModal("backup-password")}
             tid="row-backup-password"
             accent
@@ -237,7 +237,7 @@ export const SettingsPanel = () => {
           <Row
             icon={RefreshCw}
             title="Devino Specialist"
-            subtitle="Creează un profil de Specialist pe același cont. Vei putea primi lead-uri din marketplace și comuta între cele 2 profile oricând, fără logout."
+            subtitle="Creează un profil de Specialist pe același cont. Vei putea primi cereri de lucrări și comuta între cele 2 profile oricând, fără logout."
             onClick={() => setModal("become-specialist")}
             tid="row-become-specialist"
             accent
@@ -276,15 +276,15 @@ export const SettingsPanel = () => {
         {pushStatus !== "unsupported" && (
           <Row
             icon={pushStatus === "subscribed" ? BellRing : BellOff}
-            title={pushStatus === "subscribed" ? "Notificări push: ACTIVE" : "Activează notificări push"}
+            title={pushStatus === "subscribed" ? "Notificări în browser: active" : "Activează notificările în browser"}
             subtitle={
               pushStatus === "denied"
                 ? "Browser-ul a blocat permisiunea. Activează manual din setări site."
                 : pushStatus === "subscribed"
                 ? "Primești alerte pe browser pentru oportunități și actualizări. Apasă pentru a dezactiva."
-                : "Primește alerte pe browser/telefon pentru lead-uri noi și notificări importante."
+                : "Primește alerte pe browser/telefon pentru cereri noi și noutăți importante."
             }
-            onClick={pushStatus === "denied" ? () => alert("Permisiunea pentru notificări este blocată. Resetează din browser settings.") : togglePush}
+            onClick={pushStatus === "denied" ? () => alert("Permisiunea pentru notificări este blocată. O poți reactiva din setările browserului.") : togglePush}
             tid="row-push"
           />
         )}
@@ -294,7 +294,7 @@ export const SettingsPanel = () => {
           subtitle={
             digestEnabled
               ? "Primești zilnic la 19:00 (ora României) un email cu activitatea relevantă pentru tine. Apasă pentru a dezactiva."
-              : "Email zilnic la 19:00 cu activitatea importantă: lucrări, lead-uri, dispute. Te ține la curent fără să intri pe app."
+              : "Email zilnic la 19:00 cu activitatea importantă: lucrări, cereri, dispute. Te ține la curent fără să intri pe app."
           }
           onClick={toggleDigest}
           tid="row-digest"

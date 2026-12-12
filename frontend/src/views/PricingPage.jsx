@@ -76,7 +76,7 @@ const PlanCard = ({ plan, entitlements, entLoading, busySlug, onCheckout }) => {
       )}
       {premium && (
         <div className="absolute -top-3 left-6 px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-[0.16em] text-white" style={{ background: st.chipBg }}>
-          Property Intelligence
+          Casa cunoscută în detaliu
         </div>
       )}
 
@@ -241,7 +241,7 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
           <Sparkles className="w-3 h-3" /> Alege planul potrivit casei tale
         </div>
         <h1 className="mt-4 text-4xl sm:text-5xl font-black text-slate-900 leading-[1.05]" data-testid="pricing-heading">
-          De la primul pas<br />la Property Intelligence.
+          De la primul pas<br />la o casă cunoscută în detaliu.
         </h1>
         <p className="mt-4 text-base text-slate-600 max-w-xl mx-auto">
           Începe gratuit. Activează House Health când vrei să urmărești starea casei, apoi urcă la Pro sau Premium pe măsură ce casa ta prinde viață.

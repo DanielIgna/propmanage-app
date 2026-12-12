@@ -4,7 +4,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Trophy, ArrowRight, Unlock } from "lucide-react";
-import { getNextTierProgress } from "../lib/tierProgression";
+import { getNextTierProgress, tierLabel } from "../lib/tierProgression";
 import { PMChip, PMProgress } from "./pm";
 
 export const SpecialistProgressCard = ({ user, mine = [], onGoLeads, className = "" }) => {
@@ -33,8 +33,8 @@ export const SpecialistProgressCard = ({ user, mine = [], onGoLeads, className =
         <div className="flex-1 min-w-0">
           <div className="text-sm font-semibold text-[var(--pm-text)]">Progresul tău</div>
           <div className="text-xs text-stone-400 flex items-center gap-1.5 flex-wrap">
-            Nivel actual: <PMChip variant="primary" testid="spec-progress-tier">{user.tier || "ENTRY"}</PMChip>
-            {progress && <span>→ {progress.nextTier}</span>}
+            Nivel actual: <PMChip variant="primary" testid="spec-progress-tier">{tierLabel(user.tier)}</PMChip>
+            {progress && <span>→ {tierLabel(progress.nextTier)}</span>}
           </div>
         </div>
       </div>
@@ -71,7 +71,7 @@ export const SpecialistProgressCard = ({ user, mine = [], onGoLeads, className =
       {progress?.unlocks?.length > 0 && (
         <div className="mt-3 pt-2.5 border-t border-white/5 text-[11px] text-stone-400 flex items-center gap-1.5" data-testid="spec-progress-next-unlock">
           <Unlock className="w-3 h-3 text-[var(--pm-primary)] shrink-0" />
-          Următoarea deblocare: <span className="text-stone-200 font-medium">{progress.unlocks[0]}</span> — la nivelul {progress.nextTier}
+          Următoarea deblocare: <span className="text-stone-200 font-medium">{progress.unlocks[0]}</span> — la nivelul {tierLabel(progress.nextTier)}
         </div>
       )}
     </div>

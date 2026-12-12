@@ -616,7 +616,7 @@ const SpecialistJourney = () => {
       color: "stone",
       price: "Gratuit",
       desc: "Înregistrare nouă",
-      features: ["Acces lead-uri standard", "Profil de bază", "Comision standard 15%", "0-9 recenzii"]
+      features: ["Acces la cereri standard", "Profil de bază", "Comision standard 15%", "0-9 recenzii"]
     },
     {
       name: "VERIFIED",
@@ -644,7 +644,7 @@ const SpecialistJourney = () => {
             De la <span className="italic">Entry</span> la <span className="italic">Premium</span>.
           </h2>
           <p className="text-lg text-stone-400 max-w-md">
-            Specialiștii cresc în reputație, accesează lead-uri mai bune și câștigă mai mult — toate transparent, măsurabil, meritocratic.
+            Specialiștii cresc în reputație, primesc cereri mai bune și câștigă mai mult — toate transparent, măsurabil, meritocratic.
           </p>
         </div>
 

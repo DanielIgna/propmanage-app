@@ -28,7 +28,7 @@ export const BetaFeedbackEntry = ({ light = false }) => (
       <MessageSquareHeart className={light ? "w-5 h-5 text-slate-500" : "w-5 h-5 text-[#d4ff3a]"} />
     </span>
     <span className="flex-1">
-      <span className={`block text-sm font-black ${light ? "text-slate-900" : "text-stone-100"}`}>Feedback beta</span>
+      <span className={`block text-sm font-black ${light ? "text-slate-900" : "text-stone-100"}`}>Spune-ne părerea</span>
       <span className={`block text-[10px] ${light ? "text-slate-400" : "text-stone-500"}`}>2 minute · citit de fondator</span>
     </span>
     <ChevronRight className={light ? "w-4 h-4 text-slate-300" : "w-4 h-4 text-stone-500"} />
