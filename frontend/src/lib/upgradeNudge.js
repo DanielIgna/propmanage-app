@@ -20,7 +20,7 @@ export const NUDGE_COPY = {
     cta_href: "/pricing",
     title: "Documentează istoricul casei tale",
     description: "House Health Basic este inclus în PropManage Basic. Activează pentru a debloca upload de documente, recomandări și istoricul tehnic.",
-    cta_label: "Activează Basic — 9 €/lună",
+    cta_label: "Activează Basic — 9 € pentru 30 de zile",
     short_reason: "Această funcție face parte din PropManage Basic.",
   },
   house_health_advanced: {
@@ -52,7 +52,7 @@ const DEFAULT_COPY = {
   cta_href: "/pricing",
   title: "Disponibil în PropManage Basic",
   description: "Această funcție este inclusă în abonamentul PropManage.",
-  cta_label: "Activează Basic — 9 €/lună",
+  cta_label: "Activează Basic — 9 € pentru 30 de zile",
   short_reason: "Această funcție face parte din PropManage Basic.",
 };
 

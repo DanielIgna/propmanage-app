@@ -24,6 +24,22 @@ const FREE_FEATURES = [
   "Vizualizează starea documentelor",
 ];
 
+const CURRENCY_SYMBOL = { EUR: "€", RON: "lei", USD: "$" };
+export const currencySymbol = (c) => {
+  const code = String(c || "EUR").toUpperCase();
+  return CURRENCY_SYMBOL[code] || code;
+};
+// Bullet-uri fără duplicate (aceeași frază scrisă de două ori în plan).
+export const uniqueFeatures = (features) => {
+  const seen = new Set();
+  return (features || []).filter((f) => {
+    const k = String(f || "").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
+
 // slug plan → rang (pentru „ai deja acces")
 const SLUG_RANK = { basic: 1, pro: 2, premium: 3 };
 export const sortPlans = (items) =>
@@ -76,7 +92,7 @@ const PlanCard = ({ plan, entitlements, entLoading, busySlug, onCheckout }) => {
 
       <div className="mt-5">
         <span className={`text-4xl font-black ${premium ? "text-white" : "text-slate-900"}`}>{Number(plan.price_eur)}</span>
-        <span className={`text-[14px] font-black ml-1 ${premium ? "text-white" : "text-slate-900"}`} data-testid={`pricing-${plan.slug}-currency`}>{(plan.currency || "EUR").toUpperCase()}</span>
+        <span className={`text-2xl font-black ml-1 ${premium ? "text-white" : "text-slate-900"}`} data-testid={`pricing-${plan.slug}-currency`}>{currencySymbol(plan.currency)}</span>
       </div>
       <div className="mt-1 text-[10px] font-bold text-slate-400">
         Plată unică · 30 de zile de acces
@@ -87,7 +103,7 @@ const PlanCard = ({ plan, entitlements, entLoading, busySlug, onCheckout }) => {
       )}
 
       <ul className="mt-4 space-y-1.5 flex-1" data-testid={`pricing-${plan.slug}-features`}>
-        {(plan.features || []).map((f, i) => (
+        {uniqueFeatures(plan.features).map((f, i) => (
           <li key={i} className={`flex items-start gap-2 text-[12px] ${premium ? "text-slate-200" : "text-slate-800"}`}>
             <Check className="w-3.5 h-3.5 mt-0.5 shrink-0" style={{ color: premium ? "#d4ff3a" : st.accent }} />
             <span className="font-medium">{f}</span>
@@ -246,7 +262,7 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
           </div>
           <div className="mt-5">
             <span className="text-4xl font-black text-slate-900">0</span>
-            <span className="text-[14px] font-black text-slate-900 ml-1">EUR</span>
+            <span className="text-2xl font-black text-slate-900 ml-1">€</span>
           </div>
           <div className="mt-1 text-[10px] font-bold text-slate-400">Pentru început · Fără card</div>
           <ul className="mt-4 space-y-1.5 flex-1" data-testid="pricing-free-features">
@@ -266,11 +282,7 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
             <div className="mt-6 rounded-xl bg-slate-100 px-4 py-2.5 text-center text-[11px] font-bold text-slate-600" data-testid="pricing-free-current">
               Planul tău actual
             </div>
-          ) : (
-            <div className="mt-6 text-[10px] text-slate-400 text-center">
-              După cele 30 de zile revii automat la Gratuit.
-            </div>
-          )}
+          ) : null}
         </div>
 
         {/* Dynamic plan cards */}

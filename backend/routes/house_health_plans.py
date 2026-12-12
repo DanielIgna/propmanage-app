@@ -128,12 +128,56 @@ async def list_active_plans(user=Depends(get_current_user)):
 _PUBLIC_PLAN_FIELDS = ("slug", "name", "description", "price_eur", "currency", "billing_period", "trial_days", "features", "sort_order")
 
 
+# Texte afișate public: termeni în română, fără mențiuni AI și fără jargon intern.
+# Datele din hh_plans nu se modifică; curățarea se face doar la afișare.
+_PUBLIC_TEXT_REPLACEMENTS = (
+    ("House Health Score", "scorul casei"),
+    ("Score & istoric", "Scorul casei și istoricul"),
+    ("Twin Orchestrator AI inclus", "Coordonarea modelelor 3D inclusă"),
+    ("Comision marketplace lead minim", "Comision minim pe cererile din marketplace"),
+    ("dedicated CSM", "manager de cont dedicat"),
+    ("storage", "spațiu de stocare"),
+    ("Storage", "Spațiu de stocare"),
+    ("lead-uri", "cereri"),
+    ("leads", "cereri"),
+    ("evaluare/an", "evaluare pe an"),
+    ("evaluări/an", "evaluări pe an"),
+)
+
+
+def _clean_public_text(text):
+    if not isinstance(text, str):
+        return text
+    for a, b in _PUBLIC_TEXT_REPLACEMENTS:
+        text = text.replace(a, b)
+    return text
+
+
+def _public_plan_view(p: dict) -> dict:
+    out = {k: p.get(k) for k in _PUBLIC_PLAN_FIELDS}
+    seen = set()
+    feats = []
+    for f in p.get("features") or []:
+        f = _clean_public_text(" ".join(str(f).split()))
+        key = f.casefold()
+        if f and key not in seen:
+            seen.add(key)
+            feats.append(f)
+    out["features"] = feats
+    desc = _clean_public_text(p.get("description") or "")
+    # „pentru o singură proprietate” e adevărat doar pentru Basic.
+    if p.get("slug") != "basic" and "o singură proprietate" in desc:
+        desc = desc.replace(" pentru o singură proprietate", "").replace("o singură proprietate", "mai multe proprietăți")
+    out["description"] = desc
+    return out
+
+
 @public_router.get("/plans/public")
 async def list_public_plans():
     """Planuri active pentru pagina publică /pricing (fără cont). Doar câmpuri de afișare, fără ID-uri Stripe/comisioane."""
     items = []
     async for p in db.hh_plans.find({"active": True}, {"_id": 0}).sort("sort_order", 1):
-        items.append({k: p.get(k) for k in _PUBLIC_PLAN_FIELDS})
+        items.append(_public_plan_view(p))
     return {"items": items, "count": len(items)}
 
 
