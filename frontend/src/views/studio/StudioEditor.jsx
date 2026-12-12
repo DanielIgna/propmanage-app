@@ -30,6 +30,7 @@ import { useBlobUrl } from "./ui";
 import QuoteDialog from "./QuoteDialog";
 import PhotoMaterialDialog from "./PhotoMaterialDialog";
 import RoomPhotoDialog from "./RoomPhotoDialog";
+import GuidedDesignDialog from "./GuidedDesignDialog";
 import { quoteOf } from "./model/quote";
 import { autoPipeline } from "./model/autoPoints";
 import StartGuide from "./StartGuide";
@@ -63,6 +64,7 @@ function Editor() {
   const [pinMode, setPinMode] = useState(null); // {kind} cât timp se pune un marcaj în 3D ({kind:"reading", reading} = o măsurătoare)
   const [activeZone, setActiveZone] = useState(null); // semnul pe care s-a dat click: cardul cu „Cere ofertă”
   const [quoteZone, setQuoteZone] = useState(null);
+  const [guided, setGuided] = useState(false); // dialogul „Design ghidat”
   const [roomPhoto, setRoomPhoto] = useState(false); // dialogul „Camera ta din poze”
   const [photoMat, setPhotoMat] = useState(null); // {target} → dialogul „Material din poză”
   const { hasFeature } = useEntitlements();
@@ -255,6 +257,7 @@ function Editor() {
     paint, setPaint, api3d, view, setView, quota, setQuota, mark, setMark,
     openPhotoMaterial: (target = null) => setPhotoMat({ target }),
     openRoomPhoto: () => setRoomPhoto(true),
+    openGuided: () => setGuided(true),
     zones, setZones, pinMode, setPinMode: (p) => { setPinMode(p); if (p) setZones(true); },
     focus3d: (at) => api3d.current?.focus?.(at),
     healthMap, setHealthMap, runPipeline,
@@ -303,6 +306,8 @@ function Editor() {
           if (brush && target) setPaint({ key, target });
           toast.success(count ? `Materialul e pus pe ${count === 1 ? "un element" : `${count} elemente`}. Ctrl+Z anulează.` : brush ? "Materialul e în paletă. Dă click pe suprafețe." : "Materialul e salvat în paletă.");
         }} />}
+      {guided && <GuidedDesignDialog modelRef={modelRef} commit={commit} products={products} onClose={() => setGuided(false)}
+        onDone={({ rooms, items }) => toast.success(`Design aplicat în ${rooms === 1 ? "o cameră" : `${rooms} camere`}${items ? `, ${items} obiecte noi` : ""}. Ctrl+Z anulează.`)} />}
       {roomPhoto && <RoomPhotoDialog projectId={id} modelRef={modelRef} commit={commit} selection={selection}
         onClose={() => setRoomPhoto(false)}
         onDone={({ placed, skipped }) => toast.success(`Am pus ${placed === 1 ? "un obiect" : `${placed} obiecte`} în cameră${skipped ? ` (${skipped} nu au încăput)` : ""}. Ctrl+Z anulează.`)} />}

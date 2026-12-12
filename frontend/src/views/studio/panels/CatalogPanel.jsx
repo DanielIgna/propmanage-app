@@ -1,6 +1,6 @@
 /** Panoul Mobilier: produse de la parteneri, biblioteca 3D și obiectele generice. */
 import { useMemo, useState } from "react";
-import { Camera, Lock, Ruler } from "lucide-react";
+import { Camera, Lock, Ruler, Sparkles } from "lucide-react";
 import { FURNITURE } from "../studioLib";
 import { useEntitlements } from "../../../hooks/useEntitlements";
 import ProductModeler from "../ProductModeler";
@@ -10,7 +10,7 @@ import { useAuth } from "../../../auth";
 const match = (txt, f) => !f || txt.toLowerCase().includes(f.toLowerCase());
 
 export default function CatalogPanel({ ctx }) {
-  const { products, library, canEdit, startPlace, placing, openRoomPhoto } = ctx;
+  const { products, library, canEdit, startPlace, placing, openRoomPhoto, openGuided } = ctx;
   const [filter, setFilter] = useState("");
   const [modeler, setModeler] = useState(false);
   const [photo, setPhoto] = useState(false);
@@ -24,6 +24,12 @@ export default function CatalogPanel({ ctx }) {
   }, []);
   return (
     <div className="space-y-3">
+      <button type="button" disabled={!canEdit} onClick={openGuided} data-testid="studio-guided-open"
+        className="flex w-full items-center gap-2 rounded-lg border border-violet-200 bg-gradient-to-r from-violet-50 to-white px-3 py-2 text-left hover:ring-1 hover:ring-violet-400 disabled:opacity-50">
+        <Sparkles className="h-4 w-4 text-violet-600" />
+        <span><span className="block text-xs font-semibold text-violet-800">Design ghidat</span>
+          <span className="block text-[10px] text-slate-500">Alegi stilul și bugetul, îți propunem camera cu cameră</span></span>
+      </button>
       <button type="button" disabled={!canEdit} onClick={openRoomPhoto} data-testid="studio-room-photo-open"
         className="flex w-full items-center gap-2 rounded-lg border border-emerald-200 bg-gradient-to-r from-emerald-50 to-white px-3 py-2 text-left hover:ring-1 hover:ring-emerald-400 disabled:opacity-50">
         <Camera className="h-4 w-4 text-emerald-600" />
