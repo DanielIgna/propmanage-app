@@ -75,11 +75,11 @@ const PlanCard = ({ plan, entitlements, entLoading, busySlug, onCheckout }) => {
       </div>
 
       <div className="mt-5">
-        <span className={`text-4xl font-black ${premium ? "text-white" : "text-slate-900"}`}>{Number(plan.price_eur)}€</span>
-        <span className={`text-[12px] font-bold ml-1 ${premium ? "text-slate-400" : "text-slate-500"}`}>/lună</span>
+        <span className={`text-4xl font-black ${premium ? "text-white" : "text-slate-900"}`}>{Number(plan.price_eur)}</span>
+        <span className={`text-[14px] font-black ml-1 ${premium ? "text-white" : "text-slate-900"}`} data-testid={`pricing-${plan.slug}-currency`}>{(plan.currency || "EUR").toUpperCase()}</span>
       </div>
-      <div className={`mt-1 text-[10px] font-bold ${premium ? "text-slate-400" : "text-slate-400"}`}>
-        {plan.trial_days > 0 ? `${plan.trial_days} zile trial · ` : ""}Anulezi oricând
+      <div className="mt-1 text-[10px] font-bold text-slate-400">
+        Plată unică · 30 de zile de acces
       </div>
 
       {plan.description && (
@@ -120,6 +120,11 @@ const PlanCard = ({ plan, entitlements, entLoading, busySlug, onCheckout }) => {
             <><Sparkles className="w-4 h-4" /> Activează {plan.name}</>
           )}
         </button>
+      )}
+      {!hasAccess && (
+        <p className={`mt-2 text-center text-[10px] font-medium ${premium ? "text-slate-400" : "text-slate-500"}`} data-testid={`pricing-${plan.slug}-promo-hint`}>
+          Ai cod de reducere? Îl introduci în pasul de plată.
+        </p>
       )}
     </div>
   );
@@ -227,8 +232,8 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
             </div>
           </div>
           <div className="mt-5">
-            <span className="text-4xl font-black text-slate-900">0€</span>
-            <span className="text-[12px] font-bold text-slate-500 ml-1">/lună</span>
+            <span className="text-4xl font-black text-slate-900">0</span>
+            <span className="text-[14px] font-black text-slate-900 ml-1">EUR</span>
           </div>
           <div className="mt-1 text-[10px] font-bold text-slate-400">Pentru început · Fără card</div>
           <ul className="mt-4 space-y-1.5 flex-1" data-testid="pricing-free-features">
@@ -250,7 +255,7 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
             </div>
           ) : (
             <div className="mt-6 text-[10px] text-slate-400 text-center">
-              Poți reveni la Gratuit anulând abonamentul.
+              După cele 30 de zile revii automat la Gratuit.
             </div>
           )}
         </div>
@@ -293,7 +298,7 @@ const PricingPage = ({ initialPlans: initialPlansProp = null, initialData = null
       )}
 
       <div className="max-w-2xl mx-auto px-5 pb-12 text-center text-[10px] text-slate-400">
-        Plățile online se deschid în curând: lasă-ne adresa și te anunțăm. Fără taxe ascunse; după activare poți gestiona sau anula abonamentul oricând din contul tău.
+        Plată unică prin Stripe, fără reînnoire automată: primești 30 de zile de acces, apoi alegi dacă mai continui. Prețurile includ toate taxele.
       </div>
     </div>
   );

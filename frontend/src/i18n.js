@@ -53,8 +53,8 @@ const translations = {
     "hero.cta1": "Creează contul gratuit", "hero.cta2": "Vezi cum funcționează",
     "hero.cta1.variant_a": "Creează contul gratuit", "hero.cta1.variant_b": "Creează contul gratuit",
     "hero.cta2.variant_a": "Vezi cum funcționează", "hero.cta2.variant_b": "Vezi cum funcționează",
-    "hero.stat1": "banii se eliberează doar după ce confirmi lucrarea", "hero.stat2": "identitate și firmă verificate înainte de primul job",
-    "hero.stat3": "la fiecare lucrare finalizată prin platformă", "hero.stat4": "fiecare intervenție rămâne salvată permanent",
+    "hero.stat1": "datele cardului sunt procesate de Stripe", "hero.stat2": "identitate și firmă verificate înainte de primul job",
+    "hero.stat3": "starea casei și lucrările, într-un singur loc", "hero.stat4": "fiecare intervenție rămâne salvată permanent",
     // Sections
     "sec.problem": "Problemă", "sec.solution": "Soluție",
     "sec.experience": "Experiență Utilizator", "sec.specialist": "Experiență Specialist",

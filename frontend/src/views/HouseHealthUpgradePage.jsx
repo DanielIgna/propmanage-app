@@ -143,7 +143,7 @@ const HouseHealthUpgradePage = () => {
 };
 
 const PlanCard = ({ plan, featured, busy, onSubscribe }) => {
-  const periodLabel = plan.billing_period === "yearly" ? "an" : plan.billing_period === "one_time" ? "o dată" : "lună";
+  const periodLabel = plan.billing_period === "yearly" ? "365 de zile de acces" : "30 de zile de acces";
   return (
     <div
       data-testid={`hh-plan-card-${plan.slug}`}
@@ -164,13 +164,8 @@ const PlanCard = ({ plan, featured, busy, onSubscribe }) => {
 
       <div className="my-4 flex items-baseline gap-1">
         <span className="text-4xl font-black tabular-nums">{plan.price_eur}</span>
-        <span className="text-sm text-stone-400">€ / {periodLabel}</span>
+        <span className="text-sm text-stone-400">{(plan.currency || "EUR").toUpperCase()} · {periodLabel}</span>
       </div>
-      {plan.trial_days > 0 && (
-        <div className="text-[11px] text-cyan-300 font-semibold mb-3">
-          🎁 {plan.trial_days} zile trial gratuit
-        </div>
-      )}
 
       <ul className="space-y-1.5 text-sm mb-5 min-h-[8rem]" data-testid={`hh-plan-features-${plan.slug}`}>
         {(plan.features || []).map((f, i) => (
@@ -197,6 +192,7 @@ const PlanCard = ({ plan, featured, busy, onSubscribe }) => {
         {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <CreditCard className="w-4 h-4" />}
         {busy ? "Se redirecționează..." : "Activează acum"}
       </button>
+      <p className="mt-2 text-center text-[10px] text-stone-500">Ai cod de reducere? Îl introduci în pasul de plată.</p>
     </div>
   );
 };

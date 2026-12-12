@@ -116,8 +116,8 @@ export const TrustStrip = ({ className = "" }) => (
       href="https://stripe.com/docs/security/stripe"
       accent="blue"
       icon={Lock}
-      label="Plăți protejate prin Stripe"
-      sub="Plătești doar după ce confirmi lucrarea"
+      label="Plăți securizate prin Stripe"
+      sub="Datele cardului sunt procesate de Stripe"
       testid="trust-pill-stripe"
       external
     />

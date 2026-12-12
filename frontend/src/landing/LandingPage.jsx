@@ -83,9 +83,9 @@ const Hero = () => {
         className="mt-24 grid grid-cols-2 md:grid-cols-4 gap-8 pt-12 border-t border-white/5"
       >
         {[
-          { v: "Plăți protejate", l: t("hero.stat1") },
+          { v: "Plăți securizate", l: t("hero.stat1") },
           { v: "Specialiști verificați", l: t("hero.stat2") },
-          { v: "Garanție inclusă", l: t("hero.stat3") },
+          { v: "Raport House Health", l: t("hero.stat3") },
           { v: "Istoric permanent", l: t("hero.stat4") },
         ].map((s, i) => (
           <div key={i} data-testid={`hero-stat-${i}`}>
@@ -278,7 +278,7 @@ const UserJourney = () => {
     { id: "E", title: "System match", desc: "Algoritmul găsește specialiștii potriviți: distanță, rating, preț, disponibilitate.", visual: "match" },
     { id: "F", title: "Alege specialist", desc: "Compară oferte, vezi recenzii, verifică certificările. Confirmă selecția.", visual: "select" },
     { id: "G", title: "Execuție lucrare", desc: "Chat în timp real, apel video de verificare, tracking GPS specialist.", visual: "work" },
-    { id: "H", title: "Plată în Escrow", desc: "Suma e securizată în portofelul PropManage. Specialistul vede că banii sunt acolo.", visual: "escrow" },
+    { id: "H", title: "Plată", desc: "Plătești lucrarea direct specialistului, după ce ai văzut ce s-a făcut.", visual: "escrow" },
     { id: "I", title: "Confirmă finalizarea", desc: "Verifici lucrarea, eliberezi plata, primești +100 tokens recompensă.", visual: "confirm" },
     { id: "J", title: "Update Digital Twin", desc: "Istoricul proprietății se actualizează automat. Scorul de sănătate crește.", visual: "update" },
   ];
@@ -515,18 +515,14 @@ const PhoneMockup = ({ step }) => {
           <div className="space-y-4">
             <div className="bg-gradient-to-br from-[#d4ff3a]/20 to-emerald-500/10 border border-[#d4ff3a]/30 rounded-2xl p-6 text-center">
               <Lock className="w-8 h-8 text-[#d4ff3a] mx-auto mb-3" />
-              <div className="text-xs text-stone-400 uppercase tracking-wider mb-1">Suma în Escrow</div>
+              <div className="text-xs text-stone-400 uppercase tracking-wider mb-1">Total lucrare</div>
               <div className="font-serif text-4xl">1,200 <span className="text-lg">RON</span></div>
               <div className="inline-flex items-center gap-1.5 mt-3 bg-emerald-500/10 px-3 py-1 rounded-full">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                <span className="text-[10px] text-emerald-400 uppercase tracking-wider">Securizat</span>
+                <span className="text-[10px] text-emerald-400 uppercase tracking-wider">Deviz acceptat</span>
               </div>
             </div>
-            <div className="text-xs text-stone-400 text-center">Banii sunt eliberați doar după confirmarea ta.</div>
-            <div className="space-y-2 text-xs">
-              <div className="flex justify-between bg-white/5 rounded-lg p-2"><span>Comision PropManage</span><span>3%</span></div>
-              <div className="flex justify-between bg-white/5 rounded-lg p-2"><span>Protecție Escrow</span><span className="text-emerald-400">Inclusă</span></div>
-            </div>
+            <div className="text-xs text-stone-400 text-center">Plătești direct specialistului; suma rămâne în istoricul casei.</div>
           </div>
         );
       case "confirm":
@@ -635,7 +631,7 @@ const SpecialistJourney = () => {
       color: "amber",
       price: "Elite Network",
       desc: "PropManage Elite",
-      features: ["Acces Wallet Users (50K+)", "Comisioane preferențiale", "Top 3 în căutări", "Account manager dedicat", "Acces beta features"]
+      features: ["Comisioane preferențiale", "Top 3 în căutări", "Account manager dedicat", "Acces beta features"]
     },
   ];
 
@@ -705,100 +701,6 @@ const SpecialistJourney = () => {
                 </div>
                 <div className="text-xs text-stone-400 mb-1">PAS {i + 1}</div>
                 <div className="text-sm font-medium">{s.t}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
-// ============= WALLET ECOSYSTEM =============
-const WalletEcosystem = () => {
-  const items = [
-    {
-      icon: Wallet, color: "emerald", label: "WALLET",
-      title: "Bani reali",
-      desc: "Plăți, escrow, retrageri automate. Securizat prin PropManage Pay.",
-      stats: [{ k: "Sold curent", v: "2,450.80 RON" }, { k: "Săptămâna", v: "+12%" }]
-    },
-    {
-      icon: Sparkles, color: "lime", label: "TOKENS",
-      title: "Recompense",
-      desc: "Câștigi tokens pentru joburi, recenzii și referrals. Folosește-le în ecosistem.",
-      stats: [{ k: "+100", v: "per job" }, { k: "+500", v: "per referral" }, { k: "+20", v: "per review" }]
-    },
-    {
-      icon: Coins, color: "amber", label: "CREDITS",
-      title: "Pentru specialiști",
-      desc: "Cumperi lead-uri și unlock-uri. Alimentezi din Wallet sau bancar direct.",
-      stats: [{ k: "Per lead", v: "40-50 RON" }, { k: "Rambursare", v: "Da, în 7 zile" }]
-    },
-  ];
-
-  return (
-    <section className="py-32 px-6 relative">
-      <div className="max-w-7xl mx-auto">
-        <SectionTag num="05" label="Wallet & Ecosistem" />
-        <h2 className="font-serif text-5xl md:text-7xl tracking-tight mb-6 max-w-4xl" data-testid="wallet-title">
-          Trei monede. <span className="italic">Un singur ecosistem.</span>
-        </h2>
-        <p className="text-lg text-stone-400 max-w-2xl mb-16">
-          Wallet pentru valoare reală. Tokens pentru engagement. Credits pentru specialiști. Totul interconectat, totul transparent.
-        </p>
-
-        <div className="grid md:grid-cols-3 gap-4">
-          {items.map((it, i) => (
-            <motion.div
-              key={i}
-              initial={{ opacity: 0, y: 30 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.5, delay: i * 0.1 }}
-              className="glass-strong rounded-3xl p-8 relative overflow-hidden"
-              data-testid={`wallet-${it.label}`}
-            >
-              <div className={`absolute -top-20 -right-20 w-40 h-40 rounded-full bg-${it.color}-500 opacity-10 blur-3xl`} />
-              <div className="relative">
-                <div className={`w-14 h-14 rounded-2xl bg-${it.color}-500/15 border border-${it.color}-500/30 flex items-center justify-center mb-6`}>
-                  <it.icon className={`w-6 h-6 text-${it.color}-400`} strokeWidth={1.5} />
-                </div>
-                <div className="text-xs tracking-[0.2em] text-stone-400 mb-2">{it.label}</div>
-                <h3 className="font-serif text-3xl mb-3">{it.title}</h3>
-                <p className="text-sm text-stone-400 leading-relaxed mb-6">{it.desc}</p>
-                <div className="space-y-2 pt-6 border-t border-white/5">
-                  {it.stats.map((s, j) => (
-                    <div key={j} className="flex justify-between text-sm">
-                      <span className="text-stone-400">{s.k}</span>
-                      <span className="font-medium">{s.v}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </motion.div>
-          ))}
-        </div>
-
-        {/* Escrow flow */}
-        <div className="mt-16 glass-strong rounded-3xl p-10">
-          <div className="flex items-center gap-3 mb-8">
-            <Lock className="w-5 h-5 text-[#d4ff3a]" />
-            <h3 className="font-serif text-3xl">Logică Escrow</h3>
-          </div>
-          <div className="grid md:grid-cols-5 gap-4 items-center">
-            {[
-              { t: "Client plătește", d: "Suma intră în escrow", c: "white" },
-              { i: ArrowRight, sep: true },
-              { t: "Specialist lucrează", d: "Vede că banii sunt securizați", c: "lime" },
-              { i: ArrowRight, sep: true },
-              { t: "Client confirmă", d: "Plata eliberată instant", c: "emerald" },
-            ].map((s, i) => s.sep ? (
-              <s.i key={i} className="w-5 h-5 text-stone-600 mx-auto hidden md:block" />
-            ) : (
-              <div key={i} className="text-center md:text-left">
-                <div className={`font-serif text-xl mb-1 ${s.c === "lime" ? "text-[#d4ff3a]" : s.c === "emerald" ? "text-emerald-400" : ""}`}>{s.t}</div>
-                <div className="text-xs text-stone-400">{s.d}</div>
               </div>
             ))}
           </div>
@@ -1046,9 +948,7 @@ const BusinessModel = () => {
 const BusinessModelInner = ({ showUnitEconomics }) => {
   const streams = [
     { icon: Coins, name: "Lead Fees", desc: "Specialiști plătesc 40-50 RON per lead acceptat.", n: "01" },
-    { icon: TrendingUp, name: "Service Commissions", desc: "3% comision pe fiecare tranzacție escrow.", n: "02" },
-    { icon: Sparkles, name: "Activare Wallet", desc: "750€ licență pe viață pentru utilizatorii premium.", n: "03" },
-    { icon: Activity, name: "Abonament House Health", desc: "De la 9€/lună (Basic 9€ · Pro 29€ · Premium 79€) pentru planuri de mentenanță.", n: "04", href: "/pricing" },
+    { icon: Activity, name: "Abonament House Health", desc: "Plată unică pentru 30 de zile de acces: Basic 9 EUR · Pro 29 EUR · Premium 249 EUR.", n: "02", href: "/pricing" },
   ];
 
   return (
@@ -1132,7 +1032,7 @@ const ValueProp = () => {
       color: "amber",
       benefits: [
         { t: "Lead-uri calificate", d: "Clienți cu intent real, briefing detaliat, budget definit." },
-        { t: "Workflow structurat", d: "Plata garantată prin escrow. Fără negocieri, fără risc." },
+        { t: "Workflow structurat", d: "Cerere clară, programare și istoric al lucrării în același loc." },
         { t: "Sistem de reputație", d: "Rating real, badge VERIFIED, acces la elite network." },
       ]
     },
@@ -1202,7 +1102,7 @@ const GoldenPath = () => {
     { i: AlertTriangle, t: "Solicitare", c: "Alertă: scurgere baie" },
     { i: Wrench, t: "Specialist", c: "Match cu Mihai 4.9★" },
     { i: Camera, t: "Lucrare", c: "Lucrare 1h 45min" },
-    { i: Lock, t: "Plată", c: "Escrow 450 RON" },
+    { i: Lock, t: "Plată", c: "450 RON către specialist" },
     { i: FileCheck, t: "Istoric", c: "Actualizare jurnal digital" },
     { i: TrendingUp, t: "Twin actualizat", c: "+5% sănătate" },
   ];
@@ -1493,7 +1393,6 @@ const LandingPage = () => {
       <BuildingDiscovery />
       <UserJourney />
       <SpecialistJourney />
-      <WalletEcosystem />
       <DigitalTwin />
       <LandingDemo3D onBookDemo={() => setDemoOpen(true)} />
       {showSection("landing_show_admin_trust", false) && <AdminTrust />}
