@@ -83,7 +83,7 @@ async def client_copilot(user=Depends(require_role("client"))):
     # 5. Nicio activitate — reactivare blândă
     if not actions:
         actions.append({"kind": "explore", "priority": 4,
-                        "text": "Totul e în regulă cu casa ta. Când apare o nevoie, solicită oferte gratuite de la specialiști verificați.",
+                        "text": "Nimic urgent acum. Când apare o nevoie, solicită oferte gratuite de la specialiști verificați.",
                         "cta": "request"})
 
     actions.sort(key=lambda a: a["priority"])

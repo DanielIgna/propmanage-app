@@ -54,12 +54,17 @@ const TodoNow = ({ d, act, go }) => {
   const items = buildTodo(d);
   const inProgress = d.requests.filter(r => r.status === "in_progress");
   const unread = (d.notifs || []).filter(n => !n.read);
+  // Aceeași sursă ca „Cum este casa mea?”: scorul principal și riscurile deschise.
+  const score = (buildIndicators(d).find(i => i.id === "scor") || {}).value ?? 0;
+  const openRisks = d.risks?.risks?.length ?? 0;
+  const allGood = score >= 50 && openRisks === 0;
   if (items.length === 0) {
     return (
       <Card tid="v3-todo-calm" tone="accent">
         <div className="flex items-center gap-3">
           <span className="w-11 h-11 rounded-2xl bg-white flex items-center justify-center shrink-0"><ShieldCheck className="w-6 h-6 text-[#166534]" /></span>
-          <div className="flex-1"><Overline>Ce se întâmplă acum?</Overline><H2 className="mt-0.5">Totul e în regulă — nimic urgent.</H2>
+          <div className="flex-1"><Overline>Ce se întâmplă acum?</Overline><H2 className="mt-0.5">{allGood ? "Totul e în regulă — nimic urgent." : "Nimic urgent acum."}</H2>
+            {!allGood && <p className="text-xs text-slate-600 mt-1" data-testid="v3-todo-calm-note">{openRisks > 0 ? `Ai ${openRisks === 1 ? "un risc" : `${openRisks} riscuri`} de verificat și scorul casei e ${score}/100.` : `Scorul casei e ${score}/100: completează documentele ca să-l crești.`}</p>}
             {inProgress[0] && <p className="text-xs text-slate-600 mt-1">{inProgress[0].specialist_name} lucrează la «{inProgress[0].title}».</p>}</div>
         </div>
         {unread[0] && (

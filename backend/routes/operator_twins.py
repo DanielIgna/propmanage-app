@@ -206,7 +206,7 @@ _TWIN_STATUS_LABEL = {
     "draft": "În generare",
     "needs_revision": "Eșuat",
     "pending_validation": "În procesare",
-    "not_requested": "Inexistent",
+    "not_requested": "Nesolicitat",
 }
 
 
@@ -270,6 +270,12 @@ async def my_digital_twins(user: dict = Depends(get_current_user)):
         # twins doc isn't there — the architect has shipped a viewable model.
         if proj and proj.get("model_url"):
             status_code = "approved"
+        elif proj and status_code == "not_requested":
+            # Proiect 3D deschis de arhitect, încă fără model: e în lucru, nu „inexistent”.
+            status_code = "draft"
+        if status_code not in _TWIN_STATUS_LABEL:
+            # Status vechi/necunoscut în documentul twin: îl tratăm ca „în procesare”, nu îl afișăm brut.
+            status_code = "pending_validation"
         # Rough progress estimate based on status (frontend can render bar)
         progress = {
             "approved": 100,

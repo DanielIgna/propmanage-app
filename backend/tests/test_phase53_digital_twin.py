@@ -80,7 +80,7 @@ def test_digital_twins_after_creating_property():
         assert data["has_available"] is False  # no twin generated yet
         assert data["primary"] is not None
         assert data["primary"]["status"] == "not_requested"
-        assert data["primary"]["status_label"] == "Inexistent"
+        assert data["primary"]["status_label"] == "Nesolicitat"
         assert data["primary"]["progress"] == 0
         assert data["primary"]["property_name"] == "Apartament Test"
         assert len(data["twins"]) == 1

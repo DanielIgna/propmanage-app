@@ -471,7 +471,7 @@ const DigitalTwinCard = ({ summary, onView }) => {
           <div className="text-xs uppercase tracking-wider text-stone-500">Imobil principal</div>
           <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded-full ${tone.bg} ${tone.text} ${tone.border} border inline-flex items-center gap-1`} data-testid="dt-status-badge">
             <span className={`w-1.5 h-1.5 rounded-full ${tone.dot}`} />
-            Status: {primary?.status_label || "Inexistent"}
+            Status: {primary?.status_label || "Nesolicitat"}
           </span>
         </div>
         <div className="text-sm text-stone-200 truncate" title={primary?.property_name}>{primary?.property_name}</div>
