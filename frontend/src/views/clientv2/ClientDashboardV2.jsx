@@ -8,6 +8,7 @@ import { Home, Plus, Wrench, Building2, Menu, Bell } from "lucide-react";
 import { useAuth, formatApiError } from "../../auth";
 import { API } from "../DashShared";
 import { LIME } from "./ui";
+import { clientSearchFor, sectionForTab } from "./clientUrl";
 import { Sheet, ExplainSheet } from "./ui3";
 import { ThemeSwitcher } from "../../components/ThemeSwitcher";
 import { useHouseData, jobAction } from "./data3";
@@ -158,6 +159,16 @@ export default function ClientDashboardV2() {
     }
     return () => clearInterval(interval);
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // URL-ul reflectă tabul și secțiunea curentă (se poate da refresh sau trimite linkul).
+  useEffect(() => {
+    if (!loaded) return;
+    const sec = sectionForTab(tab, { houseSection, jobsFilter, moreSection });
+    const search = clientSearchFor(tab, sec, window.location.search);
+    if (search !== window.location.search) {
+      window.history.replaceState(window.history.state, "", `/client${search}`);
+    }
+  }, [loaded, tab, houseSection, jobsFilter, moreSection]);
 
   const firstOpen = requests.find(r => r.status === "open");
   useEffect(() => {
