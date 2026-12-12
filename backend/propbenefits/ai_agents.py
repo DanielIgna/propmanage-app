@@ -48,7 +48,8 @@ async def success_manager(user: dict) -> dict:
         doc_pct = min(95, ctx["documents"] * 20)
         missing = max(1, 3 - ctx["documents"])
         candidates.append(_act("docs_for_benefit",
-                               f"Casa ta este documentată în proporție de {doc_pct}%",
+                               (f"Mai adaugă {missing} {'document' if missing == 1 else 'documente'} în cartea casei" if doc_pct
+                                else "Cartea casei nu are încă documente"),
                                f"Cu încă {missing} documente, istoricul tehnic devine mult mai complet — și vei avea acces la beneficii suplimentare atunci când sunt disponibile.",
                                "/client?tab=property", 8))
     if ctx["twins"] == 0:

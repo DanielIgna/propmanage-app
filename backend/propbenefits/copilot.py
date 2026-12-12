@@ -19,6 +19,8 @@ from propbenefits.health import subscription_health
 from propbenefits.trust_engine import ambassador_status, deals_demand
 
 logger = logging.getLogger("propmanage.copilot")
+# Ofertele comunității sunt deocamdată date de pornire (seed), nu negocieri reale — nu le afișăm clienților.
+SHOW_COMMUNITY_DEALS = False
 
 
 def _now():
@@ -191,7 +193,10 @@ async def _checklist(ctx: dict) -> dict:
 # Rezumat AI — ai_core (REUSE) cu fallback determinist, cache pe context
 # ---------------------------------------------------------------------------
 def _fallback_summary(d: dict) -> str:
-    parts = [f"Casa ta este documentată în proporție de {d['book_score']}%, cu un Scor al Casei de {d['score']}/100."]
+    if d["book_score"]:
+        parts = [f"Cartea casei este completă în proporție de {d['book_score']}%, cu un Scor al Casei de {d['score']}/100."]
+    else:
+        parts = [f"Cartea casei e încă goală — primul document încărcat o pornește. Scorul Casei: {d['score']}/100."]
     if d["benefits_available"]:
         parts.append(f"Ai {d['benefits_available']} {'beneficiu activ' if d['benefits_available'] == 1 else 'beneficii active'}.")
     if d["deals_negotiating"]:
@@ -309,8 +314,8 @@ async def copilot_dashboard(user: dict) -> dict:
     my_signals = await db.pb_deal_signals.count_documents({"user_id": uid})
     community = {
         "ambassador": amb,
-        "deals_negotiating": len(negotiating),
-        "deals_needing_support": needing[:3],
+        "deals_negotiating": len(negotiating) if SHOW_COMMUNITY_DEALS else 0,
+        "deals_needing_support": needing[:3] if SHOW_COMMUNITY_DEALS else [],
         "my_supported_deals": my_signals,
     }
 
@@ -394,8 +399,8 @@ async def copilot_dashboard(user: dict) -> dict:
     summary = await _ai_summary(uid, {
         "score": score["score"], "book_score": book["score"], "documents": ctx["documents"],
         "twin_pct": twin["pct"], "benefits_available": benefits["available"],
-        "benefits_expiring": len(expiring), "deals_negotiating": len(negotiating),
-        "deals_titles": ", ".join(d["title"] for d in negotiating[:2]) or "—",
+        "benefits_expiring": len(expiring), "deals_negotiating": len(negotiating) if SHOW_COMMUNITY_DEALS else 0,
+        "deals_titles": (", ".join(d["title"] for d in negotiating[:2]) if SHOW_COMMUNITY_DEALS else "") or "—",
         "storage_pct": (storage or {}).get("personal", {}).get("pct", 0),
         "membership": feed["membership"]["level"].get("name") if isinstance(feed["membership"].get("level"), dict) else feed["membership"].get("level"),
         "next_title": (next_action or {}).get("title"), "next_id": (next_action or {}).get("id"),

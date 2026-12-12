@@ -6,6 +6,8 @@ import { useNavigate } from "react-router-dom";
 import { Gift, Sparkles, ChevronRight, Handshake, Lock, BadgeCheck, TrendingUp } from "lucide-react";
 
 const API = process.env.NEXT_PUBLIC_BACKEND_URL;
+// Ofertele comunității sunt deocamdată date de pornire (seed), nu negocieri reale — ascunse până devin reale.
+const SHOW_COMMUNITY_DEALS = false;
 
 // ---------------------------------------------------------------------------
 // CLIENT · Benefits Pulse — primele 30 de secunde (montat în HomeV2)
@@ -26,11 +28,11 @@ export const BenefitsPulse = ({ go }) => {
       <div className="flex items-center gap-2 px-1">
         <h3 className="text-[11px] font-black uppercase tracking-[0.18em] text-slate-400 flex-1">Valoarea abonamentului tău azi</h3>
         {plan.subscription_active
-          ? <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#166534]/10 text-[#166534] border border-[#166534]/20" data-testid="pb-plan-status">House Health · Activ</span>
+          ? <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-[#166534]/10 text-[#166534] border border-[#166534]/20" data-testid="pb-plan-status">Abonament activ</span>
           : <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200" data-testid="pb-plan-status">Plan gratuit</span>}
       </div>
       <div className="mt-2 rounded-3xl border border-slate-100 bg-white shadow-sm overflow-hidden">
-        <div className="grid grid-cols-3 divide-x divide-slate-100">
+        <div className={`grid ${SHOW_COMMUNITY_DEALS ? "grid-cols-3" : "grid-cols-2"} divide-x divide-slate-100`}>
           <button onClick={() => go("benefits")} className="p-3.5 text-left" data-testid="pb-pulse-available">
             <div className="text-lg font-black text-slate-900">{p.available.count}</div>
             <div className="text-[10px] font-bold text-slate-400 leading-tight">beneficii disponibile acum</div>
@@ -39,10 +41,10 @@ export const BenefitsPulse = ({ go }) => {
             <div className="text-lg font-black text-[#166534]">{p.saved_value} RON</div>
             <div className="text-[10px] font-bold text-slate-400 leading-tight">valoare câștigată prin ecosistem</div>
           </div>
-          <button onClick={() => go("benefits")} className="p-3.5 text-left" data-testid="pb-pulse-deals">
+          {SHOW_COMMUNITY_DEALS && <button onClick={() => go("benefits")} className="p-3.5 text-left" data-testid="pb-pulse-deals">
             <div className="text-lg font-black text-slate-900">{p.community_deals.negotiating}</div>
             <div className="text-[10px] font-bold text-slate-400 leading-tight">negocieri ale comunității în lucru</div>
-          </button>
+          </button>}
         </div>
         {/* Value discovery: plan/membership existent + CTA către flow-ul EXISTENT (fără billing nou) */}
         {!plan.subscription_active && paid && (
@@ -72,7 +74,7 @@ export const BenefitsPulse = ({ go }) => {
             <ChevronRight className="w-4 h-4 shrink-0 text-[#166534]" />
           </a>
         )}
-        {p.community_deals.preview.length > 0 && (
+        {SHOW_COMMUNITY_DEALS && p.community_deals.preview.length > 0 && (
           <button onClick={() => go("benefits")} className="w-full flex items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-left" data-testid="pb-pulse-deals-preview">
             <Handshake className="w-3.5 h-3.5 shrink-0 text-slate-400" style={{ width: 14, height: 14 }} />
             <span className="text-[11px] text-slate-500 truncate flex-1">
@@ -128,10 +130,10 @@ export const BuildingBenefitsCard = ({ buildingId }) => {
         <Gift className="w-4 h-4 text-[#166534]" />
         <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">Beneficii pentru întreaga clădire</span>
       </div>
-      <div className="grid grid-cols-3 gap-2 mb-3">
+      <div className={`grid ${SHOW_COMMUNITY_DEALS ? "grid-cols-3" : "grid-cols-2"} gap-2 mb-3`}>
         {[["Apartamente participante", b.participation.participating_owners],
           ["Abonamente active", b.participation.active_subscriptions],
-          ["Negocieri comunitate", b.deals_negotiating]].map(([l, v]) => (
+          ...(SHOW_COMMUNITY_DEALS ? [["Negocieri comunitate", b.deals_negotiating]] : [])].map(([l, v]) => (
           <div key={l} className="rounded-2xl bg-slate-50 p-2.5 text-center">
             <div className="text-base font-black text-slate-900">{v}</div>
             <div className="text-[9px] font-bold text-slate-400 leading-tight">{l}</div>
